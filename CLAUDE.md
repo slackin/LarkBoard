@@ -5,7 +5,7 @@ Lark: an Android keyboard (IME) for voice dictation with AI cleanup.
 ## How it works
 
 Mic tap → Android `SpeechRecognizer` (keeps listening across pauses until the user
-taps stop) → transcript sent to Claude for grammar/punctuation/wording cleanup →
+taps stop) → transcript cleaned up by the selected engine (grammar, punctuation, wording) →
 result committed into the focused text field, where the user reviews it before
 sending. A "Use original" button swaps back to the raw transcript. If the AI step
 fails, the raw transcript is inserted and the error is shown in the strip.
@@ -13,17 +13,32 @@ fails, the raw transcript is inserted and the error is shown in the strip.
 ## Stack
 
 - Kotlin, plain Views (no Compose), minSdk 26, compileSdk 36, AGP 8.13.2, Gradle 8.14.8.
+- Kotlin 2.4 (required: LiteRT-LM ships Kotlin 2.4 metadata).
 - Speech-to-text: Android `SpeechRecognizer` (`VoiceCapture.kt`).
-- Cleanup: Anthropic Java SDK (`com.anthropic:anthropic-java`), beta messages endpoint,
-  model `claude-opus-5-5` at effort LOW, server-side refusal fallbacks on (`TextRefiner.kt`).
-- API key and settings: `EncryptedSharedPreferences` (`Prefs.kt`), entered in `SettingsActivity`.
+- Cleanup engines, behind the `Refiner` interface (`Refiner.kt`, which also holds the shared
+  prompt `CleanupPrompt`). Picked in settings; default is Gemini Nano.
+  - **Gemini Nano** (`NanoRefiner.kt`): ML Kit Prompt API (`genai-prompt`) on Android AICore.
+    Free, on-device, no key; only on supported phones (Galaxy S25, recent Pixels).
+    AICore refuses apps that aren't in the foreground, and a keyboard doesn't count, so each
+    cleanup briefly opens an invisible, unfocusable activity (`ForegroundShim.kt`).
+  - **Gemma** (`GemmaRefiner.kt`): Gemma 4 E2B (`gemma-4-E2B-it.litertlm`, Apache-2.0,
+    ungated on Hugging Face, ~2.5 GB) run with LiteRT-LM, GPU first, CPU fallback.
+    Downloaded with `DownloadManager` into the app's external files dir.
+  - **Claude** (`ClaudeRefiner.kt`): Anthropic Java SDK, beta messages endpoint, model
+    `claude-opus-5-5` at effort LOW, server-side refusal fallbacks on. Needs the user's API key.
+- Settings: `EncryptedSharedPreferences` (`Prefs.kt`), edited in `SettingsActivity`.
 
 ## Build & test
 
 - `./gradlew assembleDebug` → `app/build/outputs/apk/debug/app-debug.apk`.
+- Publish a build for the phone: `deploy/publish.sh` → https://pugbot.net/larkboard/
+  (static files in `/home/pugbot.net/public_html/larkboard` on 10.10.0.2; keeps the five
+  newest APKs plus `larkboard-latest.apk`). Bump `versionCode` so it installs as an update.
 - Debug builds include `DebugRefineReceiver` for testing the cleanup prompt without a mic:
   `adb shell am broadcast -n dev.lark.keyboard/.DebugRefineReceiver --es text "'um so can we meet at 3 no 4'"`
-  then `adb logcat -s LarkRefine`.
+  then `adb logcat -s LarkRefine`. (Nano fails here: a broadcast isn't foreground.)
+- In debug builds, long-pressing the keyboard's mic runs a sample transcript through the
+  selected engine; `adb logcat -s LarkIme` shows the engine, time taken and output.
 
 ## Guiding principles
 

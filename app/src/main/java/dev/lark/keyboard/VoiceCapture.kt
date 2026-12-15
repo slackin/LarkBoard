@@ -1,28 +1,59 @@
 package dev.lark.keyboard
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
+import android.media.AudioFormat
+import android.media.AudioRecord
+import android.media.MediaRecorder
+import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.ParcelFileDescriptor
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import android.util.Log
+import java.io.IOException
+import java.io.OutputStream
 
 /**
  * Wraps Android's SpeechRecognizer. Must be used from the main thread.
  *
- * Speech is captured until the user stops it (or a long pause ends it); every
- * recognized segment is accumulated, so a long dictation that the recognizer splits
- * into several results still comes back as one transcript.
+ * Listening never ends on its own; only [stop] (the user tapping ■) or [cancel] ends it.
+ *
+ * On Android 13+ Lark records the microphone itself and streams the audio to the
+ * recognizer (a segmented session over EXTRA_AUDIO_SOURCE). The session then lasts
+ * until Lark closes the stream, pauses only close a segment, and the recognizer never
+ * opens or closes the mic, so it never plays its start/stop chimes.
+ *
+ * Older phones (or a recognizer that refuses streamed audio) fall back to letting the
+ * recognizer use the mic itself, restarting it whenever a session ends.
  */
 class VoiceCapture(
     private val context: Context,
     private val onPartial: (String) -> Unit,
+    /** Voice loudness from 0 to 1, about ten times a second while listening. */
+    private val onLevel: (Float) -> Unit = {},
     private val onFinished: (String) -> Unit,
     private val onError: (String) -> Unit,
 ) {
+    private val handler = Handler(Looper.getMainLooper())
     private var recognizer: SpeechRecognizer? = null
     private val segments = mutableListOf<String>()
-    private var userStopped = false
+    private var pending = ""       // words heard but not yet final
+    private var stopping = false
+    private var failuresInARow = 0
+
+    // Streaming mode (Android 13+).
+    private var streaming = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+    private var recorder: AudioRecord? = null
+    private var pump: Thread? = null
+    @Volatile private var sink: OutputStream? = null
+    private var source: ParcelFileDescriptor? = null  // read end handed to the recognizer
+    private var heardAnything = false
+
     var isListening = false
         private set
 
@@ -32,96 +63,259 @@ class VoiceCapture(
             return
         }
         segments.clear()
-        userStopped = false
+        pending = ""
+        stopping = false
+        failuresInARow = 0
+        heardAnything = false
         isListening = true
-        listenOnce()
+        if (streaming && !startRecorder()) streaming = false
+        newRecognizer()
+        listen()
     }
 
-    /** Stop listening; the transcript so far is delivered through onFinished. */
+    /** The user is done: deliver everything heard so far. */
     fun stop() {
-        if (!isListening) return
-        userStopped = true
-        recognizer?.stopListening()
+        if (!isListening || stopping) return
+        stopping = true
+        handler.removeCallbacksAndMessages(null)
+        if (streaming) {
+            // Ending the audio stream ends the session; the recognizer sends the last segment.
+            stopRecorder()
+        } else {
+            recognizer?.stopListening()
+        }
+        // Don't wait forever if the recognizer never answers.
+        handler.postDelayed({ finish() }, STOP_GRACE_MS)
     }
 
     fun cancel() {
         isListening = false
+        stopping = false
+        handler.removeCallbacksAndMessages(null)
+        stopRecorder()
         recognizer?.cancel()
         recognizer?.destroy()
         recognizer = null
     }
 
-    private fun listenOnce() {
+    // ---- Microphone (streaming mode) ----------------------------------------------
+
+    @SuppressLint("MissingPermission") // checked by the keyboard before start()
+    private fun startRecorder(): Boolean {
+        return try {
+            val minBuf = AudioRecord.getMinBufferSize(SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
+            val rec = AudioRecord(
+                MediaRecorder.AudioSource.VOICE_RECOGNITION, SAMPLE_RATE,
+                AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(minBuf, SAMPLE_RATE),
+            )
+            if (rec.state != AudioRecord.STATE_INITIALIZED) { rec.release(); return false }
+            rec.startRecording()
+            recorder = rec
+            pump = Thread({
+                val buf = ByteArray(3200) // 100 ms of 16 kHz mono 16-bit audio
+                while (!Thread.currentThread().isInterrupted) {
+                    val n = rec.read(buf, 0, buf.size)
+                    if (n < 0) break
+                    reportLevel(buf, n)
+                    try {
+                        sink?.write(buf, 0, n)
+                    } catch (_: IOException) {
+                        // The recognizer closed its end (session ended); a restart will swap in a new pipe.
+                    }
+                }
+            }, "lark-mic").apply { start() }
+            true
+        } catch (e: Exception) {
+            Log.w(TAG, "Couldn't start our own recording; letting the recognizer use the mic", e)
+            false
+        }
+    }
+
+    private fun reportLevel(buf: ByteArray, n: Int) {
+        var sum = 0.0
+        var i = 0
+        while (i + 1 < n) {
+            val sample = ((buf[i + 1].toInt() shl 8) or (buf[i].toInt() and 0xFF)).toShort().toDouble()
+            sum += sample * sample
+            i += 2
+        }
+        val rms = kotlin.math.sqrt(sum / maxOf(1, n / 2))
+        // Map roughly -50 dBFS..-10 dBFS (quiet room to loud speech) onto 0..1.
+        val db = 20 * kotlin.math.log10(maxOf(rms, 1.0) / 32768.0)
+        val value = ((db + 50) / 40).toFloat().coerceIn(0f, 1f)
+        handler.post { if (isListening) onLevel(value) }
+    }
+
+    private fun stopRecorder() {
+        pump?.interrupt()
+        pump = null
+        recorder?.let { runCatching { it.stop() }; it.release() }
+        recorder = null
+        closeSink()
+    }
+
+    private fun closeSink() {
+        val s = sink
+        sink = null
+        runCatching { s?.close() }
+        runCatching { source?.close() }
+        source = null
+    }
+
+    // ---- Recognizer -----------------------------------------------------------------
+
+    private fun newRecognizer() {
         recognizer?.destroy()
-        val r = SpeechRecognizer.createSpeechRecognizer(context)
-        recognizer = r
-        r.setRecognitionListener(listener)
+        // Streamed audio needs the on-device recognizer; the default service rejects it.
+        val onDevice = streaming && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
+        Log.d(TAG, "new recognizer (onDevice=$onDevice)")
+        recognizer = (if (onDevice) SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
+        else SpeechRecognizer.createSpeechRecognizer(context)).also { it.setRecognitionListener(listener) }
+    }
+
+    private fun listen() {
+        if (!isListening || stopping) return
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.packageName)
-            // Ask for longer silences before ending; not every recognizer honors these.
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 4000L)
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 4000L)
         }
-        r.startListening(intent)
+        if (streaming && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val (readEnd, writeEnd) = ParcelFileDescriptor.createPipe()
+            closeSink()
+            sink = ParcelFileDescriptor.AutoCloseOutputStream(writeEnd)
+            intent.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE, readEnd)
+            intent.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_ENCODING, AudioFormat.ENCODING_PCM_16BIT)
+            intent.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_SAMPLING_RATE, SAMPLE_RATE)
+            intent.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, 1)
+            // The session lasts until our audio stream closes.
+            intent.putExtra(RecognizerIntent.EXTRA_SEGMENTED_SESSION, RecognizerIntent.EXTRA_AUDIO_SOURCE)
+            // startListening hands the descriptor over asynchronously, so keep our copy open
+            // until the session is replaced or stopped.
+            source = readEnd
+            recognizer?.startListening(intent)
+        } else {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                intent.putExtra(RecognizerIntent.EXTRA_SEGMENTED_SESSION, RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS)
+                intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, MAX_SESSION_MS)
+            }
+            intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 10_000L)
+            intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 10_000L)
+            recognizer?.startListening(intent)
+        }
     }
 
-    private fun transcript(extra: String = "") =
-        (segments + extra).filter { it.isNotBlank() }.joinToString(" ")
+    /** A session ended without the user asking: start a new one right away. */
+    private fun restart(delayMs: Long = 0, fresh: Boolean = false) {
+        if (!isListening || stopping) return
+        Log.d(TAG, "restarting session (streaming=$streaming, fresh=$fresh)")
+        handler.postDelayed({
+            if (!isListening || stopping) return@postDelayed
+            if (fresh) newRecognizer() else recognizer?.cancel()
+            listen()
+        }, delayMs)
+    }
+
+    private fun addSegment(bundle: Bundle?) {
+        val text = bundle?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+        if (!text.isNullOrBlank()) segments += text.trim()
+        pending = ""
+        failuresInARow = 0
+        onPartial(transcript())
+    }
+
+    private fun transcript(): String =
+        (segments + pending).filter { it.isNotBlank() }.joinToString(" ")
 
     private fun finish() {
-        isListening = false
-        recognizer?.destroy()
-        recognizer = null
+        if (!isListening) return
         val text = transcript()
+        cancel()
         if (text.isBlank()) onError("Didn't catch anything. Tap the mic and try again.")
         else onFinished(text)
     }
 
     private val listener = object : RecognitionListener {
-        override fun onResults(results: Bundle?) {
-            results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                ?.firstOrNull()
-                ?.let { segments += it }
-            // The recognizer ended on a pause: keep going until the user taps stop.
-            if (userStopped) finish() else listenOnce()
-        }
+        override fun onReadyForSpeech(params: Bundle?) { Log.d(TAG, "ready (streaming=$streaming)") }
 
         override fun onPartialResults(partialResults: Bundle?) {
-            val partial = partialResults
-                ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                ?.firstOrNull() ?: return
-            onPartial(transcript(partial))
+            val partial = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+            if (partial.isNullOrBlank()) return
+            pending = partial.trim()
+            failuresInARow = 0
+            heardAnything = true
+            onPartial(transcript())
+        }
+
+        // Segmented session: a pause closes a segment, listening continues.
+        override fun onSegmentResults(segmentResults: Bundle) {
+            heardAnything = true
+            addSegment(segmentResults)
+        }
+
+        override fun onEndOfSegmentedSession() {
+            Log.d(TAG, "session ended (stopping=$stopping)")
+            if (stopping) finish() else restart()
+        }
+
+        // Classic (non-segmented) session ended.
+        override fun onResults(results: Bundle?) {
+            Log.d(TAG, "results (stopping=$stopping)")
+            addSegment(results)
+            if (stopping) finish() else restart()
         }
 
         override fun onError(error: Int) {
+            Log.d(TAG, "recognizer error $error (stopping=$stopping, streaming=$streaming)")
+            if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
+                cancel()
+                onError("Microphone permission needed. Open Lark settings to grant it.")
+                return
+            }
+            if (stopping) { finish(); return }
+            // The recognizer won't take our audio stream: let it use the mic itself instead.
+            if (streaming && !heardAnything && failuresInARow >= 1) {
+                Log.w(TAG, "Streamed audio not accepted (error $error); falling back to recognizer's mic")
+                streaming = false
+                stopRecorder()
+                failuresInARow = 0
+                restart(fresh = true)
+                return
+            }
             when (error) {
-                // A pause with nothing new said: if we already have text, keep listening
-                // unless the user stopped us.
-                SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT ->
-                    if (userStopped || segments.isEmpty()) finish() else listenOnce()
-                SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> {
-                    cancel()
-                    onError("Microphone permission needed. Open Lark settings to grant it.")
-                }
-                SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT,
-                SpeechRecognizer.ERROR_SERVER -> {
-                    if (segments.isNotEmpty()) finish()
-                    else { cancel(); onError("Speech service unavailable (network).") }
-                }
+                // Silence or nothing recognized: just keep listening.
+                SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> restart()
+                // The recognizer is wedged: give it a moment and start a fresh one.
                 else -> {
-                    if (segments.isNotEmpty()) finish()
-                    else { cancel(); onError("Speech recognition error ($error).") }
+                    failuresInARow++
+                    if (failuresInARow > MAX_FAILURES) {
+                        val text = transcript()
+                        cancel()
+                        if (text.isNotBlank()) onFinished(text)
+                        else onError("Speech recognition keeps failing (error $error).")
+                    } else {
+                        restart(delayMs = 150L * failuresInARow, fresh = true)
+                    }
                 }
             }
         }
 
-        override fun onReadyForSpeech(params: Bundle?) {}
         override fun onBeginningOfSpeech() {}
-        override fun onRmsChanged(rmsdB: Float) {}
+        // Only used when the recognizer owns the mic (fallback mode); roughly -2..10 dB.
+        override fun onRmsChanged(rmsdB: Float) {
+            if (!streaming) onLevel(((rmsdB + 2f) / 12f).coerceIn(0f, 1f))
+        }
         override fun onBufferReceived(buffer: ByteArray?) {}
         override fun onEndOfSpeech() {}
         override fun onEvent(eventType: Int, params: Bundle?) {}
+    }
+
+    companion object {
+        private const val TAG = "LarkVoice"
+        private const val SAMPLE_RATE = 16_000
+        private const val MAX_SESSION_MS = 60L * 60 * 1000
+        private const val STOP_GRACE_MS = 2500L
+        private const val MAX_FAILURES = 8
     }
 }

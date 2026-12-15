@@ -24,6 +24,11 @@ class Prefs(context: Context) {
         get() = prefs.getString(KEY_MODEL, null)?.takeIf { it.isNotBlank() } ?: DEFAULT_MODEL
         set(value) = prefs.edit().putString(KEY_MODEL, value.trim()).apply()
 
+    /** Which engine cleans up dictation. Defaults to Gemini Nano: free, on-device, no key. */
+    var engine: Engine
+        get() = prefs.getString(KEY_ENGINE, null)?.let { runCatching { Engine.valueOf(it) }.getOrNull() } ?: Engine.NANO
+        set(value) = prefs.edit().putString(KEY_ENGINE, value.name).apply()
+
     /** When false, the raw transcript is inserted without an AI pass. */
     var refineEnabled: Boolean
         get() = prefs.getBoolean(KEY_REFINE, true)
@@ -34,5 +39,6 @@ class Prefs(context: Context) {
         private const val KEY_API_KEY = "anthropic_api_key"
         private const val KEY_MODEL = "model"
         private const val KEY_REFINE = "refine_enabled"
+        private const val KEY_ENGINE = "engine"
     }
 }

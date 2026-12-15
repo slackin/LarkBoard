@@ -39,17 +39,20 @@ class LarkImeService : InputMethodService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val handler = Handler(Looper.getMainLooper())
     private lateinit var prefs: Prefs
-    private lateinit var refiner: TextRefiner
+    private lateinit var refiners: Refiners
     private lateinit var voice: VoiceCapture
 
     private var state = State.IDLE
     private var refineJob: Job? = null
+    private var currentField: String? = null
 
     // What the last voice insert put into the field, so "Use original" can swap it.
     private var lastInserted: String? = null
     private var lastRaw: String? = null
 
     private lateinit var statusView: TextView
+    private lateinit var statusScroll: android.widget.ScrollView
+    private var level = 0f
     private lateinit var actionButton: TextView
     private lateinit var micButton: TextView
     private lateinit var keysContainer: LinearLayout
@@ -59,10 +62,11 @@ class LarkImeService : InputMethodService() {
     override fun onCreate() {
         super.onCreate()
         prefs = Prefs(this)
-        refiner = TextRefiner(prefs)
+        refiners = Refiners(this, prefs)
         voice = VoiceCapture(
             this,
             onPartial = { setStatus(it, italic = true) },
+            onLevel = ::showLevel,
             onFinished = ::onTranscript,
             onError = { msg -> state = State.IDLE; updateMic(); setStatus(msg) },
         )
@@ -71,6 +75,7 @@ class LarkImeService : InputMethodService() {
     override fun onDestroy() {
         voice.cancel()
         scope.cancel()
+        refiners.release()
         super.onDestroy()
     }
 
@@ -89,11 +94,17 @@ class LarkImeService : InputMethodService() {
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
-        if (!restarting) {
+        // The same field coming back (e.g. after Nano's brief foreground screen) keeps its state.
+        val field = info?.let { "${it.packageName}/${it.fieldId}/${it.inputType}" }
+        val sameField = field != null && field == currentField
+        currentField = field
+        if (!restarting && !sameField) {
             lastInserted = null
             lastRaw = null
             if (state == State.IDLE) setStatus(idleHint())
             actionButton.visibility = View.GONE
+            // Load the on-device model while the user gets ready to speak.
+            scope.launch { refiners.warmUp() }
         }
         renderKeys()
     }
@@ -148,11 +159,14 @@ class LarkImeService : InputMethodService() {
         setStatus("Cleaning up: “$raw”", italic = true)
         refineJob = scope.launch {
             try {
-                val refined = refiner.refine(raw)
+                val started = android.os.SystemClock.elapsedRealtime()
+                val refined = refiners.current().refine(raw)
+                android.util.Log.i("LarkIme", "${prefs.engine} cleanup took ${android.os.SystemClock.elapsedRealtime() - started} ms: $refined")
                 insert(refined, raw)
                 setStatus("Inserted. Review it, then send.")
                 showAction("Use original") { swapToOriginal() }
             } catch (e: RefineException) {
+                android.util.Log.w("LarkIme", "Cleanup failed", e)
                 insert(raw, raw)
                 setStatus("${e.message} Inserted the raw transcript.")
             } finally {
@@ -203,11 +217,15 @@ class LarkImeService : InputMethodService() {
         statusView = TextView(this).apply {
             setTextColor(TEXT_DIM)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-            maxLines = 2
-            ellipsize = TextUtils.TruncateAt.START
             text = idleHint()
         }
-        strip.addView(statusView, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        // A fixed two-line window that follows the newest words as the transcript grows.
+        statusScroll = android.widget.ScrollView(this).apply {
+            isVerticalScrollBarEnabled = false
+            isFocusable = false
+            addView(statusView)
+        }
+        strip.addView(statusScroll, LinearLayout.LayoutParams(0, statusView.lineHeight * 2 + dp(2), 1f))
 
         actionButton = TextView(this).apply {
             setTextColor(ACCENT)
@@ -222,21 +240,32 @@ class LarkImeService : InputMethodService() {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
             setTextColor(Color.WHITE)
             setOnClickListener { onMicTapped() }
+            // Test builds only: long-press runs a sample transcript, to test engines without speaking.
+            if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) {
+                setOnLongClickListener {
+                    if (state == State.IDLE) onTranscript(SAMPLE_TRANSCRIPT)
+                    true
+                }
+            }
         }
         strip.addView(micButton, LinearLayout.LayoutParams(dp(56), dp(48)).apply { marginStart = dp(6) })
         updateMic()
         return strip
     }
 
-    private fun idleHint() =
-        if (prefs.apiKey.isBlank() && prefs.refineEnabled) "Add your API key in Lark settings to enable AI cleanup."
-        else "Tap the mic and speak."
+    private fun idleHint() = when {
+        !prefs.refineEnabled -> "Tap the mic and speak. (AI cleanup is off.)"
+        prefs.engine == Engine.CLAUDE && prefs.apiKey.isBlank() -> "Add your API key in Lark settings to use Claude."
+        else -> "Tap the mic and speak."
+    }
 
     private fun setStatus(text: String, italic: Boolean = false) {
         if (!::statusView.isInitialized) return
         statusView.text = text
         statusView.setTypeface(null, if (italic) Typeface.ITALIC else Typeface.NORMAL)
         statusView.setTextColor(if (italic) TEXT else TEXT_DIM)
+        // Show the end of the text: live transcripts grow at the bottom.
+        statusScroll.post { statusScroll.smoothScrollTo(0, statusView.height - statusScroll.height) }
     }
 
     private fun showAction(label: String, onClick: () -> Unit) {
@@ -245,8 +274,20 @@ class LarkImeService : InputMethodService() {
         actionButton.setOnClickListener { onClick() }
     }
 
+    /** Pulses the stop button with the voice level, so it's clear Lark is still hearing you. */
+    private fun showLevel(value: Float) {
+        if (state != State.LISTENING || !::micButton.isInitialized) return
+        level = maxOf(value, level * 0.6f) // rise fast, fall gently
+        val scale = 1f + 0.22f * level
+        micButton.animate().scaleX(scale).scaleY(scale).setDuration(90).start()
+    }
+
     private fun updateMic() {
         if (!::micButton.isInitialized) return
+        if (state != State.LISTENING) {
+            level = 0f
+            micButton.animate().scaleX(1f).scaleY(1f).setDuration(120).start()
+        }
         val (label, color) = when (state) {
             State.IDLE -> "🎤" to ACCENT
             State.LISTENING -> "■" to RECORDING
@@ -393,6 +434,9 @@ class LarkImeService : InputMethodService() {
         private val TEXT_DIM = Color.parseColor("#9AA0AB")
         private val ACCENT = Color.parseColor("#4F7BE8")
         private val RECORDING = Color.parseColor("#D9483B")
+
+        private const val SAMPLE_TRANSCRIPT =
+            "um so like can we meet at 3 no 4 oclock tomorrow and uh bring the the report you know the one from last week"
 
         private val LETTER_ROWS = listOf(
             "qwertyuiop".map { it.toString() },

@@ -20,7 +20,9 @@ class DebugRefineReceiver : BroadcastReceiver() {
         CoroutineScope(Dispatchers.Main).launch {
             try {
                 Log.i(TAG, "IN:  $text")
-                Log.i(TAG, "OUT: ${TextRefiner(Prefs(context)).refine(text)}")
+                val prefs = Prefs(context)
+                Log.i(TAG, "ENGINE: ${prefs.engine}")
+                Log.i(TAG, "OUT: ${Refiners(context, prefs).current().refine(text)}")
             } catch (e: Exception) {
                 Log.e(TAG, "ERROR: ${e.message}", e.cause ?: e)
             } finally {
