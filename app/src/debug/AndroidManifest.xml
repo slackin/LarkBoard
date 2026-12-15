@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Debug builds only: run the AI cleanup on text from adb, without speaking. -->
+        <receiver android:name=".DebugRefineReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="dev.lark.keyboard.DEBUG_REFINE" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>
