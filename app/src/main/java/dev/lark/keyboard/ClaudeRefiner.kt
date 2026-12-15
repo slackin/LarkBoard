@@ -32,7 +32,7 @@ class ClaudeRefiner(private val prefs: Prefs) : Refiner {
         return client!!
     }
 
-    override suspend fun refine(transcript: String): String = withContext(Dispatchers.IO) {
+    override suspend fun refine(transcript: String, vocabulary: List<String>): String = withContext(Dispatchers.IO) {
         val params = MessageCreateParams.builder()
             .model(prefs.model)
             .maxTokens(4096L)
@@ -42,7 +42,7 @@ class ClaudeRefiner(private val prefs: Prefs) : Refiner {
             // If a safety classifier declines, let the API retry on a fallback model server-side.
             .addBeta("server-side-fallback-2026-07-01")
             .fallbacksDefault()
-            .addUserMessage(CleanupPrompt.wrap(transcript))
+            .addUserMessage(CleanupPrompt.wrap(transcript, vocabulary))
             .build()
 
         val response = try {

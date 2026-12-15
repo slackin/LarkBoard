@@ -4,7 +4,8 @@ import android.content.Context
 
 /** Turns a raw speech transcript into cleaned-up text. One implementation per engine. */
 interface Refiner {
-    suspend fun refine(transcript: String): String
+    /** [vocabulary] is the user's personal dictionary: words to spell exactly their way. */
+    suspend fun refine(transcript: String, vocabulary: List<String> = emptyList()): String
 }
 
 class RefineException(message: String, cause: Throwable? = null) : Exception(message, cause)
@@ -27,7 +28,8 @@ class Refiners(context: Context, private val prefs: Prefs) {
     fun current(): Refiner = when (prefs.engine) {
         // Nano refuses to run unless Lark is the foreground app; see ForegroundShim.
         Engine.NANO -> object : Refiner {
-            override suspend fun refine(transcript: String) = ForegroundShim.run(app) { nano.refine(transcript) }
+            override suspend fun refine(transcript: String, vocabulary: List<String>) =
+                ForegroundShim.run(app) { nano.refine(transcript, vocabulary) }
         }
         Engine.GEMMA -> gemma
         Engine.CLAUDE -> claude
@@ -87,7 +89,13 @@ object CleanupPrompt {
         Reply with only the rewritten text: no preamble, no quotes, no tags, no notes.
     """.trimIndent()
 
-    fun wrap(transcript: String) = "<transcript>\n$transcript\n</transcript>"
+    /** The user message. The personal dictionary rides here, not in SYSTEM, so the system prompt stays cacheable. */
+    fun wrap(transcript: String, vocabulary: List<String> = emptyList()): String {
+        val vocab = if (vocabulary.isEmpty()) "" else
+            "<vocabulary>\nThe user's own words. When the transcript contains one of these, or something that " +
+                "sounds like one, spell it exactly as written here:\n${vocabulary.joinToString(", ")}\n</vocabulary>\n\n"
+        return "$vocab<transcript>\n$transcript\n</transcript>"
+    }
 
     /** Small on-device models sometimes echo the tags or add a lead-in; strip those. */
     fun tidy(output: String): String {

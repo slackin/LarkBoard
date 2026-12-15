@@ -37,7 +37,7 @@ class NanoRefiner : Refiner {
         }
     }
 
-    override suspend fun refine(transcript: String): String {
+    override suspend fun refine(transcript: String, vocabulary: List<String>): String {
         when (status()) {
             FeatureStatus.AVAILABLE -> Unit
             FeatureStatus.DOWNLOADABLE, FeatureStatus.DOWNLOADING ->
@@ -46,12 +46,12 @@ class NanoRefiner : Refiner {
         }
         val m = model()
         val request = if (m.isSystemPromptAvailable()) {
-            generateContentRequest(SystemInstruction(CleanupPrompt.SYSTEM), TextPart(CleanupPrompt.wrap(transcript))) {
+            generateContentRequest(SystemInstruction(CleanupPrompt.SYSTEM), TextPart(CleanupPrompt.wrap(transcript, vocabulary))) {
                 temperature = 0.2f
                 topK = 10
             }
         } else {
-            generateContentRequest(TextPart(CleanupPrompt.SYSTEM + "\n\n" + CleanupPrompt.wrap(transcript))) {
+            generateContentRequest(TextPart(CleanupPrompt.SYSTEM + "\n\n" + CleanupPrompt.wrap(transcript, vocabulary))) {
                 temperature = 0.2f
                 topK = 10
             }

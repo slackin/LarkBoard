@@ -37,6 +37,8 @@ class SettingsActivity : Activity() {
     private lateinit var prefs: Prefs
     private lateinit var nano: NanoRefiner
     private lateinit var gemma: GemmaModel
+    private lateinit var dictionary: Dictionary
+    private lateinit var wordList: LinearLayout
 
     private lateinit var micStatus: TextView
     private lateinit var imeStatus: TextView
@@ -52,6 +54,7 @@ class SettingsActivity : Activity() {
         prefs = Prefs(this)
         nano = NanoRefiner()
         gemma = GemmaModel(this)
+        dictionary = Dictionary(this)
 
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -143,6 +146,23 @@ class SettingsActivity : Activity() {
         claudeSection.visibility = if (prefs.engine == Engine.CLAUDE) View.VISIBLE else View.GONE
         col.addView(claudeSection)
 
+        col.addView(heading("4. Personal dictionary"))
+        col.addView(body("Names and words Lark should spell your way. Quickest way to add one: select a misheard word in any text box, then tap “Add to dictionary” on the keyboard and type the right spelling. Lark remembers the mishearing and fixes it next time."))
+        wordList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        col.addView(wordList)
+        val wordRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val wordField = EditText(this).apply {
+            hint = "Add a word, e.g. Qwen"
+            inputType = InputType.TYPE_CLASS_TEXT
+        }
+        wordRow.addView(wordField, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        wordRow.addView(button("Add") {
+            dictionary.add(wordField.text.toString())
+            wordField.setText("")
+            refreshWords()
+        })
+        col.addView(wordRow)
+
         col.addView(heading("Try it"))
         col.addView(EditText(this).apply {
             hint = "Tap here, then tap the mic on the Lark keyboard"
@@ -162,6 +182,35 @@ class SettingsActivity : Activity() {
         else "Enable Lark in the system keyboard list."
         refreshNano()
         refreshGemma()
+        refreshWords()
+    }
+
+    private fun refreshWords() {
+        wordList.removeAllViews()
+        val entries = dictionary.entries()
+        if (entries.isEmpty()) {
+            wordList.addView(body("No words yet."))
+            return
+        }
+        entries.forEach { e ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+            }
+            val label = if (e.heardAs.isEmpty()) e.word else "${e.word}  (heard as: ${e.heardAs.joinToString(", ")})"
+            row.addView(body(label), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            row.addView(button("Remove") {
+                dictionary.remove(e.word)
+                refreshWords()
+            })
+            wordList.addView(row)
+        }
+    }
+
+    // Words can be added from the keyboard while this screen is open.
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) refreshWords()
     }
 
     override fun onPause() {

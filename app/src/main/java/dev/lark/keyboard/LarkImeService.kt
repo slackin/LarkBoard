@@ -40,6 +40,7 @@ class LarkImeService : InputMethodService() {
     private val handler = Handler(Looper.getMainLooper())
     private lateinit var prefs: Prefs
     private lateinit var refiners: Refiners
+    private lateinit var dictionary: Dictionary
     private lateinit var voice: VoiceCapture
 
     private var state = State.IDLE
@@ -54,6 +55,12 @@ class LarkImeService : InputMethodService() {
     private lateinit var statusScroll: android.widget.ScrollView
     private var level = 0f
     private lateinit var actionButton: TextView
+    private lateinit var secondaryButton: TextView
+    private var actionIsAddWord = false
+
+    /** While set, the keys type into this word instead of the app's field. */
+    private class WordEdit(val heard: String, val text: StringBuilder)
+    private var wordEdit: WordEdit? = null
     private lateinit var micButton: TextView
     private lateinit var keysContainer: LinearLayout
     private var shifted = false
@@ -63,6 +70,7 @@ class LarkImeService : InputMethodService() {
         super.onCreate()
         prefs = Prefs(this)
         refiners = Refiners(this, prefs)
+        dictionary = Dictionary(this)
         voice = VoiceCapture(
             this,
             onPartial = { setStatus(it, italic = true) },
@@ -101,12 +109,30 @@ class LarkImeService : InputMethodService() {
         if (!restarting && !sameField) {
             lastInserted = null
             lastRaw = null
+            wordEdit = null
             if (state == State.IDLE) setStatus(idleHint())
-            actionButton.visibility = View.GONE
+            hideActions()
             // Load the on-device model while the user gets ready to speak.
             scope.launch { refiners.warmUp() }
         }
         renderKeys()
+    }
+
+    /** Offers "Add to dictionary" whenever the user selects a word or short phrase. */
+    override fun onUpdateSelection(
+        oldSelStart: Int, oldSelEnd: Int, newSelStart: Int, newSelEnd: Int,
+        candidatesStart: Int, candidatesEnd: Int,
+    ) {
+        super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
+        if (wordEdit != null || state != State.IDLE || !::actionButton.isInitialized) return
+        // A selection made leftwards reports its start after its end.
+        val selected = if (newSelEnd != newSelStart) currentInputConnection?.getSelectedText(0)?.toString()?.trim() else null
+        if (!selected.isNullOrEmpty() && selected.length <= MAX_WORD && '\n' !in selected) {
+            showAction("Add “$selected” to dictionary") { startWordEdit(selected) }
+            actionIsAddWord = true
+        } else if (actionIsAddWord) {
+            hideActions()
+        }
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
@@ -121,6 +147,7 @@ class LarkImeService : InputMethodService() {
     // ---- Voice flow -------------------------------------------------------------
 
     private fun onMicTapped() {
+        if (wordEdit != null) { cancelWordEdit(); return }
         when (state) {
             State.IDLE -> startListening()
             State.LISTENING -> { setStatus("Finishing…"); voice.stop() }
@@ -139,14 +166,17 @@ class LarkImeService : InputMethodService() {
             startActivity(Intent(this, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             return
         }
-        actionButton.visibility = View.GONE
+        hideActions()
         state = State.LISTENING
         updateMic()
         setStatus("Listening… tap ■ when you're done.")
+        voice.biasing = dictionary.words()
         voice.start()
     }
 
-    private fun onTranscript(raw: String) {
+    private fun onTranscript(heard: String) {
+        // Known mishearings are fixed before (and after) the AI sees the text.
+        val raw = dictionary.applyTo(heard)
         if (!prefs.refineEnabled) {
             state = State.IDLE
             updateMic()
@@ -160,7 +190,7 @@ class LarkImeService : InputMethodService() {
         refineJob = scope.launch {
             try {
                 val started = android.os.SystemClock.elapsedRealtime()
-                val refined = refiners.current().refine(raw)
+                val refined = dictionary.applyTo(refiners.current().refine(raw, dictionary.words()))
                 android.util.Log.i("LarkIme", "${prefs.engine} cleanup took ${android.os.SystemClock.elapsedRealtime() - started} ms: $refined")
                 insert(refined, raw)
                 setStatus("Inserted. Review it, then send.")
@@ -193,7 +223,7 @@ class LarkImeService : InputMethodService() {
         val before = ic.getTextBeforeCursor(inserted.length, 0)?.toString()
         if (before != inserted) {
             setStatus("Text changed since insert; can't swap.")
-            actionButton.visibility = View.GONE
+            hideActions()
             return
         }
         ic.beginBatchEdit()
@@ -235,6 +265,14 @@ class LarkImeService : InputMethodService() {
         }
         strip.addView(actionButton)
 
+        secondaryButton = TextView(this).apply {
+            setTextColor(TEXT_DIM)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+            visibility = View.GONE
+        }
+        strip.addView(secondaryButton)
+
         micButton = TextView(this).apply {
             gravity = Gravity.CENTER
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
@@ -269,9 +307,58 @@ class LarkImeService : InputMethodService() {
     }
 
     private fun showAction(label: String, onClick: () -> Unit) {
+        actionIsAddWord = false
         actionButton.text = label
         actionButton.visibility = View.VISIBLE
         actionButton.setOnClickListener { onClick() }
+    }
+
+    private fun hideActions() {
+        actionIsAddWord = false
+        if (!::actionButton.isInitialized) return
+        actionButton.visibility = View.GONE
+        secondaryButton.visibility = View.GONE
+    }
+
+    // ---- Personal dictionary ----------------------------------------------------
+
+    private fun startWordEdit(heard: String) {
+        wordEdit = WordEdit(heard, StringBuilder(heard))
+        showAction("Save") { saveWordEdit() }
+        secondaryButton.text = "Cancel"
+        secondaryButton.visibility = View.VISIBLE
+        secondaryButton.setOnClickListener { cancelWordEdit() }
+        refreshWordEdit()
+    }
+
+    private fun refreshWordEdit() {
+        val edit = wordEdit ?: return
+        setStatus("Spell it your way: ${edit.text}▏")
+    }
+
+    private fun cancelWordEdit() {
+        wordEdit = null
+        hideActions()
+        setStatus(idleHint())
+    }
+
+    private fun saveWordEdit() {
+        val edit = wordEdit ?: return
+        val word = edit.text.toString().trim()
+        wordEdit = null
+        hideActions()
+        if (word.isEmpty()) { setStatus(idleHint()); return }
+        dictionary.add(word, edit.heard)
+        // Fix the selected word in the field too, if it's still selected.
+        val ic = currentInputConnection
+        val selected = ic?.getSelectedText(0)?.toString()
+        if (ic != null && word != edit.heard && selected != null && selected.trim() == edit.heard) {
+            ic.commitText(selected.replace(edit.heard, word), 1)
+        }
+        setStatus(
+            if (word.equals(edit.heard, ignoreCase = false)) "Added “$word” to your dictionary."
+            else "Added “$word” to your dictionary. “${edit.heard}” will become “$word”.",
+        )
     }
 
     /** Pulses the stop button with the voice level, so it's clear Lark is still hearing you. */
@@ -370,10 +457,16 @@ class LarkImeService : InputMethodService() {
     // ---- Editing ----------------------------------------------------------------
 
     private fun commit(text: String) {
+        wordEdit?.let { it.text.append(text); refreshWordEdit(); return }
         currentInputConnection?.commitText(text, 1)
     }
 
     private fun backspace() {
+        wordEdit?.let { e ->
+            if (e.text.isNotEmpty()) e.text.deleteCharAt(e.text.length - 1)
+            refreshWordEdit()
+            return
+        }
         val ic = currentInputConnection ?: return
         val selected = ic.getSelectedText(0)
         if (!selected.isNullOrEmpty()) ic.commitText("", 1)
@@ -393,6 +486,7 @@ class LarkImeService : InputMethodService() {
     }
 
     private fun enter() {
+        if (wordEdit != null) { saveWordEdit(); return }
         val ic = currentInputConnection ?: return
         val info = currentInputEditorInfo
         val action = (info?.imeOptions ?: 0) and EditorInfo.IME_MASK_ACTION
@@ -434,6 +528,8 @@ class LarkImeService : InputMethodService() {
         private val TEXT_DIM = Color.parseColor("#9AA0AB")
         private val ACCENT = Color.parseColor("#4F7BE8")
         private val RECORDING = Color.parseColor("#D9483B")
+
+        private const val MAX_WORD = 40
 
         private const val SAMPLE_TRANSCRIPT =
             "um so like can we meet at 3 no 4 oclock tomorrow and uh bring the the report you know the one from last week"

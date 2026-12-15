@@ -21,8 +21,11 @@ class DebugRefineReceiver : BroadcastReceiver() {
             try {
                 Log.i(TAG, "IN:  $text")
                 val prefs = Prefs(context)
+                val dictionary = Dictionary(context)
+                val fixed = dictionary.applyTo(text)
                 Log.i(TAG, "ENGINE: ${prefs.engine}")
-                Log.i(TAG, "OUT: ${Refiners(context, prefs).current().refine(text)}")
+                Log.i(TAG, "DICTIONARY: ${dictionary.words()} -> $fixed")
+                Log.i(TAG, "OUT: ${dictionary.applyTo(Refiners(context, prefs).current().refine(fixed, dictionary.words()))}")
             } catch (e: Exception) {
                 Log.e(TAG, "ERROR: ${e.message}", e.cause ?: e)
             } finally {

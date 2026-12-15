@@ -57,6 +57,10 @@ class VoiceCapture(
     var isListening = false
         private set
 
+    /** Words the recognizer should lean towards (the personal dictionary). Set before [start]. */
+    var biasing: List<String> = emptyList()
+    private var useBiasing = true
+
     fun start() {
         if (!SpeechRecognizer.isRecognitionAvailable(context)) {
             onError("No speech recognition service on this device.")
@@ -67,6 +71,7 @@ class VoiceCapture(
         stopping = false
         failuresInARow = 0
         heardAnything = false
+        useBiasing = true
         isListening = true
         if (streaming && !startRecorder()) streaming = false
         newRecognizer()
@@ -180,6 +185,9 @@ class VoiceCapture(
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.packageName)
+            if (useBiasing && biasing.isNotEmpty() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS, ArrayList(biasing))
+            }
         }
         if (streaming && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val (readEnd, writeEnd) = ParcelFileDescriptor.createPipe()
@@ -274,6 +282,15 @@ class VoiceCapture(
                 return
             }
             if (stopping) { finish(); return }
+            // A recognizer that rejects word hints: drop them before giving up on anything else.
+            if (useBiasing && biasing.isNotEmpty() && !heardAnything &&
+                error != SpeechRecognizer.ERROR_NO_MATCH && error != SpeechRecognizer.ERROR_SPEECH_TIMEOUT
+            ) {
+                Log.w(TAG, "Error $error with word hints; retrying without them")
+                useBiasing = false
+                restart(fresh = true)
+                return
+            }
             // The recognizer won't take our audio stream: let it use the mic itself instead.
             if (streaming && !heardAnything && failuresInARow >= 1) {
                 Log.w(TAG, "Streamed audio not accepted (error $error); falling back to recognizer's mic")

@@ -122,7 +122,7 @@ class GemmaRefiner(private val model: GemmaModel) : Refiner {
         }
     }
 
-    override suspend fun refine(transcript: String): String = withContext(Dispatchers.Default) {
+    override suspend fun refine(transcript: String, vocabulary: List<String>): String = withContext(Dispatchers.Default) {
         lock.withLock {
             val llm = try {
                 engine()
@@ -136,7 +136,7 @@ class GemmaRefiner(private val model: GemmaModel) : Refiner {
                 samplerConfig = SamplerConfig(10, 0.95, 0.2, 0),
             )
             val reply = try {
-                llm.createConversation(config).use { it.sendMessage(CleanupPrompt.wrap(transcript)) }
+                llm.createConversation(config).use { it.sendMessage(CleanupPrompt.wrap(transcript, vocabulary)) }
             } catch (e: Exception) {
                 throw RefineException("Gemma error: ${e.message}", e)
             }

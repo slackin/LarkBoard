@@ -26,6 +26,12 @@ fails, the raw transcript is inserted and the error is shown in the strip.
     Downloaded with `DownloadManager` into the app's external files dir.
   - **Claude** (`ClaudeRefiner.kt`): Anthropic Java SDK, beta messages endpoint, model
     `claude-opus-5-5` at effort LOW, server-side refusal fallbacks on. Needs the user's API key.
+- Personal dictionary (`Dictionary.kt`): words spelled the user's way plus the mishearings
+  seen for each. Added by selecting text in any field and tapping "Add to dictionary" on the
+  keyboard (the keys then type into the word, not the field), or in settings. Used three ways:
+  speech recognizer hints (`EXTRA_BIASING_STRINGS`, dropped automatically if the recognizer
+  rejects them), whole-word replacement of known mishearings before and after cleanup, and a
+  `<vocabulary>` block in the cleanup prompt's user message.
 - Settings: `EncryptedSharedPreferences` (`Prefs.kt`), edited in `SettingsActivity`.
 
 ## Build & test
@@ -37,6 +43,8 @@ fails, the raw transcript is inserted and the error is shown in the strip.
 - Debug builds include `DebugRefineReceiver` for testing the cleanup prompt without a mic:
   `adb shell am broadcast -n dev.lark.keyboard/.DebugRefineReceiver --es text "'um so can we meet at 3 no 4'"`
   then `adb logcat -s LarkRefine`. (Nano fails here: a broadcast isn't foreground.)
+- Test emulator: use the `lark-test` AVD (`emulator -avd lark-test -port 5560`). `cpc-test`
+  belongs to other projects; don't use or stop it.
 - In debug builds, long-pressing the keyboard's mic runs a sample transcript through the
   selected engine; `adb logcat -s LarkIme` shows the engine, time taken and output.
 
