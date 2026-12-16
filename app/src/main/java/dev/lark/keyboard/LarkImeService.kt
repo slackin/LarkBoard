@@ -18,6 +18,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import kotlinx.coroutines.CoroutineScope
@@ -29,8 +30,8 @@ import kotlinx.coroutines.launch
 
 /**
  * The keyboard. A strip at the top runs the voice flow:
- * mic -> speech-to-text -> Claude cleanup -> text inserted into the field for review.
- * Below it is a plain QWERTY layout for manual edits.
+ * mic -> speech-to-text -> AI cleanup -> text inserted into the field for review.
+ * Below it is a QWERTY layout for manual edits, colored to match the phone's theme.
  */
 class LarkImeService : InputMethodService() {
 
@@ -61,10 +62,10 @@ class LarkImeService : InputMethodService() {
     /** While set, the keys type into this word instead of the app's field. */
     private class WordEdit(val heard: String, val text: StringBuilder)
     private var wordEdit: WordEdit? = null
-    private lateinit var micButton: TextView
+    private lateinit var micButton: ImageView
     private lateinit var keysContainer: LinearLayout
-    private var shifted = false
     private var symbols = false
+    private lateinit var palette: KeyboardPalette
 
     override fun onCreate() {
         super.onCreate()
@@ -88,10 +89,11 @@ class LarkImeService : InputMethodService() {
     }
 
     override fun onCreateInputView(): View {
+        palette = KeyboardPalette(this)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(BG)
-            setPadding(dp(4), dp(6), dp(4), dp(8))
+            setBackgroundColor(palette.background)
+            setPadding(dp(3), dp(6), dp(3), dp(6))
         }
         root.addView(buildStrip())
         keysContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -242,11 +244,18 @@ class LarkImeService : InputMethodService() {
         val strip = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(6), 0, dp(2), dp(6))
+            setPadding(dp(2), dp(2), dp(4), dp(8))
         }
+
+        // Settings, always one tap away.
+        strip.addView(iconButton(R.drawable.ic_settings, "Lark settings") {
+            startActivity(Intent(this, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }, LinearLayout.LayoutParams(dp(40), dp(40)))
+
         statusView = TextView(this).apply {
-            setTextColor(TEXT_DIM)
+            setTextColor(palette.textDim)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            setLineSpacing(0f, 1.05f)
             text = idleHint()
         }
         // A fixed two-line window that follows the newest words as the transcript grows.
@@ -255,29 +264,22 @@ class LarkImeService : InputMethodService() {
             isFocusable = false
             addView(statusView)
         }
-        strip.addView(statusScroll, LinearLayout.LayoutParams(0, statusView.lineHeight * 2 + dp(2), 1f))
+        strip.addView(statusScroll, LinearLayout.LayoutParams(0, (statusView.lineHeight * 2.1f).toInt(), 1f).apply {
+            marginStart = dp(4)
+            marginEnd = dp(6)
+        })
 
-        actionButton = TextView(this).apply {
-            setTextColor(ACCENT)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-            setPadding(dp(10), dp(8), dp(10), dp(8))
-            visibility = View.GONE
-        }
-        strip.addView(actionButton)
+        actionButton = chip(primary = true)
+        strip.addView(actionButton, chipParams())
+        secondaryButton = chip(primary = false)
+        strip.addView(secondaryButton, chipParams())
 
-        secondaryButton = TextView(this).apply {
-            setTextColor(TEXT_DIM)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-            setPadding(dp(8), dp(8), dp(8), dp(8))
-            visibility = View.GONE
-        }
-        strip.addView(secondaryButton)
-
-        micButton = TextView(this).apply {
-            gravity = Gravity.CENTER
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
-            setTextColor(Color.WHITE)
-            setOnClickListener { onMicTapped() }
+        micButton = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER
+            contentDescription = "Dictate"
+            elevation = dp(2).toFloat()
+            setOnClickListener { haptic(this); onMicTapped() }
+            isFocusable = false
             // Test builds only: long-press runs a sample transcript, to test engines without speaking.
             if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) {
                 setOnLongClickListener {
@@ -286,10 +288,37 @@ class LarkImeService : InputMethodService() {
                 }
             }
         }
-        strip.addView(micButton, LinearLayout.LayoutParams(dp(56), dp(48)).apply { marginStart = dp(6) })
+        strip.addView(micButton, LinearLayout.LayoutParams(dp(52), dp(52)).apply { marginStart = dp(4) })
         updateMic()
         return strip
     }
+
+    /** A pill-shaped button for the strip's actions ("Use original", "Add to dictionary", Save/Cancel). */
+    private fun chip(primary: Boolean) = TextView(this).apply {
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+        setTypeface(typeface, Typeface.BOLD)
+        maxLines = 1
+        ellipsize = TextUtils.TruncateAt.END
+        maxWidth = (resources.displayMetrics.widthPixels * 0.42f).toInt()
+        gravity = Gravity.CENTER
+        setPadding(dp(14), 0, dp(14), 0)
+        setTextColor(if (primary) palette.onAccentContainer else palette.text)
+        background = pressable(if (primary) palette.accentContainer else palette.keySpecial, dp(18).toFloat())
+        visibility = View.GONE
+    }
+
+    private fun chipParams() = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(36)).apply { marginStart = dp(4) }
+
+    private fun iconButton(@androidx.annotation.DrawableRes icon: Int, description: String, onClick: () -> Unit) =
+        ImageView(this).apply {
+            setImageResource(icon)
+            imageTintList = android.content.res.ColorStateList.valueOf(palette.textDim)
+            scaleType = ImageView.ScaleType.CENTER
+            contentDescription = description
+            background = pressable(Color.TRANSPARENT, dp(20).toFloat())
+            setOnClickListener { haptic(this); onClick() }
+            isFocusable = false
+        }
 
     private fun idleHint() = when {
         !prefs.refineEnabled -> "Tap the mic and speak. (AI cleanup is off.)"
@@ -301,7 +330,7 @@ class LarkImeService : InputMethodService() {
         if (!::statusView.isInitialized) return
         statusView.text = text
         statusView.setTypeface(null, if (italic) Typeface.ITALIC else Typeface.NORMAL)
-        statusView.setTextColor(if (italic) TEXT else TEXT_DIM)
+        statusView.setTextColor(if (italic) palette.text else palette.textDim)
         // Show the end of the text: live transcripts grow at the bottom.
         statusScroll.post { statusScroll.smoothScrollTo(0, statusView.height - statusScroll.height) }
     }
@@ -310,7 +339,8 @@ class LarkImeService : InputMethodService() {
         actionIsAddWord = false
         actionButton.text = label
         actionButton.visibility = View.VISIBLE
-        actionButton.setOnClickListener { onClick() }
+        actionButton.setOnClickListener { haptic(it); onClick() }
+        actionButton.isFocusable = false
     }
 
     private fun hideActions() {
@@ -327,8 +357,10 @@ class LarkImeService : InputMethodService() {
         showAction("Save") { saveWordEdit() }
         secondaryButton.text = "Cancel"
         secondaryButton.visibility = View.VISIBLE
-        secondaryButton.setOnClickListener { cancelWordEdit() }
+        secondaryButton.setOnClickListener { haptic(it); cancelWordEdit() }
+        secondaryButton.isFocusable = false
         refreshWordEdit()
+        renderKeys()
     }
 
     private fun refreshWordEdit() {
@@ -338,6 +370,7 @@ class LarkImeService : InputMethodService() {
 
     private fun cancelWordEdit() {
         wordEdit = null
+        renderKeys()
         hideActions()
         setStatus(idleHint())
     }
@@ -346,6 +379,7 @@ class LarkImeService : InputMethodService() {
         val edit = wordEdit ?: return
         val word = edit.text.toString().trim()
         wordEdit = null
+        renderKeys()
         hideActions()
         if (word.isEmpty()) { setStatus(idleHint()); return }
         dictionary.add(word, edit.heard)
@@ -365,7 +399,7 @@ class LarkImeService : InputMethodService() {
     private fun showLevel(value: Float) {
         if (state != State.LISTENING || !::micButton.isInitialized) return
         level = maxOf(value, level * 0.6f) // rise fast, fall gently
-        val scale = 1f + 0.22f * level
+        val scale = 1f + 0.18f * level
         micButton.animate().scaleX(scale).scaleY(scale).setDuration(90).start()
     }
 
@@ -375,14 +409,18 @@ class LarkImeService : InputMethodService() {
             level = 0f
             micButton.animate().scaleX(1f).scaleY(1f).setDuration(120).start()
         }
-        val (label, color) = when (state) {
-            State.IDLE -> "🎤" to ACCENT
-            State.LISTENING -> "■" to RECORDING
-            State.REFINING -> "✕" to KEY_SPECIAL
+        val (icon, bg, fg, description) = when (state) {
+            State.IDLE -> Quad(R.drawable.ic_mic, palette.accent, palette.onAccent, "Dictate")
+            State.LISTENING -> Quad(R.drawable.ic_stop, palette.recording, Color.WHITE, "Stop and insert")
+            State.REFINING -> Quad(R.drawable.ic_close, palette.keySpecial, palette.text, "Cancel cleanup")
         }
-        micButton.text = label
-        micButton.background = rounded(color, dp(24).toFloat())
+        micButton.setImageResource(icon)
+        micButton.imageTintList = android.content.res.ColorStateList.valueOf(fg)
+        micButton.background = pressable(bg, dp(26).toFloat())
+        micButton.contentDescription = description
     }
+
+    private data class Quad(val icon: Int, val bg: Int, val fg: Int, val description: String)
 
     private fun renderKeys() {
         if (!::keysContainer.isInitialized) return
@@ -390,61 +428,123 @@ class LarkImeService : InputMethodService() {
         val rows = if (symbols) SYMBOL_ROWS else LETTER_ROWS
         rows.forEachIndexed { i, row ->
             val line = newRow()
-            if (i == 1 && !symbols) line.setPadding(dp(16), 0, dp(16), 0)
-            if (i == 2) line.addView(specialKey(if (symbols) "" else if (shifted) "⬆" else "⇧", 1.5f) {
-                if (!symbols) { shifted = !shifted; renderKeys() }
-            })
+            if (i == 1 && !symbols) line.setPadding(dp(18), 0, dp(18), 0)
+            if (i == 2) {
+                if (symbols) line.addView(spacer(1.5f))
+                else line.addView(iconKey(shiftIcon(), 1.5f, if (shift != Shift.OFF) palette.accentContainer else palette.keySpecial, "Shift") { onShift() })
+            }
             row.forEach { ch ->
-                val label = if (shifted && !symbols) ch.uppercase() else ch
+                val label = if (shift != Shift.OFF && !symbols) ch.uppercase() else ch
                 line.addView(charKey(label))
             }
-            if (i == 2) line.addView(repeatingKey("⌫", 1.5f) { backspace() })
+            if (i == 2) line.addView(repeatingKey(R.drawable.ic_backspace, 1.5f, "Delete") { backspace() })
             keysContainer.addView(line)
         }
         val bottom = newRow()
-        bottom.addView(specialKey(if (symbols) "ABC" else "?123", 1.5f) { symbols = !symbols; renderKeys() })
-        bottom.addView(specialKey("🌐", 1f) { switchKeyboard() })
+        bottom.addView(textKey(if (symbols) "ABC" else "?123", 1.5f, palette.keySpecial, small = true) { symbols = !symbols; renderKeys() })
+        bottom.addView(iconKey(R.drawable.ic_globe, 1f, palette.keySpecial, "Switch keyboard") { switchKeyboard() })
         bottom.addView(charKey(",", 1f))
-        bottom.addView(key("space", 4f, KEY) { commit(" ") })
+        bottom.addView(textKey("Lark", 4f, palette.key, small = true, dim = true) { commit(" ") })
         bottom.addView(charKey(".", 1f))
-        bottom.addView(specialKey(enterLabel(), 1.5f) { enter() })
+        bottom.addView(enterKey())
         keysContainer.addView(bottom)
+    }
+
+    private enum class Shift { OFF, ONCE, LOCKED }
+    private var shift = Shift.OFF
+    private var lastShiftTap = 0L
+
+    /** Tap: capitalize the next letter. Double-tap: caps lock. Tap again: off. */
+    private fun onShift() {
+        val now = android.os.SystemClock.uptimeMillis()
+        shift = when {
+            shift == Shift.ONCE && now - lastShiftTap < 350 -> Shift.LOCKED
+            shift == Shift.OFF -> Shift.ONCE
+            else -> Shift.OFF
+        }
+        lastShiftTap = now
+        renderKeys()
+    }
+
+    private fun shiftIcon() = when (shift) {
+        Shift.OFF -> R.drawable.ic_shift
+        Shift.ONCE -> R.drawable.ic_shift_on
+        Shift.LOCKED -> R.drawable.ic_caps_lock
+    }
+
+    private fun enterKey(): View {
+        val action = (currentInputEditorInfo?.imeOptions ?: 0) and EditorInfo.IME_MASK_ACTION
+        val noEnterAction = ((currentInputEditorInfo?.imeOptions ?: 0) and EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0
+        val actionKey = !noEnterAction && action != EditorInfo.IME_ACTION_NONE && action != EditorInfo.IME_ACTION_UNSPECIFIED
+        val bg = if (actionKey || wordEdit != null) palette.accent else palette.keySpecial
+        val fg = if (actionKey || wordEdit != null) palette.onAccent else palette.text
+        return when {
+            !actionKey -> iconKey(R.drawable.ic_return, 1.5f, bg, "Enter", fg) { enter() }
+            action == EditorInfo.IME_ACTION_SEND -> iconKey(R.drawable.ic_send, 1.5f, bg, "Send", fg) { enter() }
+            action == EditorInfo.IME_ACTION_SEARCH -> iconKey(R.drawable.ic_search, 1.5f, bg, "Search", fg) { enter() }
+            action == EditorInfo.IME_ACTION_DONE -> iconKey(R.drawable.ic_check, 1.5f, bg, "Done", fg) { enter() }
+            action == EditorInfo.IME_ACTION_GO -> textKey("Go", 1.5f, bg, small = true, color = fg) { enter() }
+            action == EditorInfo.IME_ACTION_NEXT -> textKey("Next", 1.5f, bg, small = true, color = fg) { enter() }
+            else -> iconKey(R.drawable.ic_return, 1.5f, bg, "Enter", fg) { enter() }
+        }
     }
 
     private fun newRow() = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
-        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(50))
+        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(54))
     }
 
-    private fun charKey(label: String, weight: Float = 1f) = key(label, weight, KEY) {
+    private fun spacer(weight: Float) = View(this).apply {
+        layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, weight)
+    }
+
+    private fun charKey(label: String, weight: Float = 1f) = textKey(label, weight, palette.key) {
         commit(label)
-        if (shifted) { shifted = false; renderKeys() }
+        if (shift == Shift.ONCE) { shift = Shift.OFF; renderKeys() }
     }
 
-    private fun specialKey(label: String, weight: Float, onClick: () -> Unit) =
-        key(label, weight, KEY_SPECIAL, onClick)
+    private fun textKey(
+        label: String, weight: Float, bg: Int,
+        small: Boolean = false, dim: Boolean = false, color: Int = palette.text,
+        onClick: () -> Unit,
+    ) = TextView(this).apply {
+        text = label
+        gravity = Gravity.CENTER
+        setTextColor(if (dim) palette.textDim else color)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, if (small) 14f else 21f)
+        if (small) setTypeface(typeface, Typeface.BOLD)
+        styleKey(this, weight, bg, onClick)
+    }
 
-    private fun key(label: String, weight: Float, color: Int, onClick: () -> Unit) =
-        TextView(this).apply {
-            text = label
-            gravity = Gravity.CENTER
-            setTextColor(TEXT)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, if (label.length > 1) 14f else 20f)
-            background = rounded(color, dp(6).toFloat())
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, weight)
-                .apply { setMargins(dp(2), dp(3), dp(2), dp(3)) }
-            setOnClickListener { onClick() }
-        }
+    private fun iconKey(
+        @androidx.annotation.DrawableRes icon: Int, weight: Float, bg: Int, description: String,
+        tint: Int = palette.text, onClick: () -> Unit,
+    ) = ImageView(this).apply {
+        setImageResource(icon)
+        imageTintList = android.content.res.ColorStateList.valueOf(tint)
+        scaleType = ImageView.ScaleType.CENTER
+        contentDescription = description
+        styleKey(this, weight, bg, onClick)
+    }
+
+    private fun styleKey(view: View, weight: Float, bg: Int, onClick: () -> Unit) {
+        view.background = pressable(bg, dp(10).toFloat())
+        view.elevation = dp(1).toFloat()
+        view.layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, weight)
+            .apply { setMargins(dp(3), dp(4), dp(3), dp(4)) }
+        view.setOnClickListener { haptic(it); onClick() }
+        view.isFocusable = false // a keyboard's own keys never take focus
+    }
 
     /** A key that repeats while held, for backspace. */
-    private fun repeatingKey(label: String, weight: Float, action: () -> Unit): View {
-        val view = specialKey(label, weight) {}
+    private fun repeatingKey(@androidx.annotation.DrawableRes icon: Int, weight: Float, description: String, action: () -> Unit): View {
+        val view = iconKey(icon, weight, palette.keySpecial, description) {}
         val repeater = object : Runnable {
             override fun run() { action(); handler.postDelayed(this, 60) }
         }
         view.setOnTouchListener { v, event ->
             when (event.action) {
-                MotionEvent.ACTION_DOWN -> { action(); handler.postDelayed(repeater, 400); v.isPressed = true }
+                MotionEvent.ACTION_DOWN -> { haptic(v); action(); handler.postDelayed(repeater, 400); v.isPressed = true }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     handler.removeCallbacks(repeater); v.isPressed = false
                 }
@@ -471,18 +571,6 @@ class LarkImeService : InputMethodService() {
         val selected = ic.getSelectedText(0)
         if (!selected.isNullOrEmpty()) ic.commitText("", 1)
         else ic.deleteSurroundingTextInCodePoints(1, 0)
-    }
-
-    private fun enterLabel(): String {
-        val action = (currentInputEditorInfo?.imeOptions ?: 0) and EditorInfo.IME_MASK_ACTION
-        return when (action) {
-            EditorInfo.IME_ACTION_SEND -> "Send"
-            EditorInfo.IME_ACTION_SEARCH -> "🔍"
-            EditorInfo.IME_ACTION_GO -> "Go"
-            EditorInfo.IME_ACTION_NEXT -> "Next"
-            EditorInfo.IME_ACTION_DONE -> "Done"
-            else -> "⏎"
-        }
     }
 
     private fun enter() {
@@ -520,15 +608,18 @@ class LarkImeService : InputMethodService() {
         cornerRadius = radius
     }
 
-    companion object {
-        private val BG = Color.parseColor("#1B1D23")
-        private val KEY = Color.parseColor("#2E313A")
-        private val KEY_SPECIAL = Color.parseColor("#41454F")
-        private val TEXT = Color.parseColor("#ECEEF2")
-        private val TEXT_DIM = Color.parseColor("#9AA0AB")
-        private val ACCENT = Color.parseColor("#4F7BE8")
-        private val RECORDING = Color.parseColor("#D9483B")
+    /** A rounded background with the standard Android ripple when pressed. */
+    private fun pressable(color: Int, radius: Float) = android.graphics.drawable.RippleDrawable(
+        android.content.res.ColorStateList.valueOf(palette.ripple),
+        if (Color.alpha(color) == 0) null else rounded(color, radius),
+        rounded(Color.WHITE, radius),
+    )
 
+    private fun haptic(view: View) {
+        view.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+    }
+
+    companion object {
         private const val MAX_WORD = 40
 
         private const val SAMPLE_TRANSCRIPT =

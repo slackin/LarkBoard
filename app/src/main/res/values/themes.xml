@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Settings screen: Compose draws its own top bar, so no system action bar. -->
+    <style name="Theme.Lark.Settings" parent="@android:style/Theme.DeviceDefault.NoActionBar" />
+</resources>

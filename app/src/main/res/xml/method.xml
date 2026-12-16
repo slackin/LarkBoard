@@ -1,7 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- settingsActivity: Lark's entry in system keyboard settings.
+     languageSettingsActivity (Android 16+): the gear next to Lark in the keyboard picker. -->
 <input-method xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:settingsActivity="dev.lark.keyboard.SettingsActivity"
-    android:supportsSwitchingToNextInputMethod="true">
+    android:languageSettingsActivity="dev.lark.keyboard.SettingsActivity"
+    android:supportsSwitchingToNextInputMethod="true"
+    tools:targetApi="36">
     <subtype
         android:imeSubtypeMode="keyboard"
         android:imeSubtypeLocale="en_US"

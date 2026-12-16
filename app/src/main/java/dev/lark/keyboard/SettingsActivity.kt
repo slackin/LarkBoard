@@ -1,339 +1,541 @@
 package dev.lark.keyboard
 
 import android.Manifest
-import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
-import android.text.InputType
-import android.util.TypedValue
-import android.view.View
 import android.view.inputmethod.InputMethodManager
-import android.widget.Button
-import android.widget.CheckBox
-import android.widget.EditText
-import android.widget.LinearLayout
-import android.widget.RadioButton
-import android.widget.RadioGroup
-import android.widget.ScrollView
-import android.widget.TextView
-import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LargeTopAppBar
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.lifecycleScope
 import com.google.mlkit.genai.common.DownloadStatus
 import com.google.mlkit.genai.common.FeatureStatus
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
-/** Setup and settings: permissions, enabling the keyboard, and choosing the cleanup engine. */
-class SettingsActivity : Activity() {
+/** Setup and settings, in Material 3 with the phone's own colors. */
+class SettingsActivity : ComponentActivity() {
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private lateinit var prefs: Prefs
     private lateinit var nano: NanoRefiner
     private lateinit var gemma: GemmaModel
     private lateinit var dictionary: Dictionary
-    private lateinit var wordList: LinearLayout
+    private val micPermission = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+    ) { refresh() }
 
-    private lateinit var micStatus: TextView
-    private lateinit var imeStatus: TextView
-    private lateinit var nanoStatus: TextView
-    private lateinit var nanoButton: Button
-    private lateinit var gemmaStatus: TextView
-    private lateinit var gemmaButton: Button
-    private lateinit var claudeSection: LinearLayout
-    private var gemmaPoll: Job? = null
+    // Screen state, refreshed whenever the user comes back to this screen.
+    private var micGranted by mutableStateOf(false)
+    private var imeEnabled by mutableStateOf(false)
+    private var imeSelected by mutableStateOf(false)
+    private var engine by mutableStateOf(Engine.NANO)
+    private var refineEnabled by mutableStateOf(true)
+    private var nanoStatus by mutableStateOf<Int?>(null)
+    private var nanoProgress by mutableStateOf<String?>(null)
+    private var gemmaReady by mutableStateOf(false)
+    private var gemmaProgress by mutableStateOf<Pair<Long, Long>?>(null)
+    private var words by mutableStateOf<List<Dictionary.Entry>>(emptyList())
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         prefs = Prefs(this)
         nano = NanoRefiner()
         gemma = GemmaModel(this)
         dictionary = Dictionary(this)
-
-        val col = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            val p = dp(20)
-            setPadding(p, p, p, p)
-        }
-
-        col.addView(heading("Lark keyboard"))
-        col.addView(body("Speak, and Lark turns what you said into clean, well-worded text in the field you're typing in. You review it there before sending."))
-
-        col.addView(heading("1. Microphone"))
-        micStatus = body("")
-        col.addView(micStatus)
-        col.addView(button("Grant microphone access") {
-            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQ_MIC)
-        })
-
-        col.addView(heading("2. Turn on the keyboard"))
-        imeStatus = body("")
-        col.addView(imeStatus)
-        col.addView(button("Open keyboard settings") {
-            startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
-        })
-        col.addView(button("Switch to Lark") {
-            getSystemService(InputMethodManager::class.java).showInputMethodPicker()
-        })
-
-        col.addView(heading("3. Cleanup engine"))
-        val refineBox = CheckBox(this).apply {
-            text = "Clean up dictation with AI (off = insert exactly what you said)"
-            isChecked = prefs.refineEnabled
-            setOnCheckedChangeListener { _, checked -> prefs.refineEnabled = checked }
-        }
-        col.addView(refineBox)
-
-        val group = RadioGroup(this)
-        Engine.entries.forEach { engine ->
-            group.addView(RadioButton(this).apply {
-                id = View.generateViewId()
-                tag = engine
-                text = engine.label
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-                isChecked = prefs.engine == engine
-            })
-        }
-        group.setOnCheckedChangeListener { g, checkedId ->
-            prefs.engine = g.findViewById<View>(checkedId).tag as Engine
-            claudeSection.visibility = if (prefs.engine == Engine.CLAUDE) View.VISIBLE else View.GONE
-        }
-        col.addView(group)
-
-        // Gemini Nano
-        col.addView(subheading("Gemini Nano"))
-        col.addView(body("Google's model built into supported phones (Galaxy S25, recent Pixels). Free, private, works offline."))
-        nanoStatus = body("Checking…")
-        col.addView(nanoStatus)
-        nanoButton = button("Download Gemini Nano") { downloadNano() }.apply { visibility = View.GONE }
-        col.addView(nanoButton)
-
-        // Gemma
-        col.addView(subheading("Gemma"))
-        col.addView(body("Google's open Gemma 4 model, run by Lark itself. Free, private, works offline on most recent phones. One-time 2.5 GB download; best on Wi-Fi."))
-        gemmaStatus = body("")
-        col.addView(gemmaStatus)
-        gemmaButton = button("") { onGemmaButton() }
-        col.addView(gemmaButton)
-
-        // Claude
-        claudeSection = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        claudeSection.addView(subheading("Claude"))
-        claudeSection.addView(body("Highest-quality cleanup, through Anthropic's API. Needs internet and your own API key (a fraction of a cent per message). Get a key at console.anthropic.com; it's stored encrypted on this phone."))
-        val keyField = EditText(this).apply {
-            hint = "sk-ant-…"
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-            setText(prefs.apiKey)
-        }
-        claudeSection.addView(keyField)
-        claudeSection.addView(body("Model"))
-        val modelField = EditText(this).apply {
-            inputType = InputType.TYPE_CLASS_TEXT
-            setText(prefs.model)
-        }
-        claudeSection.addView(modelField)
-        claudeSection.addView(button("Save Claude settings") {
-            prefs.apiKey = keyField.text.toString()
-            prefs.model = modelField.text.toString()
-            Toast.makeText(this, "Saved", Toast.LENGTH_SHORT).show()
-        })
-        claudeSection.visibility = if (prefs.engine == Engine.CLAUDE) View.VISIBLE else View.GONE
-        col.addView(claudeSection)
-
-        col.addView(heading("4. Personal dictionary"))
-        col.addView(body("Names and words Lark should spell your way. Quickest way to add one: select a misheard word in any text box, then tap “Add to dictionary” on the keyboard and type the right spelling. Lark remembers the mishearing and fixes it next time."))
-        wordList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        col.addView(wordList)
-        val wordRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        val wordField = EditText(this).apply {
-            hint = "Add a word, e.g. Qwen"
-            inputType = InputType.TYPE_CLASS_TEXT
-        }
-        wordRow.addView(wordField, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        wordRow.addView(button("Add") {
-            dictionary.add(wordField.text.toString())
-            wordField.setText("")
-            refreshWords()
-        })
-        col.addView(wordRow)
-
-        col.addView(heading("Try it"))
-        col.addView(EditText(this).apply {
-            hint = "Tap here, then tap the mic on the Lark keyboard"
-            minLines = 3
-        })
-
-        setContentView(ScrollView(this).apply { addView(col) })
+        engine = prefs.engine
+        refineEnabled = prefs.refineEnabled
+        setContent { LarkTheme { SettingsScreen() } }
     }
 
     override fun onResume() {
         super.onResume()
-        val micOk = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-        micStatus.text = if (micOk) "✓ Granted" else "Not granted yet."
-        val enabled = getSystemService(InputMethodManager::class.java).enabledInputMethodList
-            .any { it.packageName == packageName }
-        imeStatus.text = if (enabled) "✓ Lark is enabled. Pick it with “Switch to Lark”."
-        else "Enable Lark in the system keyboard list."
-        refreshNano()
-        refreshGemma()
-        refreshWords()
-    }
-
-    private fun refreshWords() {
-        wordList.removeAllViews()
-        val entries = dictionary.entries()
-        if (entries.isEmpty()) {
-            wordList.addView(body("No words yet."))
-            return
-        }
-        entries.forEach { e ->
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = android.view.Gravity.CENTER_VERTICAL
-            }
-            val label = if (e.heardAs.isEmpty()) e.word else "${e.word}  (heard as: ${e.heardAs.joinToString(", ")})"
-            row.addView(body(label), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-            row.addView(button("Remove") {
-                dictionary.remove(e.word)
-                refreshWords()
-            })
-            wordList.addView(row)
-        }
+        refresh()
     }
 
     // Words can be added from the keyboard while this screen is open.
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) refreshWords()
-    }
-
-    override fun onPause() {
-        gemmaPoll?.cancel()
-        super.onPause()
+        if (hasFocus) refresh()
     }
 
     override fun onDestroy() {
-        scope.cancel()
         nano.close()
         super.onDestroy()
     }
 
-    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        onResume()
-    }
-
-    // ---- Gemini Nano ------------------------------------------------------------
-
-    private fun refreshNano() {
-        scope.launch {
-            val status = nano.status()
-            nanoStatus.text = when (status) {
-                FeatureStatus.AVAILABLE -> "✓ Ready on this phone."
-                FeatureStatus.DOWNLOADABLE -> "Supported, but the model needs downloading first."
-                FeatureStatus.DOWNLOADING -> "Downloading (handled by Android; this can take a few minutes)…"
-                else -> "Not available on this phone. Use Gemma or Claude instead."
-            }
-            nanoButton.visibility = if (status == FeatureStatus.DOWNLOADABLE) View.VISIBLE else View.GONE
-        }
+    private fun refresh() {
+        micGranted = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        val imm = getSystemService(InputMethodManager::class.java)
+        imeEnabled = imm.enabledInputMethodList.any { it.packageName == packageName }
+        imeSelected = Settings.Secure.getString(contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD)
+            ?.startsWith("$packageName/") == true
+        gemmaProgress = gemma.progress()
+        gemmaReady = gemma.isReady
+        words = dictionary.entries()
+        lifecycleScope.launch { nanoStatus = nano.status() }
     }
 
     private fun downloadNano() {
-        nanoButton.visibility = View.GONE
-        scope.launch {
+        lifecycleScope.launch {
             try {
                 var total = 0L
                 nano.download().collect { s ->
                     when (s) {
-                        is DownloadStatus.DownloadStarted -> {
-                            total = s.bytesToDownload
-                            nanoStatus.text = "Downloading Gemini Nano…"
-                        }
-                        is DownloadStatus.DownloadProgress -> nanoStatus.text =
-                            if (total > 0) "Downloading Gemini Nano… ${s.totalBytesDownloaded * 100 / total}%"
-                            else "Downloading Gemini Nano… ${s.totalBytesDownloaded / 1_000_000} MB"
-                        is DownloadStatus.DownloadCompleted -> nanoStatus.text = "✓ Ready on this phone."
-                        is DownloadStatus.DownloadFailed -> {
-                            nanoStatus.text = "Download failed: ${s.e.message}"
-                            nanoButton.visibility = View.VISIBLE
-                        }
+                        is DownloadStatus.DownloadStarted -> { total = s.bytesToDownload; nanoProgress = "Starting download…" }
+                        is DownloadStatus.DownloadProgress -> nanoProgress =
+                            if (total > 0) "Downloading… ${s.totalBytesDownloaded * 100 / total}%"
+                            else "Downloading… ${s.totalBytesDownloaded / 1_000_000} MB"
+                        is DownloadStatus.DownloadCompleted -> { nanoProgress = null; nanoStatus = FeatureStatus.AVAILABLE }
+                        is DownloadStatus.DownloadFailed -> nanoProgress = "Download failed: ${s.e.message}"
                         else -> Unit
                     }
                 }
             } catch (e: Exception) {
-                nanoStatus.text = "Download failed: ${e.message}"
-                nanoButton.visibility = View.VISIBLE
+                nanoProgress = "Download failed: ${e.message}"
             }
         }
     }
 
-    // ---- Gemma ------------------------------------------------------------------
+    private fun pick(option: Engine) {
+        engine = option
+        prefs.engine = option
+    }
 
-    private fun refreshGemma() {
-        gemmaPoll?.cancel()
-        val progress = gemma.progress()
-        when {
-            progress != null -> {
-                val (done, total) = progress
-                gemmaStatus.text = "Downloading… ${done / 1_000_000} of ${total / 1_000_000} MB (${done * 100 / total.coerceAtLeast(1)}%)"
-                gemmaButton.text = "Cancel download"
-                gemmaPoll = scope.launch {
-                    delay(1000)
-                    if (isActive) refreshGemma()
+    // ---- UI -------------------------------------------------------------------------
+
+    @OptIn(ExperimentalMaterial3Api::class)
+    @Composable
+    private fun SettingsScreen() {
+        val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+        // While a Gemma download runs, poll its progress.
+        LaunchedEffect(gemmaProgress != null) {
+            while (gemmaProgress != null) {
+                delay(1000)
+                gemmaProgress = gemma.progress()
+                gemmaReady = gemma.isReady
+            }
+        }
+        Scaffold(
+            modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+            topBar = { LargeTopAppBar(title = { Text("Lark") }, scrollBehavior = scrollBehavior) },
+        ) { padding ->
+            LazyColumn(
+                contentPadding = PaddingValues(
+                    start = 16.dp, end = 16.dp,
+                    top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 24.dp,
+                ),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                item {
+                    Text(
+                        "Speak naturally. Lark turns it into clean, well-worded text you can review before sending.",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                item { SetupCard() }
+                item { TryItCard() }
+                item { SectionTitle("Cleanup") }
+                item { CleanupSwitchCard() }
+                item { NanoCard() }
+                item { GemmaCard() }
+                item { ClaudeCard() }
+                item { SectionTitle("Personal dictionary") }
+                item { DictionaryCard() }
+                item {
+                    Text(
+                        "Lark ${appVersion()}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.outline,
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    )
                 }
             }
-            gemma.isReady -> {
-                gemmaStatus.text = "✓ Downloaded (${gemma.file.length() / 1_000_000} MB)."
-                gemmaButton.text = "Delete model"
+        }
+    }
+
+    @Composable
+    private fun SectionTitle(text: String) {
+        Text(
+            text,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(top = 12.dp, start = 4.dp),
+        )
+    }
+
+    @Composable
+    private fun SetupCard() {
+        if (micGranted && imeEnabled && imeSelected) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+            ) {
+                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    StepBadge(done = true, number = 0)
+                    Spacer(Modifier.width(12.dp))
+                    Column {
+                        Text("Lark is ready", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            "Tap the mic on the keyboard in any app.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        )
+                    }
+                }
             }
-            else -> {
-                gemmaStatus.text = "Not downloaded."
-                gemmaButton.text = "Download Gemma (2.5 GB)"
+            return
+        }
+        Card {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Text("Finish setting up", style = MaterialTheme.typography.titleMedium)
+                SetupStep(1, micGranted, "Allow the microphone", "So Lark can hear your dictation.", "Allow") {
+                    micPermission.launch(Manifest.permission.RECORD_AUDIO)
+                }
+                SetupStep(2, imeEnabled, "Turn on Lark", "Switch Lark on in the system keyboard list.", "Open") {
+                    startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
+                }
+                SetupStep(3, imeSelected, "Make Lark your keyboard", "Pick Lark from the keyboard chooser.", "Choose") {
+                    getSystemService(InputMethodManager::class.java).showInputMethodPicker()
+                }
             }
         }
     }
 
-    private fun onGemmaButton() {
-        when {
-            gemma.progress() != null || gemma.isReady -> gemma.delete()
-            else -> gemma.startDownload()
+    @Composable
+    private fun SetupStep(number: Int, done: Boolean, title: String, detail: String, action: String, onClick: () -> Unit) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            StepBadge(done, number)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (!done) FilledTonalButton(onClick = onClick) { Text(action) }
         }
-        refreshGemma()
     }
 
-    // ---- Views ------------------------------------------------------------------
-
-    private fun heading(text: String) = TextView(this).apply {
-        this.text = text
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
-        setPadding(0, dp(18), 0, dp(6))
+    @Composable
+    private fun StepBadge(done: Boolean, number: Int) {
+        Box(
+            Modifier.size(32.dp).background(
+                if (done) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                CircleShape,
+            ),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (done) Icon(painterResource(R.drawable.ic_check), null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(18.dp))
+            else Text("$number", style = MaterialTheme.typography.labelLarge)
+        }
     }
 
-    private fun subheading(text: String) = TextView(this).apply {
-        this.text = text
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
-        setPadding(0, dp(14), 0, dp(2))
+    @Composable
+    private fun TryItCard() {
+        var text by remember { mutableStateOf("") }
+        Card {
+            Column(Modifier.padding(16.dp)) {
+                Text("Try it", style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    placeholder = { Text("Tap here, then tap the mic on the keyboard") },
+                    minLines = 3,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
     }
 
-    private fun body(text: String) = TextView(this).apply {
-        this.text = text
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+    @Composable
+    private fun CleanupSwitchCard() {
+        Card {
+            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("AI cleanup", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                    Text(
+                        if (refineEnabled) "Fixes grammar, punctuation and wording before inserting."
+                        else "Off: inserts exactly what you said.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                Switch(checked = refineEnabled, onCheckedChange = { refineEnabled = it; prefs.refineEnabled = it })
+            }
+        }
     }
 
-    private fun button(label: String, onClick: (View) -> Unit) = Button(this).apply {
-        text = label
-        setOnClickListener(onClick)
+    /** One selectable engine: radio, icon, name, tags, status, and any actions it needs. */
+    @Composable
+    private fun EngineCard(
+        option: Engine,
+        @DrawableRes icon: Int,
+        title: String,
+        tags: String,
+        status: String?,
+        content: @Composable () -> Unit = {},
+    ) {
+        val selected = engine == option
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(
+                containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer
+                else MaterialTheme.colorScheme.surfaceContainer,
+            ),
+            border = if (selected) BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null,
+        ) {
+            Column(Modifier.clickable(enabled = refineEnabled) { pick(option) }.padding(16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(painterResource(icon), null, tint = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(title, style = MaterialTheme.typography.titleMedium)
+                        Text(tags, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    RadioButton(selected = selected, enabled = refineEnabled, onClick = { pick(option) })
+                }
+                if (status != null) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(status, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                content()
+            }
+        }
     }
 
-    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+    @Composable
+    private fun NanoCard() {
+        val status = nanoProgress ?: when (nanoStatus) {
+            null -> "Checking this phone…"
+            FeatureStatus.AVAILABLE -> "Ready on this phone."
+            FeatureStatus.DOWNLOADABLE -> "Supported here; needs a one-time download."
+            FeatureStatus.DOWNLOADING -> "Downloading (Android handles this)…"
+            else -> "Not available on this phone. Use Gemma or Claude instead."
+        }
+        EngineCard(Engine.NANO, R.drawable.ic_phone_ai, "Gemini Nano", "Free · On-device · Built into supported phones", status) {
+            if (nanoStatus == FeatureStatus.DOWNLOADABLE && nanoProgress == null) {
+                Spacer(Modifier.height(8.dp))
+                FilledTonalButton(onClick = ::downloadNano) {
+                    Icon(painterResource(R.drawable.ic_download), null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Download")
+                }
+            }
+        }
+    }
 
-    companion object {
-        private const val REQ_MIC = 1
+    @Composable
+    private fun GemmaCard() {
+        val progress = gemmaProgress
+        val status = when {
+            progress != null -> "Downloading… ${progress.first / 1_000_000} of ${progress.second / 1_000_000} MB"
+            gemmaReady -> "Downloaded (${gemma.file.length() / 1_000_000} MB)."
+            else -> "Needs a one-time 2.5 GB download. Best on Wi-Fi."
+        }
+        EngineCard(Engine.GEMMA, R.drawable.ic_phone_ai, "Gemma 4", "Free · On-device · Works on most phones", status) {
+            Spacer(Modifier.height(8.dp))
+            when {
+                progress != null -> {
+                    LinearProgressIndicator(
+                        progress = { progress.first.toFloat() / progress.second.coerceAtLeast(1) },
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                    )
+                    TextButton(onClick = { gemma.delete(); gemmaProgress = null; gemmaReady = false }) { Text("Cancel download") }
+                }
+                gemmaReady -> OutlinedButton(onClick = { gemma.delete(); gemmaReady = false }) {
+                    Icon(painterResource(R.drawable.ic_delete), null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Delete model")
+                }
+                else -> FilledTonalButton(onClick = { gemma.startDownload(); gemmaProgress = gemma.progress() }) {
+                    Icon(painterResource(R.drawable.ic_download), null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Download (2.5 GB)")
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun ClaudeCard() {
+        var key by remember { mutableStateOf(prefs.apiKey) }
+        var model by remember { mutableStateOf(prefs.model) }
+        var saved by remember { mutableStateOf(false) }
+        val status = if (prefs.apiKey.isBlank()) "Needs your Anthropic API key (console.anthropic.com)." else "API key saved on this phone."
+        EngineCard(Engine.CLAUDE, R.drawable.ic_cloud, "Claude", "Best quality · Cloud · Your API key", status) {
+            AnimatedVisibility(engine == Engine.CLAUDE) {
+                Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = key, onValueChange = { key = it; saved = false },
+                        label = { Text("API key") }, placeholder = { Text("sk-ant-…") },
+                        singleLine = true, visualTransformation = PasswordVisualTransformation(),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = model, onValueChange = { model = it; saved = false },
+                        label = { Text("Model") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Button(onClick = { prefs.apiKey = key; prefs.model = model; saved = true }) { Text("Save") }
+                        if (saved) {
+                            Spacer(Modifier.width(12.dp))
+                            Text("Saved", color = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                    Text(
+                        "Stored encrypted on this phone. Costs a fraction of a cent per message.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun DictionaryCard() {
+        var newWord by remember { mutableStateOf("") }
+        val add = {
+            if (newWord.isNotBlank()) {
+                dictionary.add(newWord)
+                newWord = ""
+                words = dictionary.entries()
+            }
+        }
+        Card {
+            Column(Modifier.padding(16.dp)) {
+                Text(
+                    "Names and words Lark should spell your way. Fastest way to add one: select a misheard word in any app and tap “Add to dictionary” on the keyboard.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(12.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        value = newWord, onValueChange = { newWord = it },
+                        placeholder = { Text("Add a word, e.g. Qwen") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { add() }),
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    FilledTonalButton(onClick = add, enabled = newWord.isNotBlank()) {
+                        Icon(painterResource(R.drawable.ic_add), "Add", Modifier.size(18.dp))
+                    }
+                }
+                if (words.isEmpty()) {
+                    Spacer(Modifier.height(12.dp))
+                    Text("No words yet.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.outline)
+                }
+                words.forEachIndexed { i, e ->
+                    if (i == 0) Spacer(Modifier.height(8.dp))
+                    if (i > 0) HorizontalDivider()
+                    Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(painterResource(R.drawable.ic_book), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(e.word, style = MaterialTheme.typography.bodyLarge)
+                            if (e.heardAs.isNotEmpty()) {
+                                Text(
+                                    "Heard as: ${e.heardAs.joinToString(", ")}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                        IconButton(onClick = { dictionary.remove(e.word); words = dictionary.entries() }) {
+                            Icon(painterResource(R.drawable.ic_delete), "Remove ${e.word}", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun appVersion(): String = runCatching {
+        packageManager.getPackageInfo(packageName, 0).versionName ?: ""
+    }.getOrDefault("")
+}
+
+/** Material 3 theme using the wallpaper-based colors on Android 12+. */
+@Composable
+fun LarkTheme(content: @Composable () -> Unit) {
+    val dark = isSystemInDarkTheme()
+    val context = LocalContext.current
+    val colors = when {
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
+            if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        dark -> darkColorScheme(primary = Color(0xFF9BB7FF))
+        else -> lightColorScheme(primary = Color(0xFF3B66D6))
+    }
+    MaterialTheme(colorScheme = colors) {
+        Surface(color = MaterialTheme.colorScheme.surface, content = content)
     }
 }

@@ -14,6 +14,13 @@ fails, the raw transcript is inserted and the error is shown in the strip.
 
 - Kotlin, plain Views (no Compose), minSdk 26, compileSdk 36, AGP 8.13.2, Gradle 8.14.8.
 - Kotlin 2.4 (required: LiteRT-LM ships Kotlin 2.4 metadata).
+- Settings screen: Jetpack Compose + Material 3 with dynamic (wallpaper) colors. Compose BOM is
+  pinned to 2026.06.01, the last release that works with AGP 8.13 / compileSdk 36; newer ones
+  need AGP 9.1+ and compileSdk 37.
+- Keyboard UI: plain Views styled from `KeyboardPalette` (Material You system colors, light and
+  dark), vector icons in `res/drawable/ic_*.xml`.
+- `res/xml/method.xml` sets `languageSettingsActivity` too: that's the gear next to Lark in the
+  Android 16+ keyboard picker.
 - Speech-to-text: Android `SpeechRecognizer` (`VoiceCapture.kt`).
 - Cleanup engines, behind the `Refiner` interface (`Refiner.kt`, which also holds the shared
   prompt `CleanupPrompt`). Picked in settings; default is Gemini Nano.
