@@ -23,11 +23,16 @@ fails, the raw transcript is inserted and the error is shown in the strip.
   Android 16+ keyboard picker.
 - Speech-to-text: Android `SpeechRecognizer` (`VoiceCapture.kt`).
 - Cleanup engines, behind the `Refiner` interface (`Refiner.kt`, which also holds the shared
-  prompt `CleanupPrompt`). Picked in settings; default is Gemini Nano.
+  prompt `CleanupPrompt`). Picked in settings; until the user picks, the default is Gemma once
+  its model is downloaded, otherwise Gemini Nano.
   - **Gemini Nano** (`NanoRefiner.kt`): ML Kit Prompt API (`genai-prompt`) on Android AICore.
     Free, on-device, no key; only on supported phones (Galaxy S25, recent Pixels).
-    AICore refuses apps that aren't in the foreground, and a keyboard doesn't count, so each
-    cleanup briefly opens an invisible, unfocusable activity (`ForegroundShim.kt`).
+    AICore only serves the *top* foreground app (foreground services are blocked), and a
+    keyboard doesn't count, so each cleanup briefly opens an invisible, unfocusable activity
+    (`ForegroundShim.kt`). That costs the app its top spot, and Chrome hides the keyboard when
+    it happens; no shim change can avoid it. The shim waits for the app to get focus back
+    before text is inserted (Chrome drops text sent earlier).
+    On an S25 Ultra, warm Gemma beat Nano: ~0.6 s for a sentence, ~2.7 s for 95 words.
   - **Gemma** (`GemmaRefiner.kt`): Gemma 4 E2B (`gemma-4-E2B-it.litertlm`, Apache-2.0,
     ungated on Hugging Face, ~2.5 GB) run with LiteRT-LM, GPU first, CPU fallback.
     Downloaded with `DownloadManager` into the app's external files dir.

@@ -263,14 +263,19 @@ class LarkImeService : InputMethodService() {
     private fun deliver(p: PendingInsert) {
         val here = p.field == activeField && currentInputConnection != null
         android.util.Log.d("LarkIme", "deliver: ${if (here) "insert" else "hold"} (field match=${p.field == activeField}, ic=${currentInputConnection != null})")
-        if (!here) {
+        // A connection the app no longer serves refuses the text; hold it rather than lose it.
+        val inserted = here && insert(p.text, p.raw)
+        if (here && !inserted) android.util.Log.w("LarkIme", "deliver: the field refused the text; holding it")
+        // Apps hide the keyboard when they lose focus (e.g. to Nano's foreground screen); bring it
+        // back so the user sees the result and its actions.
+        if (!isInputViewShown && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) requestShowSelf(0)
+        if (!inserted) {
             pendingInsert = p
             showPending()
             return
         }
         pendingInsert = null
         hideActions()
-        insert(p.text, p.raw)
         setStatus(p.status)
         if (p.offerOriginal) showAction("Use original") { swapToOriginal() }
     }
@@ -292,14 +297,16 @@ class LarkImeService : InputMethodService() {
         secondaryButton.isFocusable = false
     }
 
-    private fun insert(text: String, raw: String) {
-        val ic = currentInputConnection ?: return
+    /** Returns false when the field refused the text (its connection is no longer live). */
+    private fun insert(text: String, raw: String): Boolean {
+        val ic = currentInputConnection ?: return false
         val before = ic.getTextBeforeCursor(1, 0)
         val needsSpace = !before.isNullOrEmpty() && !before.last().isWhitespace()
         val toInsert = if (needsSpace) " $text" else text
-        ic.commitText(toInsert, 1)
+        if (!ic.commitText(toInsert, 1)) return false
         lastInserted = toInsert
         lastRaw = if (needsSpace) " $raw" else raw
+        return true
     }
 
     private fun swapToOriginal() {

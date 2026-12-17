@@ -379,6 +379,14 @@ class SettingsActivity : ComponentActivity() {
             else -> "Not available on this phone. Use Gemma or Claude instead."
         }
         EngineCard(Engine.NANO, R.drawable.ic_phone_ai, "Gemini Nano", "Free · On-device · Built into supported phones", status) {
+            // Nano only runs for the top app, so Lark briefly takes the foreground; some apps
+            // (Chrome) hide the keyboard when that happens.
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "The keyboard may briefly hide in some apps, like Chrome.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             if (nanoStatus == FeatureStatus.DOWNLOADABLE && nanoProgress == null) {
                 Spacer(Modifier.height(8.dp))
                 FilledTonalButton(onClick = ::downloadNano) {
