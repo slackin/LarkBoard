@@ -63,3 +63,7 @@ fails, the raw transcript is inserted and the error is shown in the strip.
 ## Guiding principles
 
 - Keep signing keys, keystores and API keys out of git. The API key lives only on-device.
+- Never log what the user dictated or typed (the phone runs debug builds, so "debug only" isn't
+  enough). Log engines, timings and lengths; only the built-in sample transcript's output is logged.
+- Password fields (text/web/visible password, numeric password): the mic is off, and selections
+  are never offered to the dictionary. Held dictation text waits for an ordinary field.

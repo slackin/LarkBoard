@@ -70,6 +70,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
 import com.google.mlkit.genai.common.DownloadStatus
@@ -443,6 +444,8 @@ class SettingsActivity : ComponentActivity() {
                         value = key, onValueChange = { key = it; saved = false },
                         label = { Text("API key") }, placeholder = { Text("sk-ant-…") },
                         singleLine = true, visualTransformation = PasswordVisualTransformation(),
+                        // Tell keyboards (Lark included) it's a secret: no mic, no dictionary, no learning.
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                         modifier = Modifier.fillMaxWidth(),
                     )
                     OutlinedTextField(

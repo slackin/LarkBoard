@@ -118,6 +118,7 @@ class LarkImeService : InputMethodService() {
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
         activeField = fieldKey(attribute)
+        passwordField = isPassword(attribute)
         // Back in the field a finished dictation belongs to (e.g. after Nano's foreground screen).
         // Apps often re-bind a field right after it comes back, dropping text sent to the first
         // connection, so wait until the connection has settled.
@@ -135,6 +136,26 @@ class LarkImeService : InputMethodService() {
         handler.removeCallbacks(deliverOnReturn)
         activeField = null
         super.onFinishInput()
+    }
+
+    /**
+     * True in a password field. There the mic is off (nothing is recorded, recognized or sent to
+     * a cleanup engine, which may be in the cloud), and selections aren't offered to the dictionary.
+     */
+    private var passwordField = false
+    /** Whether the strip's hint was last set for a password field. */
+    private var hintForPassword = false
+
+    private fun isPassword(info: EditorInfo?): Boolean {
+        val type = info?.inputType ?: return false
+        val variation = type and android.text.InputType.TYPE_MASK_VARIATION
+        return when (type and android.text.InputType.TYPE_MASK_CLASS) {
+            android.text.InputType.TYPE_CLASS_TEXT -> variation == android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD ||
+                variation == android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD ||
+                variation == android.text.InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD
+            android.text.InputType.TYPE_CLASS_NUMBER -> variation == android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
+            else -> false
+        }
     }
 
     /** Identifies a text field; null when nothing editable has focus (TYPE_NULL, e.g. the home screen). */
@@ -156,7 +177,16 @@ class LarkImeService : InputMethodService() {
             // Load the on-device model while the user gets ready to speak.
             scope.launch { refiners.warmUp() }
         }
-        if (pendingInsert != null) showPending()
+        // Held text isn't offered in a password field; it waits for an ordinary one.
+        if (pendingInsert != null && !passwordField) showPending()
+        // Moving into or out of a password field changes the hint, even when the app restarts
+        // input on the same view (Chrome does this between fields on one page).
+        if (passwordField != hintForPassword && state == State.IDLE && wordEdit == null) {
+            if (passwordField) hideActions()
+            setStatus(idleHint())
+        }
+        hintForPassword = passwordField
+        updateMic()
         renderKeys()
     }
 
@@ -166,7 +196,8 @@ class LarkImeService : InputMethodService() {
         candidatesStart: Int, candidatesEnd: Int,
     ) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
-        if (wordEdit != null || pendingInsert != null || state != State.IDLE || !::actionButton.isInitialized) return
+        // In a password field the selection is part of the password: never offer it to the dictionary.
+        if (passwordField || wordEdit != null || pendingInsert != null || state != State.IDLE || !::actionButton.isInitialized) return
         // A selection made leftwards reports its start after its end.
         val selected = if (newSelEnd != newSelStart) currentInputConnection?.getSelectedText(0)?.toString()?.trim() else null
         if (!selected.isNullOrEmpty() && selected.length <= MAX_WORD && '\n' !in selected) {
@@ -204,6 +235,10 @@ class LarkImeService : InputMethodService() {
     }
 
     private fun startListening() {
+        if (passwordField) {
+            setStatus("Voice is off in password fields. Type it instead.")
+            return
+        }
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             setStatus("Microphone permission needed — opening Lark settings.")
             startActivity(Intent(this, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -237,7 +272,10 @@ class LarkImeService : InputMethodService() {
             val result = try {
                 val started = android.os.SystemClock.elapsedRealtime()
                 val refined = dictionary.applyTo(refiners.current().refine(raw, dictionary.words()))
-                android.util.Log.i("LarkIme", "${prefs.engine} cleanup took ${android.os.SystemClock.elapsedRealtime() - started} ms: $refined")
+                // Never log what the user said: only the built-in sample's output is shown.
+                val ms = android.os.SystemClock.elapsedRealtime() - started
+                android.util.Log.i("LarkIme", "${prefs.engine} cleanup took $ms ms (${raw.length} → ${refined.length} chars)" +
+                    if (heard == SAMPLE_TRANSCRIPT) ": $refined" else "")
                 PendingInsert(refined, raw, field, "Inserted. Review it, then send.", offerOriginal = true)
             } catch (e: CancellationException) {
                 // Only the user's cancel cancels this job; a timeout inside the engine is just a failure.
@@ -374,7 +412,7 @@ class LarkImeService : InputMethodService() {
             // Test builds only: long-press runs a sample transcript, to test engines without speaking.
             if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) {
                 setOnLongClickListener {
-                    if (state == State.IDLE) onTranscript(SAMPLE_TRANSCRIPT, activeField)
+                    if (state == State.IDLE && !passwordField) onTranscript(SAMPLE_TRANSCRIPT, activeField)
                     true
                 }
             }
@@ -412,6 +450,7 @@ class LarkImeService : InputMethodService() {
         }
 
     private fun idleHint() = when {
+        passwordField -> "Password field: voice is off."
         !prefs.refineEnabled -> "Tap the mic and speak. (AI cleanup is off.)"
         prefs.engine == Engine.CLAUDE && prefs.apiKey.isBlank() -> "Add your API key in Lark settings to use Claude."
         else -> "Tap the mic and speak."
@@ -501,7 +540,9 @@ class LarkImeService : InputMethodService() {
             micButton.animate().scaleX(1f).scaleY(1f).setDuration(120).start()
         }
         val (icon, bg, fg, description) = when (state) {
-            State.IDLE -> Quad(R.drawable.ic_mic, palette.accent, palette.onAccent, "Dictate")
+            State.IDLE ->
+                if (passwordField) Quad(R.drawable.ic_mic, palette.keySpecial, palette.textDim, "Voice is off in password fields")
+                else Quad(R.drawable.ic_mic, palette.accent, palette.onAccent, "Dictate")
             State.LISTENING -> Quad(R.drawable.ic_stop, palette.recording, Color.WHITE, "Stop and insert")
             State.REFINING -> Quad(R.drawable.ic_close, palette.keySpecial, palette.text, "Cancel cleanup")
         }
@@ -509,6 +550,7 @@ class LarkImeService : InputMethodService() {
         micButton.imageTintList = android.content.res.ColorStateList.valueOf(fg)
         micButton.background = pressable(bg, dp(26).toFloat())
         micButton.contentDescription = description
+        micButton.alpha = if (state == State.IDLE && passwordField) 0.5f else 1f
     }
 
     private data class Quad(val icon: Int, val bg: Int, val fg: Int, val description: String)
