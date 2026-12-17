@@ -26,7 +26,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * The keyboard. A strip at the top runs the voice flow:
@@ -47,6 +49,17 @@ class LarkImeService : InputMethodService() {
     private var state = State.IDLE
     private var refineJob: Job? = null
     private var currentField: String? = null
+
+    /** The field Lark is connected to right now, keyboard shown or not; null between fields. */
+    private var activeField: String? = null
+    /** The field the current dictation started in; its text goes there and nowhere else. */
+    private var listenField: String? = null
+
+    /** Text that finished after the user left its field, kept until they put it somewhere. */
+    private class PendingInsert(
+        val text: String, val raw: String, val field: String?, val status: String, val offerOriginal: Boolean,
+    )
+    private var pendingInsert: PendingInsert? = null
 
     // What the last voice insert put into the field, so "Use original" can swap it.
     private var lastInserted: String? = null
@@ -76,7 +89,7 @@ class LarkImeService : InputMethodService() {
             this,
             onPartial = { setStatus(it, italic = true) },
             onLevel = ::showLevel,
-            onFinished = ::onTranscript,
+            onFinished = { onTranscript(it, listenField) },
             onError = { msg -> state = State.IDLE; updateMic(); setStatus(msg) },
         )
     }
@@ -102,10 +115,36 @@ class LarkImeService : InputMethodService() {
         return root
     }
 
+    override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
+        super.onStartInput(attribute, restarting)
+        activeField = fieldKey(attribute)
+        // Back in the field a finished dictation belongs to (e.g. after Nano's foreground screen).
+        // Apps often re-bind a field right after it comes back, dropping text sent to the first
+        // connection, so wait until the connection has settled.
+        handler.removeCallbacks(deliverOnReturn)
+        val pending = pendingInsert
+        if (pending != null && pending.field == activeField) handler.postDelayed(deliverOnReturn, SETTLE_MS)
+    }
+
+    private val deliverOnReturn = Runnable {
+        val p = pendingInsert
+        if (p != null && p.field == activeField) deliverPending()
+    }
+
+    override fun onFinishInput() {
+        handler.removeCallbacks(deliverOnReturn)
+        activeField = null
+        super.onFinishInput()
+    }
+
+    /** Identifies a text field; null when nothing editable has focus (TYPE_NULL, e.g. the home screen). */
+    private fun fieldKey(info: EditorInfo?) =
+        info?.takeIf { it.inputType != android.text.InputType.TYPE_NULL }?.let { "${it.packageName}/${it.fieldId}/${it.inputType}" }
+
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         // The same field coming back (e.g. after Nano's brief foreground screen) keeps its state.
-        val field = info?.let { "${it.packageName}/${it.fieldId}/${it.inputType}" }
+        val field = fieldKey(info)
         val sameField = field != null && field == currentField
         currentField = field
         if (!restarting && !sameField) {
@@ -117,6 +156,7 @@ class LarkImeService : InputMethodService() {
             // Load the on-device model while the user gets ready to speak.
             scope.launch { refiners.warmUp() }
         }
+        if (pendingInsert != null) showPending()
         renderKeys()
     }
 
@@ -126,7 +166,7 @@ class LarkImeService : InputMethodService() {
         candidatesStart: Int, candidatesEnd: Int,
     ) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
-        if (wordEdit != null || state != State.IDLE || !::actionButton.isInitialized) return
+        if (wordEdit != null || pendingInsert != null || state != State.IDLE || !::actionButton.isInitialized) return
         // A selection made leftwards reports its start after its end.
         val selected = if (newSelEnd != newSelStart) currentInputConnection?.getSelectedText(0)?.toString()?.trim() else null
         if (!selected.isNullOrEmpty() && selected.length <= MAX_WORD && '\n' !in selected) {
@@ -138,10 +178,11 @@ class LarkImeService : InputMethodService() {
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
+        // The keyboard closing (shade pulled down, app switched, rotation) ends the dictation
+        // but keeps what was heard. It's delivered to the field it started in, or held if that's gone.
         if (state == State.LISTENING) {
-            voice.cancel()
-            state = State.IDLE
-            updateMic()
+            setStatus("Finishing…")
+            voice.stop()
         }
         super.onFinishInputView(finishingInput)
     }
@@ -169,6 +210,8 @@ class LarkImeService : InputMethodService() {
             return
         }
         hideActions()
+        pendingInsert = null // the user moved on from text they didn't place
+        listenField = activeField
         state = State.LISTENING
         updateMic()
         setStatus("Listening… tap ■ when you're done.")
@@ -176,36 +219,77 @@ class LarkImeService : InputMethodService() {
         voice.start()
     }
 
-    private fun onTranscript(heard: String) {
+    /** [field] is where the dictation started; the text goes nowhere else. */
+    private fun onTranscript(heard: String, field: String?) {
         // Known mishearings are fixed before (and after) the AI sees the text.
         val raw = dictionary.applyTo(heard)
         if (!prefs.refineEnabled) {
             state = State.IDLE
             updateMic()
-            insert(raw, raw)
-            setStatus("Inserted (AI cleanup is off).")
+            deliver(PendingInsert(raw, raw, field, "Inserted (AI cleanup is off).", offerOriginal = false))
             return
         }
         state = State.REFINING
         updateMic()
         setStatus("Cleaning up: “$raw”", italic = true)
         refineJob = scope.launch {
-            try {
+            // Whatever goes wrong, the user's words are never lost: the raw transcript goes in instead.
+            val result = try {
                 val started = android.os.SystemClock.elapsedRealtime()
                 val refined = dictionary.applyTo(refiners.current().refine(raw, dictionary.words()))
                 android.util.Log.i("LarkIme", "${prefs.engine} cleanup took ${android.os.SystemClock.elapsedRealtime() - started} ms: $refined")
-                insert(refined, raw)
-                setStatus("Inserted. Review it, then send.")
-                showAction("Use original") { swapToOriginal() }
+                PendingInsert(refined, raw, field, "Inserted. Review it, then send.", offerOriginal = true)
+            } catch (e: CancellationException) {
+                // Only the user's cancel cancels this job; a timeout inside the engine is just a failure.
+                if (!isActive) throw e
+                android.util.Log.w("LarkIme", "Cleanup timed out", e)
+                PendingInsert(raw, raw, field, "Cleanup timed out. Inserted the raw transcript.", offerOriginal = false)
             } catch (e: RefineException) {
                 android.util.Log.w("LarkIme", "Cleanup failed", e)
-                insert(raw, raw)
-                setStatus("${e.message} Inserted the raw transcript.")
+                PendingInsert(raw, raw, field, "${e.message} Inserted the raw transcript.", offerOriginal = false)
+            } catch (e: Throwable) {
+                // An engine bug (ML Kit, LiteRT native code) must not take the keyboard down with it.
+                android.util.Log.e("LarkIme", "Cleanup crashed", e)
+                PendingInsert(raw, raw, field, "Cleanup failed (${e.javaClass.simpleName}). Inserted the raw transcript.", offerOriginal = false)
             } finally {
                 state = State.IDLE
                 updateMic()
             }
+            deliver(result)
         }
+    }
+
+    /** Inserts [p] if the user is still in the field it belongs to; otherwise holds it for them. */
+    private fun deliver(p: PendingInsert) {
+        val here = p.field == activeField && currentInputConnection != null
+        android.util.Log.d("LarkIme", "deliver: ${if (here) "insert" else "hold"} (field match=${p.field == activeField}, ic=${currentInputConnection != null})")
+        if (!here) {
+            pendingInsert = p
+            showPending()
+            return
+        }
+        pendingInsert = null
+        hideActions()
+        insert(p.text, p.raw)
+        setStatus(p.status)
+        if (p.offerOriginal) showAction("Use original") { swapToOriginal() }
+    }
+
+    /** Puts held text into the field the user is in now, whichever it is: they asked for it. */
+    private fun deliverPending() {
+        val p = pendingInsert ?: return
+        deliver(PendingInsert(p.text, p.raw, activeField, p.status, p.offerOriginal))
+    }
+
+    private fun showPending() {
+        if (pendingInsert == null || !::actionButton.isInitialized) return
+        // Short: with both chips showing, the strip has room for about two dozen characters.
+        setStatus("Held: you left the field.")
+        showAction("Insert") { deliverPending() }
+        secondaryButton.text = "Discard"
+        secondaryButton.visibility = View.VISIBLE
+        secondaryButton.setOnClickListener { haptic(it); pendingInsert = null; hideActions(); setStatus(idleHint()) }
+        secondaryButton.isFocusable = false
     }
 
     private fun insert(text: String, raw: String) {
@@ -283,7 +367,7 @@ class LarkImeService : InputMethodService() {
             // Test builds only: long-press runs a sample transcript, to test engines without speaking.
             if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) {
                 setOnLongClickListener {
-                    if (state == State.IDLE) onTranscript(SAMPLE_TRANSCRIPT)
+                    if (state == State.IDLE) onTranscript(SAMPLE_TRANSCRIPT, activeField)
                     true
                 }
             }
@@ -621,6 +705,8 @@ class LarkImeService : InputMethodService() {
 
     companion object {
         private const val MAX_WORD = 40
+        /** How long a returning field's connection must stay put before held text goes in. */
+        private const val SETTLE_MS = 300L
 
         private const val SAMPLE_TRANSCRIPT =
             "um so like can we meet at 3 no 4 oclock tomorrow and uh bring the the report you know the one from last week"

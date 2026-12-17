@@ -6,7 +6,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.view.WindowManager
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Gemini Nano only runs for the app in the foreground, and Android doesn't count a
@@ -53,7 +53,9 @@ object ForegroundShim {
             ),
         )
         try {
-            withTimeout(3000) { ready.await() }
+            // A timeout here is an ordinary failure, not a cancellation: the keyboard inserts the raw text.
+            withTimeoutOrNull(3000) { ready.await() }
+                ?: throw RefineException("Gemini Nano couldn't start in time.")
             return block()
         } finally {
             wanted = false

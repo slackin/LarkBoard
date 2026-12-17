@@ -51,21 +51,7 @@ class Dictionary(context: Context) {
     fun remove(word: String) = save(entries().filterNot { it.word == word })
 
     /** Replaces known mishearings with the user's spelling (whole words, any case). */
-    fun applyTo(text: String): String {
-        var out = text
-        for (e in entries()) {
-            for (h in e.heardAs.sortedByDescending { it.length }) {
-                out = Regex("(?<![\\p{L}\\p{N}])" + Regex.escape(h) + "(?![\\p{L}\\p{N}])", RegexOption.IGNORE_CASE)
-                    .replace(out) { e.word }
-            }
-            // Also fix the word's own capitalization ("qwen" -> "Qwen") when the user's spelling has capitals.
-            if (e.word != e.word.lowercase()) {
-                out = Regex("(?<![\\p{L}\\p{N}])" + Regex.escape(e.word) + "(?![\\p{L}\\p{N}])", RegexOption.IGNORE_CASE)
-                    .replace(out, Regex.escapeReplacement(e.word))
-            }
-        }
-        return out
-    }
+    fun applyTo(text: String): String = applyEntries(entries(), text)
 
     private fun save(list: List<Entry>) {
         val arr = JSONArray()
@@ -75,5 +61,34 @@ class Dictionary(context: Context) {
         prefs.edit().putString(KEY, arr.toString()).apply()
     }
 
-    companion object { private const val KEY = "entries" }
+    companion object {
+        private const val KEY = "entries"
+
+        private fun wholeWord(s: String) =
+            Regex("(?<![\\p{L}\\p{N}])" + Regex.escape(s) + "(?![\\p{L}\\p{N}])", RegexOption.IGNORE_CASE)
+
+        /**
+         * Casing only an unusual word has: a capital after the first letter ("iPhone", "LiteRT")
+         * or a digit ("GPT4o"). A word like that never means anything else in lowercase, so its
+         * casing can be fixed everywhere. A plain capitalized word ("Will", "Mark") can't: "will"
+         * is usually just "will". The cleanup engine gets those from the vocabulary instead, and
+         * a mishearing the user saved ("will" for "Will") still applies, since they chose it.
+         */
+        internal fun hasDistinctiveCasing(word: String): Boolean =
+            word.any { it.isDigit() } ||
+                (word.drop(1).any { it.isUpperCase() } && word.any { it.isLowerCase() })
+
+        internal fun applyEntries(entries: List<Entry>, text: String): String {
+            var out = text
+            for (e in entries) {
+                for (h in e.heardAs.sortedByDescending { it.length }) {
+                    out = wholeWord(h).replace(out) { e.word }
+                }
+                if (hasDistinctiveCasing(e.word)) {
+                    out = wholeWord(e.word).replace(out, Regex.escapeReplacement(e.word))
+                }
+            }
+            return out
+        }
+    }
 }

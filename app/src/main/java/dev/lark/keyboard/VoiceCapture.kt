@@ -73,7 +73,8 @@ class VoiceCapture(
         heardAnything = false
         useBiasing = true
         isListening = true
-        if (streaming && !startRecorder()) streaming = false
+        // Every dictation tries streaming again: a fallback last time may have been a one-off.
+        streaming = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && startRecorder()
         newRecognizer()
         listen()
     }

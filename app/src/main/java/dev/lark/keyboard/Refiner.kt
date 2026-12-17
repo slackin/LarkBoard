@@ -97,13 +97,23 @@ object CleanupPrompt {
         return "$vocab<transcript>\n$transcript\n</transcript>"
     }
 
+    /**
+     * A model's own preamble ("Here's the rewritten text:", "Sure, here is the cleaned-up
+     * version:"). It must name the rewrite, so the user's own "Okay, the plan is: ..." is kept.
+     */
+    private val LEAD_IN = Regex(
+        """^(?:(?:sure|okay|ok)[,!.]?\s+)?(?:here(?:'s|’s| is)\s+)?(?:the\s+|your\s+)?""" +
+            """(?:rewritten|cleaned[- ]up|corrected|revised|edited|polished|tidied)""" +
+            """(?:\s+(?:text|version|transcript|message))?\s*:\s*""",
+        RegexOption.IGNORE_CASE,
+    )
+
     /** Small on-device models sometimes echo the tags or add a lead-in; strip those. */
     fun tidy(output: String): String {
         var text = output.trim()
             .removePrefix("<transcript>").removeSuffix("</transcript>")
             .trim()
-        val leadIn = Regex("""^(here('| i)s|sure|okay|rewritten|cleaned)[^\n]{0,60}:\s*\n?""", RegexOption.IGNORE_CASE)
-        text = text.replace(leadIn, "").trim()
+        text = text.replace(LEAD_IN, "").trim()
         if (text.length >= 2 && text.first() == '"' && text.last() == '"') text = text.substring(1, text.length - 1).trim()
         return text
     }
