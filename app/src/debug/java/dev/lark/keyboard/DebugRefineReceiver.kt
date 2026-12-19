@@ -45,7 +45,8 @@ class DebugRefineReceiver : BroadcastReceiver() {
                 fixed.split(" || ").forEachIndexed { n, sample ->
                     repeat(repeat) { i ->
                         val started = SystemClock.elapsedRealtime()
-                        val out = dictionary.applyTo(refiner.refine(sample, dictionary.words(), style))
+                        val input = if (style == Style.BASIC) SpokenFixes.apply(sample) else sample // as the keyboard does
+                        val out = dictionary.applyTo(refiner.refine(input, dictionary.words(), style))
                         Log.i(TAG, "OUT[${n + 1}.${i + 1}] ${SystemClock.elapsedRealtime() - started} ms: $out")
                     }
                 }

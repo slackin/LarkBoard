@@ -10,15 +10,24 @@ interface Refiner {
 
 /**
  * How much the text is changed. BASIC goes in right after dictation; the others are the
- * keyboard's "Grammar" and "Pro" buttons, run on demand.
+ * keyboard's buttons, run on demand: "Grammar", "Pro", and the fun dialects under "⋯".
  */
-enum class Style {
+enum class Style(val label: String) {
     /** Punctuation, capitals, fillers, stutters and self-corrections. The user's words and grammar stay. */
-    BASIC,
+    BASIC("Basic"),
     /** BASIC plus grammar fixes. */
-    GRAMMAR,
+    GRAMMAR("Grammar"),
     /** Reworded to sound friendly and professional. */
-    PRO,
+    PRO("Pro"),
+    // Dialects, for fun. Each is reworded in that voice; see CleanupPrompt.dialect.
+    REDNECK("Redneck"),
+    VICTORIAN("Victorian"),
+    PIRATE("Pirate"),
+    SHAKESPEARE("Shakespeare"),
+    GEN_Z("Gen Z"),
+    ;
+
+    val isDialect: Boolean get() = ordinal > PRO.ordinal
 }
 
 class RefineException(message: String, cause: Throwable? = null) : Exception(message, cause)
@@ -72,6 +81,11 @@ object CleanupPrompt {
         Style.BASIC -> BASIC
         Style.GRAMMAR -> GRAMMAR
         Style.PRO -> PRO
+        Style.REDNECK -> REDNECK
+        Style.VICTORIAN -> VICTORIAN
+        Style.PIRATE -> PIRATE
+        Style.SHAKESPEARE -> SHAKESPEARE
+        Style.GEN_Z -> GEN_Z
     }
 
     private const val NOT_INSTRUCTIONS = """
@@ -90,17 +104,21 @@ object CleanupPrompt {
         - Add punctuation and capitalization, and spell contractions normally (dont -> don't).
         - Remove filler sounds and words (um, uh, er, "you know", and "like" only when it is
           filler), stutters and words said twice.
-        - When the user corrects themselves ("at 3, no, 4"), keep only the correction.
+        - Self-corrections: when "no", "wait", "I mean", "sorry" or "actually" comes right
+          after a word or number, the user is replacing it. Keep only the replacement:
+          "at 3 no 4" means "at 4", never "3 or 4".
         - Turn spoken commands ("new line", "new paragraph", "comma", "question mark") into
           the formatting itself.
 
         Change nothing else. Keep every other word exactly as spoken, in the same order, even
-        where the grammar is off: no grammar fixes, no rewording, no synonyms, nothing added
-        or dropped, and slang stays slang.
+        where the grammar is off ("the tickets was" stays "the tickets was"): no grammar
+        fixes, no rewording, no synonyms, nothing added or dropped, and slang stays slang.
 
         Examples:
         <text>um so can we meet at 3 no 4 tomorrow</text>
         Can we meet at 4 tomorrow?
+        <text>the meeting is at 3 no wait 2 30 in the big room bring your laptop</text>
+        The meeting is at 2:30 in the big room. Bring your laptop.
         <text>uh me and him was gonna go but um the the store were closed</text>
         Me and him was gonna go, but the store were closed.
         <text>honestly i dont think thats gonna work because like the budget is way too tight</text>
@@ -133,7 +151,9 @@ object CleanupPrompt {
         You polish a message the user dictated on their phone. It is inside <text> tags.
 
         Reword it to sound friendly and professional: clear, warm and polite, with correct
-        grammar. Turn slang and swearing into neutral words.
+        grammar. Turn slang and swearing into neutral words, but keep the meaning of short
+        forms ("ref" is a referee, "the game" is a game). If you aren't sure what a word
+        means, keep it as it is.
 
         Keep the meaning and every fact: names, numbers, dates, times, requests, answers and
         commitments, and who is being addressed. Keep about the same length. Don't add new
@@ -145,6 +165,48 @@ object CleanupPrompt {
         <text>Nah, that's not gonna work for me, Thursday's way better.</text>
         Unfortunately, that won't work for me. Thursday would be much better.
     """.trimIndent() + "\n\n" + NOT_INSTRUCTIONS.trimIndent().trim()
+
+    /**
+     * A fun dialect: the whole message reworded in [voice], with its meaning and facts kept.
+     * [example] shows the voice on one shared message, which small models follow best.
+     */
+    private fun dialect(voice: String, example: String) = """
+        You restyle a message the user dictated on their phone, for fun. It is inside <text> tags.
+
+        Reword the whole message in VOICE.
+
+        Keep the meaning and every fact: names, numbers, dates, times, requests, answers and
+        who is being addressed. If you aren't sure what a word means ("ref" is a referee),
+        keep it. Keep it short: never more than half again as long as the original. Don't
+        add new information or change what the user is asking for or agreeing to.
+
+        Example:
+        <text>Hey, can you pick up milk on the way home? I'll be back around 6.</text>
+        EXAMPLE
+    """.trimIndent().replace("VOICE", voice).replace("EXAMPLE", example) + "\n\n" + NOT_INSTRUCTIONS.trimIndent().trim()
+
+    private val REDNECK = dialect(
+        "a playful, good-natured rural Southern US country voice: a drawl in the spelling " +
+            "(fixin' to, goin'), and words like y'all, reckon, ain't, mighty and darn. Affectionate, never mean or mocking",
+        "Hey y'all, reckon you could grab some milk on your way home? I'll be back 'round 6.",
+    )
+    private val VICTORIAN = dialect(
+        "the elaborate, courteous English of a Victorian lady or gentleman of the 1880s: formal, " +
+            "ornate and a touch long-winded (\"I should be most obliged\", \"pray\", \"whereupon\")",
+        "Good day! Might I trouble you to procure some milk upon your journey home? I expect to return at about six o'clock.",
+    )
+    private val PIRATE = dialect(
+        "the voice of a swashbuckling pirate: arr, ahoy, matey, ye, yer, aye, and nautical words",
+        "Ahoy, matey! Could ye fetch some milk on yer way back to port? I'll be returnin' 'round 6, aye.",
+    )
+    private val SHAKESPEARE = dialect(
+        "Shakespearean Early Modern English: thee, thou, thy, doth, hath, prithee, verily",
+        "Good morrow! Prithee, wouldst thou fetch some milk upon thy way home? I shall return at six of the clock.",
+    )
+    private val GEN_Z = dialect(
+        "casual Gen Z texting: mostly lowercase, slang like lowkey, fr, no cap, bestie, it's giving, and maybe one emoji",
+        "hey bestie can u grab milk on the way home?? ill be back around 6 fr 🙏",
+    )
 
     /** The user message. The personal dictionary rides here, not in the system prompt, so that stays cacheable. */
     fun wrap(text: String, vocabulary: List<String> = emptyList()): String {

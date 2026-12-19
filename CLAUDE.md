@@ -12,9 +12,12 @@ status: **Original** (the raw transcript), **Grammar** (grammar fixed, wording k
 **Pro** (reworded to sound friendly and professional). Grammar and Pro are made on demand and
 kept; tapping the selected button goes back to the basic version. They work however the user
 edited the text (it is found again by the text around it, `DictatedSpan.kt`), and an edit
-becomes what Grammar and Pro start from. The three prompts are `CleanupPrompt` styles
-(`Style` in `Refiner.kt`). If the AI step fails, the raw transcript is inserted and the error
-is shown in the strip.
+becomes what Grammar and Pro start from. A "⋯" button opens a row of fun dialects (Redneck,
+Victorian, Pirate, Shakespeare, Gen Z) that work the same way. Every version is a
+`CleanupPrompt` style (`Style` in `Refiner.kt`; a dialect is one `dialect(voice, example)`
+line). Number self-corrections ("at 3 no 4" → "at 4") are fixed by rule before the basic
+cleanup (`SpokenFixes.kt`): Gemma turns them into "3 or 4" even with that exact example in its
+prompt. If the AI step fails, the raw transcript is inserted and the error is shown in the strip.
 
 ## Stack
 

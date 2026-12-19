@@ -64,7 +64,14 @@ class LarkImeService : InputMethodService() {
     private var pendingInsert: PendingInsert? = null
 
     /** The versions of a dictation the strip's buttons switch between. BASIC is what goes in first. */
-    private enum class Version(val style: Style?) { ORIGINAL(null), BASIC(Style.BASIC), GRAMMAR(Style.GRAMMAR), PRO(Style.PRO) }
+    private enum class Version(val style: Style?) {
+        ORIGINAL(null), BASIC(Style.BASIC), GRAMMAR(Style.GRAMMAR), PRO(Style.PRO),
+        REDNECK(Style.REDNECK), VICTORIAN(Style.VICTORIAN), PIRATE(Style.PIRATE),
+        SHAKESPEARE(Style.SHAKESPEARE), GEN_Z(Style.GEN_Z);
+
+        val label: String get() = style?.label ?: "Original"
+        val isDialect: Boolean get() = style?.isDialect == true
+    }
 
     /**
      * The last voice insert, so the Original / Grammar / Pro buttons can replace it however it
@@ -95,6 +102,10 @@ class LarkImeService : InputMethodService() {
     private var actionIsSwap = false
     private lateinit var versionBar: LinearLayout
     private val versionChips = HashMap<Version, TextView>()
+    /** The "⋯" button's row of fun dialects, shown in place of [versionBar]. */
+    private lateinit var dialectBar: android.widget.HorizontalScrollView
+    private lateinit var moreChip: TextView
+    private var showingDialects = false
 
     /** While set, the keys type into this word instead of the app's field. */
     private class WordEdit(val heard: String, val text: StringBuilder)
@@ -304,7 +315,8 @@ class LarkImeService : InputMethodService() {
             // Whatever goes wrong, the user's words are never lost: the raw transcript goes in instead.
             val result = try {
                 val started = android.os.SystemClock.elapsedRealtime()
-                val refined = dictionary.applyTo(refiners.current().refine(raw, dictionary.words()))
+                // Number self-corrections ("at 3 no 4") are fixed by rule first; the model fumbles them.
+                val refined = dictionary.applyTo(refiners.current().refine(SpokenFixes.apply(raw), dictionary.words()))
                 // Never log what the user said: only the built-in sample's output is shown.
                 val ms = android.os.SystemClock.elapsedRealtime() - started
                 android.util.Log.i("LarkIme", "${prefs.engine} cleanup took $ms ms (${raw.length} → ${refined.length} chars)" +
@@ -411,16 +423,21 @@ class LarkImeService : InputMethodService() {
         actionButton.visibility = View.GONE
         secondaryButton.visibility = View.GONE
         statusScroll.visibility = View.GONE
-        versionBar.visibility = View.VISIBLE
+        versionBar.visibility = if (showingDialects) View.GONE else View.VISIBLE
+        dialectBar.visibility = if (showingDialects) View.VISIBLE else View.GONE
         actionIsSwap = true
         for ((version, chip) in versionChips) {
-            val label = version.name.lowercase().replaceFirstChar { it.uppercase() } // Original, Grammar, Pro
-            chip.text = if (version == making) "$label…" else label
-            val selected = version == ins.showing
-            chip.setTextColor(if (selected) palette.onAccentContainer else palette.text)
-            chip.background = pressable(if (selected) palette.accentContainer else palette.keySpecial, dp(18).toFloat())
-            chip.isSelected = selected
+            chip.text = if (version == making) "${version.label}…" else version.label
+            styleChip(chip, selected = version == ins.showing)
         }
+        // "⋯" is lit while a dialect is showing (or being made), so it's clear where it came from.
+        styleChip(moreChip, selected = ins.showing.isDialect || making?.isDialect == true)
+    }
+
+    private fun styleChip(chip: TextView, selected: Boolean) {
+        chip.setTextColor(if (selected) palette.onAccentContainer else palette.text)
+        chip.background = pressable(if (selected) palette.accentContainer else palette.keySpecial, dp(18).toFloat())
+        chip.isSelected = selected
     }
 
     /**
@@ -435,8 +452,7 @@ class LarkImeService : InputMethodService() {
         // old text no longer apply.
         if (current !in ins.versions.values) {
             ins.source = current
-            ins.versions.remove(Version.GRAMMAR)
-            ins.versions.remove(Version.PRO)
+            ins.versions.keys.removeAll { it != Version.ORIGINAL && it != Version.BASIC }
         }
         versionJob?.cancel()
         making = null
@@ -476,6 +492,7 @@ class LarkImeService : InputMethodService() {
         inserted = null
         versionJob?.cancel()
         making = null
+        showingDialects = false
     }
 
     private fun versionFailed(ins: Inserted, message: String) {
@@ -559,21 +576,51 @@ class LarkImeService : InputMethodService() {
             gravity = Gravity.CENTER_VERTICAL
             visibility = View.GONE
         }
-        for (version in listOf(Version.ORIGINAL, Version.GRAMMAR, Version.PRO)) {
-            val c = chip(primary = false).apply {
-                visibility = View.VISIBLE
-                maxWidth = Int.MAX_VALUE
-                setOnClickListener { haptic(it); pickVersion(version) }
-                contentDescription = when (version) {
-                    Version.ORIGINAL -> "Original: exactly what you said"
-                    Version.GRAMMAR -> "Grammar: fix grammar mistakes"
-                    else -> "Pro: reword to sound friendly and professional"
-                }
-            }
-            versionChips[version] = c
-            versionBar.addView(c, LinearLayout.LayoutParams(0, dp(36), 1f).apply { marginStart = dp(4) })
+        fun versionChip(version: Version, description: String) = chip(primary = false).apply {
+            visibility = View.VISIBLE
+            maxWidth = Int.MAX_VALUE
+            setPadding(dp(8), 0, dp(8), 0)
+            setOnClickListener { haptic(it); pickVersion(version) }
+            contentDescription = description
+        }.also { versionChips[version] = it }
+        for ((version, description) in listOf(
+            Version.ORIGINAL to "Original: exactly what you said",
+            Version.GRAMMAR to "Grammar: fix grammar mistakes",
+            Version.PRO to "Pro: reword to sound friendly and professional",
+        )) versionBar.addView(versionChip(version, description), LinearLayout.LayoutParams(0, dp(36), 1f).apply { marginStart = dp(4) })
+        // "⋯" opens the dialects.
+        moreChip = chip(primary = false).apply {
+            visibility = View.VISIBLE
+            text = "⋯"
+            setPadding(0, 0, 0, 0)
+            contentDescription = "More styles: dialects like pirate or Victorian"
+            setOnClickListener { haptic(it); showingDialects = true; showSwapAction() }
         }
+        versionBar.addView(moreChip, LinearLayout.LayoutParams(dp(40), dp(36)).apply { marginStart = dp(4) })
         strip.addView(versionBar, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(2) })
+
+        // The dialects, scrolling sideways when they don't fit; "‹" goes back.
+        val dialectRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        dialectRow.addView(chip(primary = false).apply {
+            visibility = View.VISIBLE
+            text = "‹"
+            setPadding(0, 0, 0, 0)
+            contentDescription = "Back to Original, Grammar and Pro"
+            setOnClickListener { haptic(it); showingDialects = false; showSwapAction() }
+        }, LinearLayout.LayoutParams(dp(40), dp(36)).apply { marginStart = dp(4) })
+        for (version in Version.entries.filter { it.isDialect }) {
+            dialectRow.addView(
+                versionChip(version, "${version.label}: reword it in that voice, for fun"),
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(36)).apply { marginStart = dp(4) },
+            )
+        }
+        dialectBar = android.widget.HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            isFocusable = false
+            visibility = View.GONE
+            addView(dialectRow)
+        }
+        strip.addView(dialectBar, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(2) })
 
         actionButton = chip(primary = true)
         strip.addView(actionButton, chipParams())
@@ -664,6 +711,7 @@ class LarkImeService : InputMethodService() {
     private fun hideVersionBar() {
         if (!::versionBar.isInitialized) return
         versionBar.visibility = View.GONE
+        dialectBar.visibility = View.GONE
         statusScroll.visibility = View.VISIBLE
     }
 

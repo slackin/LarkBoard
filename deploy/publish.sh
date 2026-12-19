@@ -44,18 +44,41 @@ cat <<HTML
   .btn { display:block; text-align:center; background:var(--accent); color:#fff; text-decoration:none;
          font-weight:600; padding:16px; border-radius:12px; font-size:18px; }
   .card { background:var(--card); border-radius:12px; padding:16px; margin-top:24px; }
-  .card h2 { font-size:15px; margin:0 0 8px; }
+  .card h2 { font-size:17px; margin:0 0 8px; }
+  .card h3 { font-size:15px; margin:20px 0 6px; }
+  .card p { margin:0 0 8px; }
+  .small { font-size:14px; color:var(--dim); }
+  .center { text-align:center; margin:12px 0 0; }
+  li { margin:4px 0; }
+  li ul { margin-top:4px; }
   ol, ul { margin:0; padding-left:20px; color:var(--dim); }
   a { color:var(--accent); }
 </style></head><body><main>
 <h1>LarkBoard</h1>
-<p>Voice keyboard with AI cleanup. Version $VERSION, built $STAMP (${SIZE} MB).</p>
+<p>A keyboard for Android that turns what you say into clean text. Tap the mic, talk, tap stop:
+your words go into the box with punctuation added and the "um"s taken out, ready to review and send.
+Version $VERSION, built $STAMP (${SIZE} MB).</p>
 <a class="btn" href="$NAME">Download LarkBoard $VERSION</a>
-<div class="card"><h2>Installing</h2><ol>
+<p class="small center">New to LarkBoard? <a href="#howto">Here's how to install and set it up.</a></p>
+<div class="card"><h2>What's new</h2>
+HTML
+cat deploy/whats-new.html
+cat <<HTML
+</div>
+HTML
+cat deploy/howto.html
+cat <<HTML
+<div class="card"><h2>Updating</h2><ol>
   <li>Tap the download button, then open the file.</li>
-  <li>If Android asks, allow installs from your browser.</li>
-  <li>Tap <b>Update</b>; your settings and downloaded models are kept.</li>
+  <li>Tap <b>Update</b>; your settings, dictionary and downloaded models are kept.</li>
 </ol></div>
+<div class="card"><h2>Good to know</h2><ul>
+  <li>This is a test build for Android 8 and newer; it isn't on Google Play.</li>
+  <li>With Gemma or Gemini Nano, what you say never leaves your phone. With Claude, the text is
+    sent to Anthropic's API using your key.</li>
+  <li>Lark never logs what you dictate or type, and voice is off in password fields.</li>
+  <li>Found a problem or have an idea? Tell whoever sent you this link.</li>
+</ul></div>
 <div class="card"><h2>Recent builds</h2><ul>
 HTML
 for b in $BUILDS; do echo "  <li><a href=\"$b\">$b</a></li>"; done
