@@ -77,6 +77,8 @@ cat <<HTML
   <li>With Gemma or Gemini Nano, what you say never leaves your phone. With Claude, the text is
     sent to Anthropic's API using your key.</li>
   <li>Lark never logs what you dictate or type, and voice is off in password fields.</li>
+  <li>LarkBoard is open source under the Apache 2.0 license:
+    <a href="https://github.com/slackin/LarkBoard">github.com/slackin/LarkBoard</a>.</li>
   <li>Found a problem or have an idea? Tell whoever sent you this link.</li>
 </ul></div>
 <div class="card"><h2>Recent builds</h2><ul>
