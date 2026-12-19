@@ -5,10 +5,16 @@ Lark: an Android keyboard (IME) for voice dictation with AI cleanup.
 ## How it works
 
 Mic tap → Android `SpeechRecognizer` (keeps listening across pauses until the user
-taps stop) → transcript cleaned up by the selected engine (grammar, punctuation, wording) →
-result committed into the focused text field, where the user reviews it before
-sending. A "Use original" button swaps back to the raw transcript. If the AI step
-fails, the raw transcript is inserted and the error is shown in the strip.
+taps stop) → a *basic* cleanup by the selected engine (punctuation, capitals, fillers,
+stutters, self-corrections; the user's words and grammar stay) → committed into the focused
+text field, where the user reviews it before sending. Three buttons then replace the strip's
+status: **Original** (the raw transcript), **Grammar** (grammar fixed, wording kept) and
+**Pro** (reworded to sound friendly and professional). Grammar and Pro are made on demand and
+kept; tapping the selected button goes back to the basic version. They work however the user
+edited the text (it is found again by the text around it, `DictatedSpan.kt`), and an edit
+becomes what Grammar and Pro start from. The three prompts are `CleanupPrompt` styles
+(`Style` in `Refiner.kt`). If the AI step fails, the raw transcript is inserted and the error
+is shown in the strip.
 
 ## Stack
 
@@ -18,7 +24,11 @@ fails, the raw transcript is inserted and the error is shown in the strip.
   pinned to 2026.06.01, the last release that works with AGP 8.13 / compileSdk 36; newer ones
   need AGP 9.1+ and compileSdk 37.
 - Keyboard UI: plain Views styled from `KeyboardPalette` (Material You system colors, light and
-  dark), vector icons in `res/drawable/ic_*.xml`.
+  dark), vector icons in `res/drawable/ic_*.xml`. The keys are one custom view
+  (`KeyboardView.kt`) that draws them and handles touch itself: no dead zones (a touch goes to
+  the nearest key), a key types on lift wherever the finger slid, rollover types the held key
+  when the next finger lands, and changing shift or layout only redraws. Don't go back to a
+  view per key: margins between them and rebuilds mid-touch made taps go missing.
 - `res/xml/method.xml` sets `languageSettingsActivity` too: that's the gear next to Lark in the
   Android 16+ keyboard picker.
 - Speech-to-text: Android `SpeechRecognizer` (`VoiceCapture.kt`).
@@ -54,7 +64,9 @@ fails, the raw transcript is inserted and the error is shown in the strip.
   newest APKs plus `larkboard-latest.apk`). Bump `versionCode` so it installs as an update.
 - Debug builds include `DebugRefineReceiver` for testing the cleanup prompt without a mic:
   `adb shell am broadcast -n dev.lark.keyboard/.DebugRefineReceiver --es text "'um so can we meet at 3 no 4'"`
-  then `adb logcat -s LarkRefine`. (Nano fails here: a broadcast isn't foreground.)
+  then `adb logcat -s LarkRefine`. Extras: `--es engine GEMMA|CLAUDE|NANO`, `--es style
+  BASIC|GRAMMAR|PRO`, `--ei repeat N`, `--ez dry true`; several samples separated by ` || `.
+  (Nano's foreground screen shows up on the phone while it runs.)
 - Test emulator: use the `lark-test` AVD (`emulator -avd lark-test -port 5560`). `cpc-test`
   belongs to other projects; don't use or stop it.
 - In debug builds, long-pressing the keyboard's mic runs a sample transcript through the

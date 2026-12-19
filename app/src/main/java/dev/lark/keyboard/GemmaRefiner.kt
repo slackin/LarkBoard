@@ -122,7 +122,7 @@ class GemmaRefiner(private val model: GemmaModel) : Refiner {
         }
     }
 
-    override suspend fun refine(transcript: String, vocabulary: List<String>): String = withContext(Dispatchers.Default) {
+    override suspend fun refine(text: String, vocabulary: List<String>, style: Style): String = withContext(Dispatchers.Default) {
         lock.withLock {
             val llm = try {
                 engine()
@@ -132,18 +132,18 @@ class GemmaRefiner(private val model: GemmaModel) : Refiner {
                 throw RefineException("Couldn't load the Gemma model: ${e.message}", e)
             }
             val config = ConversationConfig(
-                systemInstruction = Contents.of(CleanupPrompt.SYSTEM),
+                systemInstruction = Contents.of(CleanupPrompt.system(style)),
                 samplerConfig = SamplerConfig(10, 0.95, 0.2, 0),
             )
             val reply = try {
-                llm.createConversation(config).use { it.sendMessage(CleanupPrompt.wrap(transcript, vocabulary)) }
+                llm.createConversation(config).use { it.sendMessage(CleanupPrompt.wrap(text, vocabulary)) }
             } catch (e: Exception) {
                 throw RefineException("Gemma error: ${e.message}", e)
             }
             val raw = reply.contents.contents.filterIsInstance<Content.Text>().joinToString("") { it.text }
-            val text = CleanupPrompt.tidy(raw)
-            if (text.isEmpty()) throw RefineException("Gemma returned no text.")
-            text
+            val out = CleanupPrompt.tidy(raw)
+            if (out.isEmpty()) throw RefineException("Gemma returned no text.")
+            out
         }
     }
 

@@ -15,7 +15,8 @@ import kotlinx.coroutines.launch
  * then: adb logcat -s LarkRefine
  * Optional: --es engine GEMMA|CLAUDE|NANO (default: the engine picked in settings),
  *           --ei repeat N (runs the same text N times on one engine, to see cold vs warm times),
- *           --ez dry true (only logs which engine would run).
+ *           --ez dry true (only logs which engine would run),
+ *           --es style BASIC|GRAMMAR|PRO (default BASIC: what goes in right after dictation).
  */
 class DebugRefineReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -35,15 +36,20 @@ class DebugRefineReceiver : BroadcastReceiver() {
                     Engine.GEMMA -> refiners.gemma
                     Engine.CLAUDE -> refiners.claude
                 }
-                Log.i(TAG, "ENGINE: $engine")
+                val style = intent.getStringExtra("style")?.let { Style.valueOf(it) } ?: Style.BASIC
+                Log.i(TAG, "ENGINE: $engine, STYLE: $style")
                 // Dry run: report the engine only. (A Nano run opens its foreground screen.)
                 if (intent.getBooleanExtra("dry", false)) return@launch
                 Log.i(TAG, "DICTIONARY: ${dictionary.words()} -> $fixed")
-                repeat(repeat) { i ->
-                    val started = SystemClock.elapsedRealtime()
-                    val out = dictionary.applyTo(refiner.refine(fixed, dictionary.words()))
-                    Log.i(TAG, "OUT[${i + 1}] ${SystemClock.elapsedRealtime() - started} ms: $out")
+                // Several samples in one run: separate them with " || ".
+                fixed.split(" || ").forEachIndexed { n, sample ->
+                    repeat(repeat) { i ->
+                        val started = SystemClock.elapsedRealtime()
+                        val out = dictionary.applyTo(refiner.refine(sample, dictionary.words(), style))
+                        Log.i(TAG, "OUT[${n + 1}.${i + 1}] ${SystemClock.elapsedRealtime() - started} ms: $out")
+                    }
                 }
+                Log.i(TAG, "DONE")
                 if (engine == Engine.GEMMA) refiners.gemma.close()
             } catch (e: Exception) {
                 Log.e(TAG, "ERROR: ${e.message}", e.cause ?: e)

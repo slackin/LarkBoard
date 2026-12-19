@@ -58,12 +58,32 @@ class LarkImeService : InputMethodService() {
     /** Text that finished after the user left its field, kept until they put it somewhere. */
     private class PendingInsert(
         val text: String, val raw: String, val field: String?, val status: String, val offerOriginal: Boolean,
+        /** The cleanup failed and [text] is the raw transcript: show [status] before the buttons. */
+        val failed: Boolean = false,
     )
     private var pendingInsert: PendingInsert? = null
 
-    // What the last voice insert put into the field, so "Use original" can swap it.
-    private var lastInserted: String? = null
-    private var lastRaw: String? = null
+    /** The versions of a dictation the strip's buttons switch between. BASIC is what goes in first. */
+    private enum class Version(val style: Style?) { ORIGINAL(null), BASIC(Style.BASIC), GRAMMAR(Style.GRAMMAR), PRO(Style.PRO) }
+
+    /**
+     * The last voice insert, so the Original / Grammar / Pro buttons can replace it however it
+     * was edited since: the field's text on each side of it ([before], [after]; see DictatedSpan),
+     * the space Lark put in front of it, and each version made so far.
+     */
+    private class Inserted(
+        val field: String?, var before: String, var after: String, val space: String,
+        val versions: MutableMap<Version, String>, var showing: Version = Version.BASIC,
+    ) {
+        /** What Grammar and Pro start from: the basic cleanup, or the user's own edit of the text. */
+        var source: String = versions.getValue(Version.BASIC)
+    }
+    private var inserted: Inserted? = null
+    private var versionJob: Job? = null
+    /** The version being made right now, shown on its button as "Grammar…". */
+    private var making: Version? = null
+    /** The selection's start in the field, as the app last reported it. */
+    private var selStart = -1
 
     private lateinit var statusView: TextView
     private lateinit var statusScroll: android.widget.ScrollView
@@ -71,12 +91,16 @@ class LarkImeService : InputMethodService() {
     private lateinit var actionButton: TextView
     private lateinit var secondaryButton: TextView
     private var actionIsAddWord = false
+    /** The strip shows the Original / Grammar / Pro buttons. */
+    private var actionIsSwap = false
+    private lateinit var versionBar: LinearLayout
+    private val versionChips = HashMap<Version, TextView>()
 
     /** While set, the keys type into this word instead of the app's field. */
     private class WordEdit(val heard: String, val text: StringBuilder)
     private var wordEdit: WordEdit? = null
     private lateinit var micButton: ImageView
-    private lateinit var keysContainer: LinearLayout
+    private lateinit var keyboard: KeyboardView
     private var symbols = false
     private lateinit var palette: KeyboardPalette
 
@@ -109,8 +133,8 @@ class LarkImeService : InputMethodService() {
             setPadding(dp(3), dp(6), dp(3), dp(6))
         }
         root.addView(buildStrip())
-        keysContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        root.addView(keysContainer)
+        keyboard = KeyboardView(this, palette).apply { contentDescription = "Keyboard" }
+        root.addView(keyboard)
         renderKeys()
         return root
     }
@@ -119,6 +143,7 @@ class LarkImeService : InputMethodService() {
         super.onStartInput(attribute, restarting)
         activeField = fieldKey(attribute)
         passwordField = isPassword(attribute)
+        selStart = attribute?.initialSelStart ?: -1
         // Back in the field a finished dictation belongs to (e.g. after Nano's foreground screen).
         // Apps often re-bind a field right after it comes back, dropping text sent to the first
         // connection, so wait until the connection has settled.
@@ -169,8 +194,7 @@ class LarkImeService : InputMethodService() {
         val sameField = field != null && field == currentField
         currentField = field
         if (!restarting && !sameField) {
-            lastInserted = null
-            lastRaw = null
+            forgetInsert()
             wordEdit = null
             if (state == State.IDLE) setStatus(idleHint())
             hideActions()
@@ -179,6 +203,7 @@ class LarkImeService : InputMethodService() {
         }
         // Held text isn't offered in a password field; it waits for an ordinary one.
         if (pendingInsert != null && !passwordField) showPending()
+        else if (state == State.IDLE && wordEdit == null && !actionIsSwap) showSwapAction()
         // Moving into or out of a password field changes the hint, even when the app restarts
         // input on the same view (Chrome does this between fields on one page).
         if (passwordField != hintForPassword && state == State.IDLE && wordEdit == null) {
@@ -196,15 +221,22 @@ class LarkImeService : InputMethodService() {
         candidatesStart: Int, candidatesEnd: Int,
     ) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
+        // A selection made leftwards reports its start after its end.
+        selStart = minOf(newSelStart, newSelEnd)
+        // An emptied field (message sent, or cleared): the last insert is gone, and so is its swap.
+        if (inserted != null && newSelStart == 0 && newSelEnd == 0 && fieldIsEmpty()) {
+            forgetInsert()
+            if (actionIsSwap) { hideActions(); setStatus(idleHint()) }
+        }
         // In a password field the selection is part of the password: never offer it to the dictionary.
         if (passwordField || wordEdit != null || pendingInsert != null || state != State.IDLE || !::actionButton.isInitialized) return
-        // A selection made leftwards reports its start after its end.
         val selected = if (newSelEnd != newSelStart) currentInputConnection?.getSelectedText(0)?.toString()?.trim() else null
         if (!selected.isNullOrEmpty() && selected.length <= MAX_WORD && '\n' !in selected) {
             showAction("Add “$selected” to dictionary") { startWordEdit(selected) }
             actionIsAddWord = true
         } else if (actionIsAddWord) {
             hideActions()
+            showSwapAction() // the selection's offer gives way to "Use original" again
         }
     }
 
@@ -246,6 +278,7 @@ class LarkImeService : InputMethodService() {
         }
         hideActions()
         pendingInsert = null // the user moved on from text they didn't place
+        forgetInsert()
         listenField = activeField
         state = State.LISTENING
         updateMic()
@@ -281,14 +314,14 @@ class LarkImeService : InputMethodService() {
                 // Only the user's cancel cancels this job; a timeout inside the engine is just a failure.
                 if (!isActive) throw e
                 android.util.Log.w("LarkIme", "Cleanup timed out", e)
-                PendingInsert(raw, raw, field, "Cleanup timed out. Inserted the raw transcript.", offerOriginal = false)
+                PendingInsert(raw, raw, field, "Cleanup timed out. Inserted the raw transcript.", offerOriginal = true, failed = true)
             } catch (e: RefineException) {
                 android.util.Log.w("LarkIme", "Cleanup failed", e)
-                PendingInsert(raw, raw, field, "${e.message} Inserted the raw transcript.", offerOriginal = false)
+                PendingInsert(raw, raw, field, "${e.message} Inserted the raw transcript.", offerOriginal = true, failed = true)
             } catch (e: Throwable) {
                 // An engine bug (ML Kit, LiteRT native code) must not take the keyboard down with it.
                 android.util.Log.e("LarkIme", "Cleanup crashed", e)
-                PendingInsert(raw, raw, field, "Cleanup failed (${e.javaClass.simpleName}). Inserted the raw transcript.", offerOriginal = false)
+                PendingInsert(raw, raw, field, "Cleanup failed (${e.javaClass.simpleName}). Inserted the raw transcript.", offerOriginal = true, failed = true)
             } finally {
                 state = State.IDLE
                 updateMic()
@@ -302,26 +335,29 @@ class LarkImeService : InputMethodService() {
         val here = p.field == activeField && currentInputConnection != null
         android.util.Log.d("LarkIme", "deliver: ${if (here) "insert" else "hold"} (field match=${p.field == activeField}, ic=${currentInputConnection != null})")
         // A connection the app no longer serves refuses the text; hold it rather than lose it.
-        val inserted = here && insert(p.text, p.raw)
-        if (here && !inserted) android.util.Log.w("LarkIme", "deliver: the field refused the text; holding it")
+        val done = if (here) insert(p.text, p.raw) else null
+        if (here && done == null) android.util.Log.w("LarkIme", "deliver: the field refused the text; holding it")
         // Apps hide the keyboard when they lose focus (e.g. to Nano's foreground screen); bring it
         // back so the user sees the result and its actions.
         if (!isInputViewShown && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) requestShowSelf(0)
-        if (!inserted) {
+        if (done == null) {
             pendingInsert = p
             showPending()
             return
         }
         pendingInsert = null
+        inserted = done.takeIf { p.offerOriginal }
         hideActions()
         setStatus(p.status)
-        if (p.offerOriginal) showAction("Use original") { swapToOriginal() }
+        // A failure's message stays up a moment before the buttons take the strip.
+        if (p.failed) handler.postDelayed({ if (inserted === done && state == State.IDLE && !actionIsSwap) showSwapAction() }, NOTICE_MS)
+        else showSwapAction()
     }
 
     /** Puts held text into the field the user is in now, whichever it is: they asked for it. */
     private fun deliverPending() {
         val p = pendingInsert ?: return
-        deliver(PendingInsert(p.text, p.raw, activeField, p.status, p.offerOriginal))
+        deliver(PendingInsert(p.text, p.raw, activeField, p.status, p.offerOriginal, p.failed))
     }
 
     private fun showPending() {
@@ -335,36 +371,155 @@ class LarkImeService : InputMethodService() {
         secondaryButton.isFocusable = false
     }
 
-    /** Returns false when the field refused the text (its connection is no longer live). */
-    private fun insert(text: String, raw: String): Boolean {
-        val ic = currentInputConnection ?: return false
-        val before = ic.getTextBeforeCursor(1, 0)
-        val needsSpace = !before.isNullOrEmpty() && !before.last().isWhitespace()
-        val toInsert = if (needsSpace) " $text" else text
-        if (!ic.commitText(toInsert, 1)) return false
-        lastInserted = toInsert
-        lastRaw = if (needsSpace) " $raw" else raw
-        return true
+    /**
+     * Types [text] at the cursor. Returns what's needed to swap it later, or null when the field
+     * refused it (its connection is no longer live).
+     */
+    private fun insert(text: String, raw: String): Inserted? {
+        val ic = currentInputConnection ?: return null
+        val before = ic.getTextBeforeCursor(FIELD_CHARS, 0)?.toString().orEmpty()
+        val after = ic.getTextAfterCursor(FIELD_CHARS, 0)?.toString().orEmpty()
+        val needsSpace = before.isNotEmpty() && !before.last().isWhitespace()
+        val space = if (needsSpace) " " else ""
+        if (!ic.commitText(space + text, 1)) return null
+        return Inserted(activeField, before, after, space, mutableMapOf(Version.ORIGINAL to raw, Version.BASIC to text))
     }
 
-    private fun swapToOriginal() {
-        val ic = currentInputConnection ?: return
-        val inserted = lastInserted ?: return
-        val raw = lastRaw ?: return
-        val before = ic.getTextBeforeCursor(inserted.length, 0)?.toString()
-        if (before != inserted) {
-            setStatus("Text changed since insert; can't swap.")
-            hideActions()
+    /** The field's whole text, or null when it can't be read in full (very long, or the app won't say). */
+    private fun fieldText(): String? {
+        val ic = currentInputConnection ?: return null
+        val before = ic.getTextBeforeCursor(FIELD_CHARS, 0)?.toString()
+        val after = ic.getTextAfterCursor(FIELD_CHARS, 0)?.toString()
+        // Fewer characters than asked for means we got everything on that side, from the very start.
+        if (before != null && after != null && before.length < FIELD_CHARS && after.length < FIELD_CHARS &&
+            (selStart < 0 || before.length == selStart)
+        ) return before + ic.getSelectedText(0)?.toString().orEmpty() + after
+        // Some apps cap those reads; ask for the whole text instead.
+        val extracted = ic.getExtractedText(android.view.inputmethod.ExtractedTextRequest(), 0)
+        return extracted?.text?.takeIf { extracted.startOffset == 0 && it.length < FIELD_CHARS }?.toString()
+    }
+
+    private fun fieldIsEmpty(): Boolean {
+        val ic = currentInputConnection ?: return false
+        return ic.getTextBeforeCursor(1, 0).isNullOrEmpty() && ic.getTextAfterCursor(1, 0).isNullOrEmpty()
+    }
+
+    /** Shows the Original / Grammar / Pro buttons for the last insert, if it's in this field. */
+    private fun showSwapAction() {
+        val ins = inserted ?: return
+        if (ins.field != activeField || !::versionBar.isInitialized) return
+        actionButton.visibility = View.GONE
+        secondaryButton.visibility = View.GONE
+        statusScroll.visibility = View.GONE
+        versionBar.visibility = View.VISIBLE
+        actionIsSwap = true
+        for ((version, chip) in versionChips) {
+            val label = version.name.lowercase().replaceFirstChar { it.uppercase() } // Original, Grammar, Pro
+            chip.text = if (version == making) "$label…" else label
+            val selected = version == ins.showing
+            chip.setTextColor(if (selected) palette.onAccentContainer else palette.text)
+            chip.background = pressable(if (selected) palette.accentContainer else palette.keySpecial, dp(18).toFloat())
+            chip.isSelected = selected
+        }
+    }
+
+    /**
+     * A button was tapped. Its version replaces the dictated text, made first if need be;
+     * tapping the version already showing goes back to the basic cleanup.
+     */
+    private fun pickVersion(tapped: Version) {
+        val ins = inserted ?: return
+        val version = if (tapped == ins.showing && tapped != Version.BASIC) Version.BASIC else tapped
+        val current = currentSpan(ins) ?: return
+        // An edit of their own is what Grammar and Pro work from next; the versions made from the
+        // old text no longer apply.
+        if (current !in ins.versions.values) {
+            ins.source = current
+            ins.versions.remove(Version.GRAMMAR)
+            ins.versions.remove(Version.PRO)
+        }
+        versionJob?.cancel()
+        making = null
+        val ready = ins.versions[version]
+        if (ready != null) {
+            replaceSpan(ins, ready, version)
             return
         }
+        val style = version.style ?: return
+        making = version
+        showSwapAction()
+        val source = ins.source
+        versionJob = scope.launch {
+            try {
+                val started = android.os.SystemClock.elapsedRealtime()
+                val made = dictionary.applyTo(refiners.current().refine(source, dictionary.words(), style))
+                android.util.Log.i("LarkIme", "${prefs.engine} $style took ${android.os.SystemClock.elapsedRealtime() - started} ms " +
+                    "(${source.length} → ${made.length} chars)")
+                if (inserted !== ins) return@launch
+                ins.versions[version] = made
+                making = null
+                replaceSpan(ins, made, version)
+            } catch (e: CancellationException) {
+                if (!isActive) throw e
+                versionFailed(ins, "That took too long. Try again.")
+            } catch (e: RefineException) {
+                versionFailed(ins, e.message ?: "Couldn't make that version.")
+            } catch (e: Throwable) {
+                android.util.Log.e("LarkIme", "$style failed", e)
+                versionFailed(ins, "Couldn't make that version (${e.javaClass.simpleName}).")
+            }
+        }
+    }
+
+    /** The last insert is no longer swappable (new dictation, field emptied or left). */
+    private fun forgetInsert() {
+        inserted = null
+        versionJob?.cancel()
+        making = null
+    }
+
+    private fun versionFailed(ins: Inserted, message: String) {
+        making = null
+        if (inserted !== ins) return
+        flashStatus(message)
+    }
+
+    /** Shows [message] in place of the buttons for a moment, then brings them back. */
+    private fun flashStatus(message: String) {
+        val ins = inserted
+        hideActions()
+        setStatus(message)
+        handler.postDelayed({ if (inserted === ins && state == State.IDLE && !actionIsSwap && wordEdit == null) showSwapAction() }, NOTICE_MS)
+    }
+
+    /** The dictated text as it is in the field now (without Lark's leading space), or null if it can't be found. */
+    private fun currentSpan(ins: Inserted): String? {
+        val full = fieldText()
+        if (ins.field != activeField || full == null || !DictatedSpan.plausible(full, ins.before, ins.after)) {
+            flashStatus("Couldn't find the dictated text in this field.")
+            return null
+        }
+        val (start, end) = DictatedSpan.locate(full, ins.before, ins.after)
+        return full.substring(start, end).removePrefix(ins.space)
+    }
+
+    /** Puts [text] where the dictated text is now, however it was edited (see DictatedSpan). */
+    private fun replaceSpan(ins: Inserted, text: String, version: Version) {
+        val ic = currentInputConnection ?: return
+        val full = fieldText()
+        if (ins.field != activeField || full == null || !DictatedSpan.plausible(full, ins.before, ins.after)) {
+            flashStatus("Couldn't find the dictated text in this field.")
+            return
+        }
+        val (start, end) = DictatedSpan.locate(full, ins.before, ins.after)
         ic.beginBatchEdit()
-        ic.deleteSurroundingText(inserted.length, 0)
-        ic.commitText(raw, 1)
+        ic.setSelection(start, end)
+        ic.commitText(ins.space + text, 1)
         ic.endBatchEdit()
-        lastInserted = raw
-        lastRaw = inserted
-        setStatus("Swapped to the raw transcript.")
-        showAction("Use cleaned up") { swapToOriginal() }
+        ins.before = full.substring(0, start)
+        ins.after = full.substring(end)
+        ins.showing = version
+        showSwapAction()
     }
 
     // ---- Views ------------------------------------------------------------------
@@ -397,6 +552,28 @@ class LarkImeService : InputMethodService() {
             marginStart = dp(4)
             marginEnd = dp(6)
         })
+
+        // After a dictation: Original / Grammar / Pro, in place of the status text.
+        versionBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            visibility = View.GONE
+        }
+        for (version in listOf(Version.ORIGINAL, Version.GRAMMAR, Version.PRO)) {
+            val c = chip(primary = false).apply {
+                visibility = View.VISIBLE
+                maxWidth = Int.MAX_VALUE
+                setOnClickListener { haptic(it); pickVersion(version) }
+                contentDescription = when (version) {
+                    Version.ORIGINAL -> "Original: exactly what you said"
+                    Version.GRAMMAR -> "Grammar: fix grammar mistakes"
+                    else -> "Pro: reword to sound friendly and professional"
+                }
+            }
+            versionChips[version] = c
+            versionBar.addView(c, LinearLayout.LayoutParams(0, dp(36), 1f).apply { marginStart = dp(4) })
+        }
+        strip.addView(versionBar, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(2) })
 
         actionButton = chip(primary = true)
         strip.addView(actionButton, chipParams())
@@ -467,6 +644,8 @@ class LarkImeService : InputMethodService() {
 
     private fun showAction(label: String, onClick: () -> Unit) {
         actionIsAddWord = false
+        actionIsSwap = false
+        hideVersionBar()
         actionButton.text = label
         actionButton.visibility = View.VISIBLE
         actionButton.setOnClickListener { haptic(it); onClick() }
@@ -475,9 +654,17 @@ class LarkImeService : InputMethodService() {
 
     private fun hideActions() {
         actionIsAddWord = false
+        actionIsSwap = false
         if (!::actionButton.isInitialized) return
         actionButton.visibility = View.GONE
         secondaryButton.visibility = View.GONE
+        hideVersionBar()
+    }
+
+    private fun hideVersionBar() {
+        if (!::versionBar.isInitialized) return
+        versionBar.visibility = View.GONE
+        statusScroll.visibility = View.VISIBLE
     }
 
     // ---- Personal dictionary ----------------------------------------------------
@@ -503,6 +690,7 @@ class LarkImeService : InputMethodService() {
         renderKeys()
         hideActions()
         setStatus(idleHint())
+        showSwapAction()
     }
 
     private fun saveWordEdit() {
@@ -523,6 +711,7 @@ class LarkImeService : InputMethodService() {
             if (word.equals(edit.heard, ignoreCase = false)) "Added “$word” to your dictionary."
             else "Added “$word” to your dictionary. “${edit.heard}” will become “$word”.",
         )
+        showSwapAction()
     }
 
     /** Pulses the stop button with the voice level, so it's clear Lark is still hearing you. */
@@ -555,32 +744,42 @@ class LarkImeService : InputMethodService() {
 
     private data class Quad(val icon: Int, val bg: Int, val fg: Int, val description: String)
 
+    /** Lays out the keys for the current mode (letters or symbols, shift, enter action). Only redraws. */
     private fun renderKeys() {
-        if (!::keysContainer.isInitialized) return
-        keysContainer.removeAllViews()
-        val rows = if (symbols) SYMBOL_ROWS else LETTER_ROWS
-        rows.forEachIndexed { i, row ->
-            val line = newRow()
-            if (i == 1 && !symbols) line.setPadding(dp(18), 0, dp(18), 0)
-            if (i == 2) {
-                if (symbols) line.addView(spacer(1.5f))
-                else line.addView(iconKey(shiftIcon(), 1.5f, if (shift != Shift.OFF) palette.accentContainer else palette.keySpecial, "Shift") { onShift() })
+        if (!::keyboard.isInitialized) return
+        val rows = mutableListOf<KeyboardView.Row>()
+        (if (symbols) SYMBOL_ROWS else LETTER_ROWS).forEachIndexed { i, chars ->
+            val keys = mutableListOf<KeyboardView.Key>()
+            if (i == 2 && !symbols) keys += KeyboardView.Key(
+                icon = shiftIcon(), weight = 1.5f, description = "Shift",
+                background = if (shift != Shift.OFF) palette.accentContainer else palette.keySpecial,
+                foreground = palette.text, onPress = ::onShift,
+            )
+            chars.forEach { ch -> keys += charKey(if (shift != Shift.OFF && !symbols) ch.uppercase() else ch) }
+            if (i == 2) keys += KeyboardView.Key(
+                icon = R.drawable.ic_backspace, weight = 1.5f, description = "Delete",
+                background = palette.keySpecial, foreground = palette.text, repeats = true, onPress = ::backspace,
+            )
+            rows += when {
+                // The home row is inset half a key at each end, like a real keyboard; touches there still hit A and L.
+                i == 1 && !symbols -> KeyboardView.Row(keys, indentStart = 0.5f, indentEnd = 0.5f)
+                // The symbols' third row has no shift key; that space belongs to its first key.
+                i == 2 && symbols -> KeyboardView.Row(keys, indentStart = 1.5f)
+                else -> KeyboardView.Row(keys)
             }
-            row.forEach { ch ->
-                val label = if (shift != Shift.OFF && !symbols) ch.uppercase() else ch
-                line.addView(charKey(label))
-            }
-            if (i == 2) line.addView(repeatingKey(R.drawable.ic_backspace, 1.5f, "Delete") { backspace() })
-            keysContainer.addView(line)
         }
-        val bottom = newRow()
-        bottom.addView(textKey(if (symbols) "ABC" else "?123", 1.5f, palette.keySpecial, small = true) { symbols = !symbols; renderKeys() })
-        bottom.addView(iconKey(R.drawable.ic_globe, 1f, palette.keySpecial, "Switch keyboard") { switchKeyboard() })
-        bottom.addView(charKey(",", 1f))
-        bottom.addView(textKey("Lark", 4f, palette.key, small = true, dim = true) { commit(" ") })
-        bottom.addView(charKey(".", 1f))
-        bottom.addView(enterKey())
-        keysContainer.addView(bottom)
+        rows += KeyboardView.Row(listOf(
+            KeyboardView.Key(label = if (symbols) "ABC" else "?123", weight = 1.5f, small = true,
+                background = palette.keySpecial, foreground = palette.text) { symbols = !symbols; renderKeys() },
+            KeyboardView.Key(icon = R.drawable.ic_globe, description = "Switch keyboard",
+                background = palette.keySpecial, foreground = palette.text) { switchKeyboard() },
+            charKey(","),
+            KeyboardView.Key(label = "Lark", weight = 4f, small = true, description = "Space",
+                background = palette.key, foreground = palette.textDim) { commit(" ") },
+            charKey("."),
+            enterKey(),
+        ))
+        keyboard.setRows(rows)
     }
 
     private enum class Shift { OFF, ONCE, LOCKED }
@@ -605,86 +804,30 @@ class LarkImeService : InputMethodService() {
         Shift.LOCKED -> R.drawable.ic_caps_lock
     }
 
-    private fun enterKey(): View {
+    private fun enterKey(): KeyboardView.Key {
         val action = (currentInputEditorInfo?.imeOptions ?: 0) and EditorInfo.IME_MASK_ACTION
         val noEnterAction = ((currentInputEditorInfo?.imeOptions ?: 0) and EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0
         val actionKey = !noEnterAction && action != EditorInfo.IME_ACTION_NONE && action != EditorInfo.IME_ACTION_UNSPECIFIED
         val bg = if (actionKey || wordEdit != null) palette.accent else palette.keySpecial
         val fg = if (actionKey || wordEdit != null) palette.onAccent else palette.text
+        fun icon(res: Int, description: String) =
+            KeyboardView.Key(icon = res, weight = 1.5f, description = description, background = bg, foreground = fg) { enter() }
+        fun text(label: String) =
+            KeyboardView.Key(label = label, weight = 1.5f, small = true, background = bg, foreground = fg) { enter() }
         return when {
-            !actionKey -> iconKey(R.drawable.ic_return, 1.5f, bg, "Enter", fg) { enter() }
-            action == EditorInfo.IME_ACTION_SEND -> iconKey(R.drawable.ic_send, 1.5f, bg, "Send", fg) { enter() }
-            action == EditorInfo.IME_ACTION_SEARCH -> iconKey(R.drawable.ic_search, 1.5f, bg, "Search", fg) { enter() }
-            action == EditorInfo.IME_ACTION_DONE -> iconKey(R.drawable.ic_check, 1.5f, bg, "Done", fg) { enter() }
-            action == EditorInfo.IME_ACTION_GO -> textKey("Go", 1.5f, bg, small = true, color = fg) { enter() }
-            action == EditorInfo.IME_ACTION_NEXT -> textKey("Next", 1.5f, bg, small = true, color = fg) { enter() }
-            else -> iconKey(R.drawable.ic_return, 1.5f, bg, "Enter", fg) { enter() }
+            !actionKey -> icon(R.drawable.ic_return, "Enter")
+            action == EditorInfo.IME_ACTION_SEND -> icon(R.drawable.ic_send, "Send")
+            action == EditorInfo.IME_ACTION_SEARCH -> icon(R.drawable.ic_search, "Search")
+            action == EditorInfo.IME_ACTION_DONE -> icon(R.drawable.ic_check, "Done")
+            action == EditorInfo.IME_ACTION_GO -> text("Go")
+            action == EditorInfo.IME_ACTION_NEXT -> text("Next")
+            else -> icon(R.drawable.ic_return, "Enter")
         }
     }
 
-    private fun newRow() = LinearLayout(this).apply {
-        orientation = LinearLayout.HORIZONTAL
-        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(54))
-    }
-
-    private fun spacer(weight: Float) = View(this).apply {
-        layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, weight)
-    }
-
-    private fun charKey(label: String, weight: Float = 1f) = textKey(label, weight, palette.key) {
+    private fun charKey(label: String) = KeyboardView.Key(label = label, background = palette.key, foreground = palette.text) {
         commit(label)
         if (shift == Shift.ONCE) { shift = Shift.OFF; renderKeys() }
-    }
-
-    private fun textKey(
-        label: String, weight: Float, bg: Int,
-        small: Boolean = false, dim: Boolean = false, color: Int = palette.text,
-        onClick: () -> Unit,
-    ) = TextView(this).apply {
-        text = label
-        gravity = Gravity.CENTER
-        setTextColor(if (dim) palette.textDim else color)
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, if (small) 14f else 21f)
-        if (small) setTypeface(typeface, Typeface.BOLD)
-        styleKey(this, weight, bg, onClick)
-    }
-
-    private fun iconKey(
-        @androidx.annotation.DrawableRes icon: Int, weight: Float, bg: Int, description: String,
-        tint: Int = palette.text, onClick: () -> Unit,
-    ) = ImageView(this).apply {
-        setImageResource(icon)
-        imageTintList = android.content.res.ColorStateList.valueOf(tint)
-        scaleType = ImageView.ScaleType.CENTER
-        contentDescription = description
-        styleKey(this, weight, bg, onClick)
-    }
-
-    private fun styleKey(view: View, weight: Float, bg: Int, onClick: () -> Unit) {
-        view.background = pressable(bg, dp(10).toFloat())
-        view.elevation = dp(1).toFloat()
-        view.layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, weight)
-            .apply { setMargins(dp(3), dp(4), dp(3), dp(4)) }
-        view.setOnClickListener { haptic(it); onClick() }
-        view.isFocusable = false // a keyboard's own keys never take focus
-    }
-
-    /** A key that repeats while held, for backspace. */
-    private fun repeatingKey(@androidx.annotation.DrawableRes icon: Int, weight: Float, description: String, action: () -> Unit): View {
-        val view = iconKey(icon, weight, palette.keySpecial, description) {}
-        val repeater = object : Runnable {
-            override fun run() { action(); handler.postDelayed(this, 60) }
-        }
-        view.setOnTouchListener { v, event ->
-            when (event.action) {
-                MotionEvent.ACTION_DOWN -> { haptic(v); action(); handler.postDelayed(repeater, 400); v.isPressed = true }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    handler.removeCallbacks(repeater); v.isPressed = false
-                }
-            }
-            true
-        }
-        return view
     }
 
     // ---- Editing ----------------------------------------------------------------
@@ -754,6 +897,10 @@ class LarkImeService : InputMethodService() {
 
     companion object {
         private const val MAX_WORD = 40
+        /** How long a message shows in place of the Original / Grammar / Pro buttons. */
+        private const val NOTICE_MS = 3000L
+        /** Most text read from a field at once; longer fields can't have their insert swapped. */
+        private const val FIELD_CHARS = 50_000
         /** How long a returning field's connection must stay put before held text goes in. */
         private const val SETTLE_MS = 300L
 

@@ -37,7 +37,7 @@ class NanoRefiner : Refiner {
         }
     }
 
-    override suspend fun refine(transcript: String, vocabulary: List<String>): String {
+    override suspend fun refine(text: String, vocabulary: List<String>, style: Style): String {
         when (status()) {
             FeatureStatus.AVAILABLE -> Unit
             FeatureStatus.DOWNLOADABLE, FeatureStatus.DOWNLOADING ->
@@ -46,12 +46,12 @@ class NanoRefiner : Refiner {
         }
         val m = model()
         val request = if (m.isSystemPromptAvailable()) {
-            generateContentRequest(SystemInstruction(CleanupPrompt.SYSTEM), TextPart(CleanupPrompt.wrap(transcript, vocabulary))) {
+            generateContentRequest(SystemInstruction(CleanupPrompt.system(style)), TextPart(CleanupPrompt.wrap(text, vocabulary))) {
                 temperature = 0.2f
                 topK = 10
             }
         } else {
-            generateContentRequest(TextPart(CleanupPrompt.SYSTEM + "\n\n" + CleanupPrompt.wrap(transcript, vocabulary))) {
+            generateContentRequest(TextPart(CleanupPrompt.system(style) + "\n\n" + CleanupPrompt.wrap(text, vocabulary))) {
                 temperature = 0.2f
                 topK = 10
             }
@@ -61,9 +61,9 @@ class NanoRefiner : Refiner {
         } catch (e: GenAiException) {
             throw RefineException("Gemini Nano error: ${e.message ?: "code ${e.errorCode}"}", e)
         }
-        val text = CleanupPrompt.tidy(response.candidates.firstOrNull()?.text.orEmpty())
-        if (text.isEmpty()) throw RefineException("Gemini Nano returned no text.")
-        return text
+        val out = CleanupPrompt.tidy(response.candidates.firstOrNull()?.text.orEmpty())
+        if (out.isEmpty()) throw RefineException("Gemini Nano returned no text.")
+        return out
     }
 
     fun close() {

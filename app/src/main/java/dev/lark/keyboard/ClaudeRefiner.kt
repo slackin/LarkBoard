@@ -12,7 +12,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.Duration
 
-/** Sends a raw speech transcript to Claude and returns a cleaned-up version. */
+/** Sends dictated text to Claude and returns a cleaned-up version. */
 class ClaudeRefiner(private val prefs: Prefs) : Refiner {
 
     private var client: AnthropicClient? = null
@@ -32,17 +32,17 @@ class ClaudeRefiner(private val prefs: Prefs) : Refiner {
         return client!!
     }
 
-    override suspend fun refine(transcript: String, vocabulary: List<String>): String = withContext(Dispatchers.IO) {
+    override suspend fun refine(text: String, vocabulary: List<String>, style: Style): String = withContext(Dispatchers.IO) {
         val params = MessageCreateParams.builder()
             .model(prefs.model)
             .maxTokens(4096L)
-            .system(CleanupPrompt.SYSTEM)
+            .system(CleanupPrompt.system(style))
             // Low effort keeps latency down: this is a light rewrite, not a hard problem.
             .outputConfig(BetaOutputConfig.builder().effort(BetaOutputConfig.Effort.LOW).build())
             // If a safety classifier declines, let the API retry on a fallback model server-side.
             .addBeta("server-side-fallback-2026-07-01")
             .fallbacksDefault()
-            .addUserMessage(CleanupPrompt.wrap(transcript, vocabulary))
+            .addUserMessage(CleanupPrompt.wrap(text, vocabulary))
             .build()
 
         val response = try {
@@ -63,11 +63,11 @@ class ClaudeRefiner(private val prefs: Prefs) : Refiner {
             throw RefineException("The model declined to rewrite this text.")
         }
 
-        val text = response.content()
+        val out = response.content()
             .mapNotNull { it.text().orElse(null)?.text() }
             .joinToString("")
             .trim()
-        if (text.isEmpty()) throw RefineException("The model returned no text.")
-        text
+        if (out.isEmpty()) throw RefineException("The model returned no text.")
+        out
     }
 }
