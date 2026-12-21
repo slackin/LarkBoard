@@ -6,7 +6,8 @@ Upload `app/build/outputs/bundle/release/app-release.aab` from `./gradlew bundle
 
 ## Store settings
 
-- **Developer account:** Colonial Pool Company (shown on the listing as the developer). The privacy
+- **Developer account:** Colonial Pool Company (organization account; legal name Colonial Pool Company
+  LLC; trader, so its address, appdev@colonialpool.co and phone show on the listing). The privacy
   policy and terms name it as the publisher, as Play requires; if the account's name differs, change
   `site/privacy/`, `site/terms/`, the site footer and the settings screen's About line to match.
 - **Package name** (permanent after the first upload): `tel.halcyon.larkboard`
@@ -100,7 +101,7 @@ the name (LarkBoard) and package name.
    `AE:95:81:33:96:26:8B:79:E2:4E:1A:24:53:45:C5:3E:9D:12:56:E5:50:54:C0:26:4F:10:61:C0:87:D0:4B:03`.
 3. Fill in the listing, Data safety, content rating and target audience from this file.
 4. Testing before production depends on the account type (Play Console → Settings → Developer account):
-   - **Organization:** no testing requirement; upload to Production (or an internal test first).
+   - **Organization (this account):** no testing requirement; upload to Production (or an internal test first).
    - **Personal, created after November 13, 2023:** a closed test with at least 12 testers for 14 days,
      then apply for production access.
 5. Testers who have the test build from pugbot.net must uninstall it first: Play's copy is signed with
