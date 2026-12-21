@@ -100,9 +100,10 @@ the name (LarkBoard) and package name.
    upload key, whose certificate SHA-256 is
    `AE:95:81:33:96:26:8B:79:E2:4E:1A:24:53:45:C5:3E:9D:12:56:E5:50:54:C0:26:4F:10:61:C0:87:D0:4B:03`.
 3. Fill in the listing, Data safety, content rating and target audience from this file.
-4. Testing before production depends on the account type (Play Console → Settings → Developer account):
+4. Promo video: `promo-video.mp4` (35 s, 1080p, silent; built by `video-src/` from an emulator screen recording). Play takes a YouTube link: upload it unlisted, with ads off.
+5. Testing before production depends on the account type (Play Console → Settings → Developer account):
    - **Organization (this account):** no testing requirement; upload to Production (or an internal test first).
    - **Personal, created after November 13, 2023:** a closed test with at least 12 testers for 14 days,
      then apply for production access.
-5. Testers who have the test build from pugbot.net must uninstall it first: Play's copy is signed with
+6. Testers who have the test build from pugbot.net must uninstall it first: Play's copy is signed with
    Google's app signing key, so it can't install over it.
