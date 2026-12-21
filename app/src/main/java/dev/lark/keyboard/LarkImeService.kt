@@ -17,6 +17,7 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowInsets
 import android.view.inputmethod.EditorInfo
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -142,6 +143,18 @@ class LarkImeService : InputMethodService() {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(palette.background)
             setPadding(dp(3), dp(6), dp(3), dp(6))
+            // Since Android 15 (for apps targeting it) the keyboard's window reaches under the
+            // navigation bar: keep the keys clear of it, with our background showing behind it.
+            setOnApplyWindowInsetsListener { v, insets ->
+                val nav = if (Build.VERSION.SDK_INT >= 30) {
+                    insets.getInsets(WindowInsets.Type.navigationBars()).let { intArrayOf(it.left, it.right, it.bottom) }
+                } else {
+                    @Suppress("DEPRECATION")
+                    intArrayOf(insets.systemWindowInsetLeft, insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
+                }
+                v.setPadding(dp(3) + nav[0], dp(6), dp(3) + nav[1], dp(6) + nav[2])
+                insets
+            }
         }
         root.addView(buildStrip())
         keyboard = KeyboardView(this, palette).apply { contentDescription = "Keyboard" }

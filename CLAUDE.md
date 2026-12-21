@@ -83,8 +83,10 @@ prompt. If the AI step fails, the raw transcript is inserted and the error is sh
   then `adb logcat -s LarkRefine`. Extras: `--es engine GEMMA|CLAUDE|NANO`, `--es style
   BASIC|GRAMMAR|PRO`, `--ei repeat N`, `--ez dry true`; several samples separated by ` || `.
   (Nano's foreground screen shows up on the phone while it runs.)
-- Test emulator: use the `lark-test` AVD (`emulator -avd lark-test -port 5560`). `cpc-test`
-  belongs to other projects; don't use or stop it.
+- Test emulators: `lark-test` (Android 14, `emulator -avd lark-test -port 5560`) and `lark-test-36`
+  (Android 16, `-port 5562`; edge-to-edge behaviour like the S25 shows only here). `cpc-test`
+  belongs to other projects; don't use or stop it. Three-button nav:
+  `adb shell cmd overlay enable com.android.internal.systemui.navbar.threebutton`.
 - In debug builds, long-pressing the keyboard's mic runs a sample transcript through the
   selected engine; `adb logcat -s LarkIme` shows the engine, time taken and output.
 
