@@ -27,7 +27,7 @@ prompt. If the AI step fails, the raw transcript is inserted and the error is sh
   pinned to 2026.06.01, the last release that works with AGP 8.13 / compileSdk 36; newer ones
   need AGP 9.1+ and compileSdk 37.
 - Keyboard UI: plain Views styled from `KeyboardPalette` (Material You system colors, light and
-  dark), vector icons in `res/drawable/ic_*.xml`. The keys are one custom view
+  dark; System / Light / Dark is chosen in settings, `Prefs.theme`, and applies to both screens), vector icons in `res/drawable/ic_*.xml`. The keys are one custom view
   (`KeyboardView.kt`) that draws them and handles touch itself: no dead zones (a touch goes to
   the nearest key), a key types on lift wherever the finger slid, rollover types the held key
   when the next finger lands, and changing shift or layout only redraws. Don't go back to a

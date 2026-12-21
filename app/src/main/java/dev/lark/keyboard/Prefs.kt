@@ -41,11 +41,29 @@ class Prefs(context: Context) {
         get() = prefs.getBoolean(KEY_REFINE, true)
         set(value) = prefs.edit().putBoolean(KEY_REFINE, value).apply()
 
+    /** Light or dark for the keyboard and this app; SYSTEM follows the phone. */
+    var theme: ThemeMode
+        get() = prefs.getString(KEY_THEME, null)?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() }
+            ?: ThemeMode.SYSTEM
+        set(value) = prefs.edit().putString(KEY_THEME, value.name).apply()
+
     companion object {
         const val DEFAULT_MODEL = "claude-opus-5-5"
         private const val KEY_API_KEY = "anthropic_api_key"
         private const val KEY_MODEL = "model"
         private const val KEY_REFINE = "refine_enabled"
         private const val KEY_ENGINE = "engine"
+        private const val KEY_THEME = "theme"
+    }
+}
+
+enum class ThemeMode(val label: String) {
+    SYSTEM("System"), LIGHT("Light"), DARK("Dark");
+
+    /** Whether to draw dark, given the phone's own setting. */
+    fun isDark(systemDark: Boolean) = when (this) {
+        SYSTEM -> systemDark
+        LIGHT -> false
+        DARK -> true
     }
 }

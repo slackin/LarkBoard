@@ -137,7 +137,7 @@ class LarkImeService : InputMethodService() {
     }
 
     override fun onCreateInputView(): View {
-        palette = KeyboardPalette(this)
+        palette = KeyboardPalette(this, prefs.theme)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(palette.background)
@@ -200,6 +200,17 @@ class LarkImeService : InputMethodService() {
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        // Light/dark changed in settings since the keys were built: build them again. (A change of
+        // the phone's own mode recreates the view by itself.)
+        if (state == State.IDLE && wordEdit == null &&
+            KeyboardPalette(this, prefs.theme).dark != palette.dark
+        ) {
+            setInputView(onCreateInputView())
+            actionIsSwap = false
+            actionIsAddWord = false
+            showingDialects = false
+            setStatus(idleHint())
+        }
         // The same field coming back (e.g. after Nano's brief foreground screen) keeps its state.
         val field = fieldKey(info)
         val sameField = field != null && field == currentField

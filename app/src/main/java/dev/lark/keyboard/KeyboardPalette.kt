@@ -7,13 +7,15 @@ import android.os.Build
 import androidx.core.graphics.ColorUtils
 
 /**
- * Keyboard colors. Follows the phone's light/dark mode, and on Android 12+ uses the
- * wallpaper-based ("Material You") palette, so Lark matches the rest of the phone.
+ * Keyboard colors, light or dark as the user chose in settings (by default, as the phone is).
+ * On Android 12+ they come from the wallpaper-based ("Material You") palette, so Lark matches
+ * the rest of the phone.
  */
-class KeyboardPalette(context: Context) {
+class KeyboardPalette(context: Context, theme: ThemeMode) {
 
-    private val dark = context.resources.configuration.uiMode and
-        Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+    val dark = theme.isDark(
+        context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES,
+    )
 
     val background: Int
     val key: Int

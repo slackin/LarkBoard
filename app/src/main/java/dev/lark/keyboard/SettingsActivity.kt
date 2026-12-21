@@ -9,6 +9,13 @@ import android.os.Bundle
 import android.provider.Settings
 import android.view.inputmethod.InputMethodManager
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.draw.alpha
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.Image
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.annotation.DrawableRes
@@ -82,6 +89,7 @@ import kotlinx.coroutines.launch
 /** LarkBoard's website: help, privacy policy and terms (Play requires the policy in the app). */
 private const val SITE = "https://halcyon.tel/larkboard/"
 private const val SOURCE_URL = "https://github.com/slackin/LarkBoard"
+private const val CONSOLE_URL = "https://console.anthropic.com/settings/keys"
 
 /** Setup and settings, in Material 3 with the phone's own colors. */
 class SettingsActivity : ComponentActivity() {
@@ -105,6 +113,7 @@ class SettingsActivity : ComponentActivity() {
     private var gemmaReady by mutableStateOf(false)
     private var gemmaProgress by mutableStateOf<Pair<Long, Long>?>(null)
     private var words by mutableStateOf<List<Dictionary.Entry>>(emptyList())
+    private var theme by mutableStateOf(ThemeMode.SYSTEM)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -115,7 +124,16 @@ class SettingsActivity : ComponentActivity() {
         dictionary = Dictionary(this)
         engine = prefs.engine
         refineEnabled = prefs.refineEnabled
-        setContent { LarkTheme { SettingsScreen() } }
+        theme = prefs.theme
+        setContent {
+            val dark = theme.isDark(isSystemInDarkTheme())
+            // Status and navigation bar icons follow the chosen theme, not just the phone's.
+            LaunchedEffect(dark) {
+                val bars = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT) { dark }
+                enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
+            }
+            LarkTheme(dark) { SettingsScreen() }
+        }
     }
 
     override fun onResume() {
@@ -188,7 +206,18 @@ class SettingsActivity : ComponentActivity() {
         }
         Scaffold(
             modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-            topBar = { LargeTopAppBar(title = { Text("Lark") }, scrollBehavior = scrollBehavior) },
+            topBar = {
+                LargeTopAppBar(
+                    title = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Image(painterResource(R.drawable.ic_logo), null, Modifier.size(40.dp))
+                            Spacer(Modifier.width(12.dp))
+                            Text("Lark")
+                        }
+                    },
+                    scrollBehavior = scrollBehavior,
+                )
+            },
         ) { padding ->
             LazyColumn(
                 contentPadding = PaddingValues(
@@ -199,54 +228,37 @@ class SettingsActivity : ComponentActivity() {
             ) {
                 item {
                     Text(
-                        "Speak naturally. Lark types it with punctuation added and the fillers taken out, then lets you pick Grammar, Pro or a fun style.",
+                        "Say it, and Lark types it: punctuation added, fillers taken out, your words kept. " +
+                            "Then pick Grammar, Pro or a fun style.",
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 4.dp),
                     )
                 }
                 item { SetupCard() }
                 item { TryItCard() }
                 item { SectionTitle("Cleanup") }
                 item { CleanupSwitchCard() }
-                item { NanoCard() }
                 item { GemmaCard() }
+                item { NanoCard() }
                 item { ClaudeCard() }
                 item { SectionTitle("Personal dictionary") }
                 item { DictionaryCard() }
-                item { AboutLinks() }
-                item {
-                    Text(
-                        "Lark ${appVersion()} · by Halcyon",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.outline,
-                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                    )
-                }
+                item { SectionTitle("Appearance") }
+                item { AppearanceCard() }
+                item { SectionTitle("About") }
+                item { AboutCard() }
             }
         }
-    }
-
-    @Composable
-    private fun AboutLinks() {
-        Row(modifier = Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            for ((label, path) in listOf("Help" to "support/", "Privacy" to "privacy/", "Terms" to "terms/")) {
-                TextButton(onClick = { openUrl(SITE + path) }) { Text(label) }
-            }
-            TextButton(onClick = { openUrl(SOURCE_URL) }) { Text("Source") }
-        }
-    }
-
-    private fun openUrl(url: String) {
-        runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
     }
 
     @Composable
     private fun SectionTitle(text: String) {
         Text(
             text,
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(top = 12.dp, start = 4.dp),
+            modifier = Modifier.padding(top = 16.dp, start = 4.dp),
         )
     }
 
@@ -272,7 +284,7 @@ class SettingsActivity : ComponentActivity() {
             }
             return
         }
-        Card {
+        Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Text("Finish setting up", style = MaterialTheme.typography.titleMedium)
                 SetupStep(1, micGranted, "Allow the microphone", "So Lark can hear your dictation.", "Allow") {
@@ -318,14 +330,18 @@ class SettingsActivity : ComponentActivity() {
     @Composable
     private fun TryItCard() {
         var text by remember { mutableStateOf("") }
-        Card {
+        Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp)) {
-                Text("Try it", style = MaterialTheme.typography.titleMedium)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Try it", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                    if (text.isNotEmpty()) TextButton(onClick = { text = "" }) { Text("Clear") }
+                }
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
                     value = text,
                     onValueChange = { text = it },
                     placeholder = { Text("Tap here, then tap the mic on the keyboard") },
+                    supportingText = { Text("Try: “um so can we meet at 3, no, 4 tomorrow”") },
                     minLines = 3,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -335,8 +351,11 @@ class SettingsActivity : ComponentActivity() {
 
     @Composable
     private fun CleanupSwitchCard() {
-        Card {
-            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Card(Modifier.fillMaxWidth()) {
+            Row(
+                Modifier.clickable { refineEnabled = !refineEnabled; prefs.refineEnabled = refineEnabled }.padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Column(Modifier.weight(1f)) {
                     Text("AI cleanup", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
                     Text(
@@ -352,7 +371,7 @@ class SettingsActivity : ComponentActivity() {
         }
     }
 
-    /** One selectable engine: radio, icon, name, tags, status, and any actions it needs. */
+    /** One selectable engine: icon, name, tags, radio, status, and any actions it needs. */
     @Composable
     private fun EngineCard(
         option: Engine,
@@ -360,61 +379,51 @@ class SettingsActivity : ComponentActivity() {
         title: String,
         tags: String,
         status: String?,
+        badge: String? = null,
         content: @Composable () -> Unit = {},
     ) {
         val selected = engine == option
         Card(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().alpha(if (refineEnabled) 1f else 0.5f),
             colors = CardDefaults.cardColors(
-                containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer
+                containerColor = if (selected && refineEnabled) MaterialTheme.colorScheme.primaryContainer
                 else MaterialTheme.colorScheme.surfaceContainer,
             ),
-            border = if (selected) BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null,
+            border = if (selected && refineEnabled) BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null,
         ) {
             Column(Modifier.clickable(enabled = refineEnabled) { pick(option) }.padding(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(painterResource(icon), null, tint = MaterialTheme.colorScheme.primary)
+                    Box(
+                        Modifier.size(40.dp).background(MaterialTheme.colorScheme.secondaryContainer, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(painterResource(icon), null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(22.dp))
+                    }
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(title, style = MaterialTheme.typography.titleMedium)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(title, style = MaterialTheme.typography.titleMedium)
+                            if (badge != null) {
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    badge,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                    modifier = Modifier
+                                        .background(MaterialTheme.colorScheme.tertiaryContainer, RoundedCornerShape(50))
+                                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                                )
+                            }
+                        }
                         Text(tags, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     RadioButton(selected = selected, enabled = refineEnabled, onClick = { pick(option) })
                 }
                 if (status != null) {
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(10.dp))
                     Text(status, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 content()
-            }
-        }
-    }
-
-    @Composable
-    private fun NanoCard() {
-        val status = nanoProgress ?: when (nanoStatus) {
-            null -> "Checking this phone…"
-            FeatureStatus.AVAILABLE -> "Ready on this phone."
-            FeatureStatus.DOWNLOADABLE -> "Supported here; needs a one-time download."
-            FeatureStatus.DOWNLOADING -> "Downloading (Android handles this)…"
-            else -> "Not available on this phone. Use Gemma or Claude instead."
-        }
-        EngineCard(Engine.NANO, R.drawable.ic_phone_ai, "Gemini Nano", "Free · On-device · Built into supported phones", status) {
-            // Nano only runs for the top app, so Lark briefly takes the foreground; some apps
-            // (Chrome) hide the keyboard when that happens.
-            Spacer(Modifier.height(4.dp))
-            Text(
-                "The keyboard may briefly hide in some apps, like Chrome.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            if (nanoStatus == FeatureStatus.DOWNLOADABLE && nanoProgress == null) {
-                Spacer(Modifier.height(8.dp))
-                FilledTonalButton(onClick = ::downloadNano) {
-                    Icon(painterResource(R.drawable.ic_download), null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("Download")
-                }
             }
         }
     }
@@ -424,10 +433,10 @@ class SettingsActivity : ComponentActivity() {
         val progress = gemmaProgress
         val status = when {
             progress != null -> "Downloading… ${progress.first / 1_000_000} of ${progress.second / 1_000_000} MB"
-            gemmaReady -> "Downloaded (${gemma.file.length() / 1_000_000} MB)."
+            gemmaReady -> "Downloaded (${gemma.file.length() / 1_000_000} MB). Runs on this phone; nothing leaves it."
             else -> "Needs a one-time 2.5 GB download. Best on Wi-Fi."
         }
-        EngineCard(Engine.GEMMA, R.drawable.ic_phone_ai, "Gemma 4", "Free · On-device · Works on most phones", status) {
+        EngineCard(Engine.GEMMA, R.drawable.ic_phone_ai, "Gemma 4", "Free · On-device · Works on most phones", status, badge = "Recommended") {
             Spacer(Modifier.height(8.dp))
             when {
                 progress != null -> {
@@ -452,16 +461,51 @@ class SettingsActivity : ComponentActivity() {
     }
 
     @Composable
+    private fun NanoCard() {
+        val usable = nanoStatus == FeatureStatus.AVAILABLE || nanoStatus == FeatureStatus.DOWNLOADABLE ||
+            nanoStatus == FeatureStatus.DOWNLOADING
+        val status = nanoProgress ?: when (nanoStatus) {
+            null -> "Checking this phone…"
+            FeatureStatus.AVAILABLE -> "Ready on this phone."
+            FeatureStatus.DOWNLOADABLE -> "Supported here; needs a one-time download."
+            FeatureStatus.DOWNLOADING -> "Downloading (Android handles this)…"
+            else -> "Not available on this phone."
+        }
+        EngineCard(Engine.NANO, R.drawable.ic_phone_ai, "Gemini Nano", "Free · On-device · Recent Pixels and Galaxy S25", status) {
+            if (usable) {
+                // Nano only runs for the top app, so Lark briefly takes the foreground; some apps
+                // (Chrome) hide the keyboard when that happens.
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "The keyboard may briefly hide in some apps, like Chrome.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (nanoStatus == FeatureStatus.DOWNLOADABLE && nanoProgress == null) {
+                Spacer(Modifier.height(8.dp))
+                FilledTonalButton(onClick = ::downloadNano) {
+                    Icon(painterResource(R.drawable.ic_download), null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Download")
+                }
+            }
+        }
+    }
+
+    @Composable
     private fun ClaudeCard() {
         var key by remember { mutableStateOf(prefs.apiKey) }
         var model by remember { mutableStateOf(prefs.model) }
-        var saved by remember { mutableStateOf(false) }
-        val status = if (prefs.apiKey.isBlank()) "Needs your Anthropic API key (console.anthropic.com)." else "API key saved on this phone."
-        EngineCard(Engine.CLAUDE, R.drawable.ic_cloud, "Claude", "Best quality · Cloud · Your API key", status) {
-            AnimatedVisibility(engine == Engine.CLAUDE) {
+        var savedKey by remember { mutableStateOf(prefs.apiKey) }
+        var savedModel by remember { mutableStateOf(prefs.model) }
+        val changed = key.trim() != savedKey || model.trim() != savedModel
+        val status = if (savedKey.isBlank()) "Needs your own Anthropic API key." else "API key saved on this phone."
+        EngineCard(Engine.CLAUDE, R.drawable.ic_cloud, "Claude", "Best wording · Cloud · Your API key", status) {
+            AnimatedVisibility(engine == Engine.CLAUDE && refineEnabled) {
                 Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
-                        value = key, onValueChange = { key = it; saved = false },
+                        value = key, onValueChange = { key = it },
                         label = { Text("API key") }, placeholder = { Text("sk-ant-…") },
                         singleLine = true, visualTransformation = PasswordVisualTransformation(),
                         // Tell keyboards (Lark included) it's a secret: no mic, no dictionary, no learning.
@@ -469,18 +513,27 @@ class SettingsActivity : ComponentActivity() {
                         modifier = Modifier.fillMaxWidth(),
                     )
                     OutlinedTextField(
-                        value = model, onValueChange = { model = it; saved = false },
+                        value = model, onValueChange = { model = it },
                         label = { Text("Model") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Button(onClick = { prefs.apiKey = key; prefs.model = model; saved = true }) { Text("Save") }
-                        if (saved) {
-                            Spacer(Modifier.width(12.dp))
-                            Text("Saved", color = MaterialTheme.colorScheme.primary)
+                        Button(
+                            onClick = {
+                                prefs.apiKey = key; prefs.model = model
+                                savedKey = prefs.apiKey; savedModel = prefs.model
+                                key = savedKey; model = savedModel
+                            },
+                            enabled = changed,
+                        ) { Text(if (changed || savedKey.isBlank()) "Save" else "Saved") }
+                        Spacer(Modifier.width(8.dp))
+                        TextButton(onClick = { openUrl(CONSOLE_URL) }) {
+                            Text("Get a key")
+                            Spacer(Modifier.width(6.dp))
+                            Icon(painterResource(R.drawable.ic_open), null, Modifier.size(16.dp))
                         }
                     }
                     Text(
-                        "Stored encrypted on this phone. Costs a fraction of a cent per message.",
+                        "Stored encrypted on this phone and only ever sent to Anthropic. Each cleanup is billed to your Anthropic account.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -499,10 +552,10 @@ class SettingsActivity : ComponentActivity() {
                 words = dictionary.entries()
             }
         }
-        Card {
+        Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp)) {
                 Text(
-                    "Names and words Lark should spell your way. Fastest way to add one: select a misheard word in any app and tap “Add to dictionary” on the keyboard.",
+                    "Names and words Lark should spell your way. Quickest way to add one: select a misheard word in any app and tap “Add to dictionary” on the keyboard.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -550,15 +603,99 @@ class SettingsActivity : ComponentActivity() {
         }
     }
 
+    @OptIn(ExperimentalMaterial3Api::class)
+    @Composable
+    private fun AppearanceCard() {
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(painterResource(R.drawable.ic_palette), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
+                    Spacer(Modifier.width(12.dp))
+                    Column {
+                        Text("Theme", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                        Text(
+                            "For the keyboard and this screen. System follows your phone.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                val modes = ThemeMode.entries
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    modes.forEachIndexed { i, mode ->
+                        SegmentedButton(
+                            selected = theme == mode,
+                            onClick = { theme = mode; prefs.theme = mode },
+                            shape = SegmentedButtonDefaults.itemShape(i, modes.size),
+                            icon = {
+                                Icon(
+                                    painterResource(
+                                        when (mode) {
+                                            ThemeMode.SYSTEM -> R.drawable.ic_phone_ai
+                                            ThemeMode.LIGHT -> R.drawable.ic_sun
+                                            ThemeMode.DARK -> R.drawable.ic_moon
+                                        },
+                                    ),
+                                    null, Modifier.size(18.dp),
+                                )
+                            },
+                        ) { Text(mode.label) }
+                    }
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun AboutCard() {
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(vertical = 8.dp)) {
+                AboutRow(R.drawable.ic_help, "Help", "Setting up, engines, problems") { openUrl(SITE + "support/") }
+                AboutRow(R.drawable.ic_shield, "Privacy policy", "What stays on your phone, and what doesn't") { openUrl(SITE + "privacy/") }
+                AboutRow(R.drawable.ic_article, "Terms of use", null) { openUrl(SITE + "terms/") }
+                AboutRow(R.drawable.ic_code, "Source code", "Open source, Apache 2.0") { openUrl(SOURCE_URL) }
+                HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                Text(
+                    "Lark ${appVersion()} · by Halcyon",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.outline,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                )
+            }
+        }
+    }
+
+    @Composable
+    private fun AboutRow(@DrawableRes icon: Int, title: String, detail: String?, onClick: () -> Unit) {
+        Row(
+            Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(painterResource(icon), null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(22.dp))
+            Spacer(Modifier.width(16.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.bodyLarge)
+                if (detail != null) {
+                    Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            Icon(painterResource(R.drawable.ic_open), "Opens in your browser", tint = MaterialTheme.colorScheme.outline, modifier = Modifier.size(18.dp))
+        }
+    }
+
+    private fun openUrl(url: String) {
+        runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+    }
+
     private fun appVersion(): String = runCatching {
         packageManager.getPackageInfo(packageName, 0).versionName ?: ""
     }.getOrDefault("")
 }
 
-/** Material 3 theme using the wallpaper-based colors on Android 12+. */
+/** Material 3 theme, light or dark as chosen, with the wallpaper-based colors on Android 12+. */
 @Composable
-fun LarkTheme(content: @Composable () -> Unit) {
-    val dark = isSystemInDarkTheme()
+fun LarkTheme(dark: Boolean, content: @Composable () -> Unit) {
     val context = LocalContext.current
     val colors = when {
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
