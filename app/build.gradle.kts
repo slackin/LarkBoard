@@ -11,11 +11,11 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "dev.lark.keyboard"
+        applicationId = "tel.halcyon.larkboard"
         minSdk = 26
         targetSdk = 36
-        versionCode = 14
-        versionName = "0.6.6"
+        versionCode = 15
+        versionName = "0.7.0"
     }
 
     // Play upload key: kept outside the repo (default ~/.android-keys/larkboard/keystore.properties,

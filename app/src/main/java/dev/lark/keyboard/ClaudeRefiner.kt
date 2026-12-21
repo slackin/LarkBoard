@@ -20,7 +20,7 @@ class ClaudeRefiner(private val prefs: Prefs) : Refiner {
 
     private fun client(): AnthropicClient {
         val key = prefs.apiKey
-        if (key.isBlank()) throw RefineException("Add your Anthropic API key in Lark settings.")
+        if (key.isBlank()) throw RefineException("Add your Anthropic API key in LarkBoard settings.")
         if (client == null || clientKey != key) {
             client = AnthropicOkHttpClient.builder()
                 .apiKey(key)
@@ -48,7 +48,7 @@ class ClaudeRefiner(private val prefs: Prefs) : Refiner {
         val response = try {
             client().beta().messages().create(params)
         } catch (e: UnauthorizedException) {
-            throw RefineException("API key was rejected. Check it in Lark settings.", e)
+            throw RefineException("API key was rejected. Check it in LarkBoard settings.", e)
         } catch (e: RateLimitException) {
             throw RefineException("Rate limited by the API. Try again in a moment.", e)
         } catch (e: AnthropicServiceException) {

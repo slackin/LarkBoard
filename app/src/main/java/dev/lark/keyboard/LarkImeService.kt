@@ -307,7 +307,7 @@ class LarkImeService : InputMethodService() {
             return
         }
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            setStatus("Microphone permission needed — opening Lark settings.")
+            setStatus("Microphone permission needed — opening LarkBoard settings.")
             startActivity(Intent(this, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             return
         }
@@ -573,7 +573,7 @@ class LarkImeService : InputMethodService() {
         }
 
         // Settings, always one tap away.
-        strip.addView(iconButton(R.drawable.ic_settings, "Lark settings") {
+        strip.addView(iconButton(R.drawable.ic_settings, "LarkBoard settings") {
             startActivity(Intent(this, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }, LinearLayout.LayoutParams(dp(40), dp(40)))
 
@@ -700,7 +700,7 @@ class LarkImeService : InputMethodService() {
     private fun idleHint() = when {
         passwordField -> "Password field: voice is off."
         !prefs.refineEnabled -> "Tap the mic and speak. (AI cleanup is off.)"
-        prefs.engine == Engine.CLAUDE && prefs.apiKey.isBlank() -> "Add your API key in Lark settings to use Claude."
+        prefs.engine == Engine.CLAUDE && prefs.apiKey.isBlank() -> "Add your API key in LarkBoard settings to use Claude."
         else -> "Tap the mic and speak."
     }
 
@@ -846,7 +846,7 @@ class LarkImeService : InputMethodService() {
             KeyboardView.Key(icon = R.drawable.ic_globe, description = "Switch keyboard",
                 background = palette.keySpecial, foreground = palette.text) { switchKeyboard() },
             charKey(","),
-            KeyboardView.Key(label = "Lark", weight = 4f, small = true, description = "Space",
+            KeyboardView.Key(label = "LarkBoard", weight = 4f, small = true, description = "Space",
                 background = palette.key, foreground = palette.textDim) { commit(" ") },
             charKey("."),
             enterKey(),

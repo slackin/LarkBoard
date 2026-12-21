@@ -253,7 +253,7 @@ class SettingsActivity : ComponentActivity() {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Image(painterResource(R.drawable.ic_logo), null, Modifier.size(40.dp))
                             Spacer(Modifier.width(12.dp))
-                            Text("Lark")
+                            Text("LarkBoard")
                         }
                     },
                     scrollBehavior = scrollBehavior,
@@ -270,7 +270,7 @@ class SettingsActivity : ComponentActivity() {
             ) {
                 item {
                     Text(
-                        "Say it, and Lark types it: punctuation added, fillers taken out, your words kept. " +
+                        "Say it, and LarkBoard types it: punctuation added, fillers taken out, your words kept. " +
                             "Then pick Grammar, Pro or a fun style.",
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -316,7 +316,7 @@ class SettingsActivity : ComponentActivity() {
                     StepBadge(done = true, number = 0)
                     Spacer(Modifier.width(12.dp))
                     Column {
-                        Text("Lark is ready", style = MaterialTheme.typography.titleMedium)
+                        Text("LarkBoard is ready", style = MaterialTheme.typography.titleMedium)
                         Text(
                             "Tap the mic on the keyboard in any app.",
                             style = MaterialTheme.typography.bodyMedium,
@@ -330,13 +330,13 @@ class SettingsActivity : ComponentActivity() {
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Text("Finish setting up", style = MaterialTheme.typography.titleMedium)
-                SetupStep(1, micGranted, "Allow the microphone", "So Lark can hear your dictation.", "Allow") {
+                SetupStep(1, micGranted, "Allow the microphone", "So LarkBoard can hear your dictation.", "Allow") {
                     micPermission.launch(Manifest.permission.RECORD_AUDIO)
                 }
-                SetupStep(2, imeEnabled, "Turn on Lark", "Switch Lark on in the system keyboard list.", "Open") {
+                SetupStep(2, imeEnabled, "Turn on LarkBoard", "Switch LarkBoard on in the system keyboard list.", "Open") {
                     startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
                 }
-                SetupStep(3, imeSelected, "Make Lark your keyboard", "Pick Lark from the keyboard chooser.", "Choose") {
+                SetupStep(3, imeSelected, "Make LarkBoard your keyboard", "Pick LarkBoard from the keyboard chooser.", "Choose") {
                     getSystemService(InputMethodManager::class.java).showInputMethodPicker()
                 }
             }
@@ -603,7 +603,7 @@ class SettingsActivity : ComponentActivity() {
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp)) {
                 Text(
-                    "Names and words Lark should spell your way. Quickest way to add one: select a misheard word in any app and tap “Add to dictionary” on the keyboard.",
+                    "Names and words LarkBoard should spell your way. Quickest way to add one: select a misheard word in any app and tap “Add to dictionary” on the keyboard.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -783,7 +783,7 @@ class SettingsActivity : ComponentActivity() {
                 AboutRow(R.drawable.ic_code, "Source code", "Open source, Apache 2.0") { openUrl(SOURCE_URL) }
                 HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
                 Text(
-                    "Lark ${appVersion()} · by Halcyon",
+                    "LarkBoard ${appVersion()} · made by Halcyon, published by Colonial Pool Company",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.outline,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),

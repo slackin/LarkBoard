@@ -1,5 +1,5 @@
 #!/bin/sh
-# Build Lark's debug APK and publish it at https://pugbot.net/larkboard/
+# Build LarkBoard's debug APK and publish it at https://pugbot.net/larkboard/
 # (static files in the pugbot.net web root on 10.10.0.2, the host DNS uses for pugbot.net).
 #   deploy/publish.sh            build, upload, refresh the download page
 #   SKIP_BUILD=1 deploy/publish.sh   upload the APK already built
@@ -76,7 +76,7 @@ cat <<HTML
   <li>This is a test build for Android 8 and newer; it isn't on Google Play.</li>
   <li>With Gemma or Gemini Nano, what you say never leaves your phone. With Claude, the text is
     sent to Anthropic's API using your key.</li>
-  <li>Lark never logs what you dictate or type, and voice is off in password fields.</li>
+  <li>LarkBoard never logs what you dictate or type, and voice is off in password fields.</li>
   <li>LarkBoard is open source under the Apache 2.0 license:
     <a href="https://github.com/slackin/LarkBoard">github.com/slackin/LarkBoard</a>.</li>
   <li>LarkBoard's home page, with help and the privacy policy:

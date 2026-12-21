@@ -1,6 +1,7 @@
 # lark-keyboard
 
-Lark: an Android keyboard (IME) for voice dictation with AI cleanup.
+LarkBoard: an Android keyboard (IME) for voice dictation with AI cleanup. Made by Halcyon, published
+on Google Play from the Colonial Pool Company developer account (the privacy policy and terms name both).
 
 ## How it works
 
@@ -21,6 +22,8 @@ prompt. If the AI step fails, the raw transcript is inserted and the error is sh
 
 ## Stack
 
+- App ID (Play package name, permanent once uploaded): `tel.halcyon.larkboard`. The Kotlin package and
+  `namespace` stay `dev.lark.keyboard`, so components are `tel.halcyon.larkboard/dev.lark.keyboard.X`.
 - Kotlin, plain Views (no Compose), minSdk 26, compileSdk 36, AGP 8.13.2, Gradle 8.14.8.
 - Kotlin 2.4 (required: LiteRT-LM ships Kotlin 2.4 metadata).
 - Settings screen: Jetpack Compose + Material 3 with dynamic (wallpaper) colors. Compose BOM is
@@ -32,7 +35,7 @@ prompt. If the AI step fails, the raw transcript is inserted and the error is sh
   the nearest key), a key types on lift wherever the finger slid, rollover types the held key
   when the next finger lands, and changing shift or layout only redraws. Don't go back to a
   view per key: margins between them and rebuilds mid-touch made taps go missing.
-- `res/xml/method.xml` sets `languageSettingsActivity` too: that's the gear next to Lark in the
+- `res/xml/method.xml` sets `languageSettingsActivity` too: that's the gear next to LarkBoard in the
   Android 16+ keyboard picker.
 - Speech-to-text: Android `SpeechRecognizer` (`VoiceCapture.kt`).
 - Cleanup engines, behind the `Refiner` interface (`Refiner.kt`, which also holds the shared
@@ -79,7 +82,7 @@ prompt. If the AI step fails, the raw transcript is inserted and the error is sh
   (static files in `/home/pugbot.net/public_html/larkboard` on 10.10.0.2; keeps the five
   newest APKs plus `larkboard-latest.apk`). Bump `versionCode` so it installs as an update.
 - Debug builds include `DebugRefineReceiver` for testing the cleanup prompt without a mic:
-  `adb shell am broadcast -n dev.lark.keyboard/.DebugRefineReceiver --es text "'um so can we meet at 3 no 4'"`
+  `adb shell am broadcast -n tel.halcyon.larkboard/dev.lark.keyboard.DebugRefineReceiver --es text "'um so can we meet at 3 no 4'"`
   then `adb logcat -s LarkRefine`. Extras: `--es engine GEMMA|CLAUDE|NANO`, `--es style
   BASIC|GRAMMAR|PRO`, `--ei repeat N`, `--ez dry true`; several samples separated by ` || `.
   (Nano's foreground screen shows up on the phone while it runs.)

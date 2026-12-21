@@ -279,7 +279,7 @@ class VoiceCapture(
             Log.d(TAG, "recognizer error $error (stopping=$stopping, streaming=$streaming)")
             if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
                 cancel()
-                onError("Microphone permission needed. Open Lark settings to grant it.")
+                onError("Microphone permission needed. Open LarkBoard settings to grant it.")
                 return
             }
             if (stopping) { finish(); return }

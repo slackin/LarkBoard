@@ -41,8 +41,8 @@ class NanoRefiner : Refiner {
         when (status()) {
             FeatureStatus.AVAILABLE -> Unit
             FeatureStatus.DOWNLOADABLE, FeatureStatus.DOWNLOADING ->
-                throw RefineException("Gemini Nano isn't downloaded yet. Open Lark settings to get it.")
-            else -> throw RefineException("Gemini Nano isn't available on this phone. Pick another engine in Lark settings.")
+                throw RefineException("Gemini Nano isn't downloaded yet. Open LarkBoard settings to get it.")
+            else -> throw RefineException("Gemini Nano isn't available on this phone. Pick another engine in LarkBoard settings.")
         }
         val m = model()
         val request = if (m.isSystemPromptAvailable()) {
