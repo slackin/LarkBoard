@@ -70,6 +70,10 @@ prompt. If the AI step fails, the raw transcript is inserted and the error is sh
 - Logo: `brand/logo.svg` (rounded tile) and `brand/logo-square.svg` (full bleed, for Play and iOS);
   the launcher icon is the adaptive `mipmap-anydpi-v26/ic_launcher.xml`. Play listing text, Data safety
   answers and graphics: `store/`.
+- Play release: `./gradlew bundleRelease` → `app/build/outputs/bundle/release/app-release.aab`, signed
+  with the upload key in `~/.android-keys/larkboard/` (`upload.jks` + `keystore.properties`; never in
+  the repo). Without that file release builds are unsigned. Release isn't minified (R8 here can't read
+  Kotlin 2.4 metadata, and the SDKs use reflection).
 - Publish a build for the phone: `deploy/publish.sh` → https://pugbot.net/larkboard/
   (static files in `/home/pugbot.net/public_html/larkboard` on 10.10.0.2; keeps the five
   newest APKs plus `larkboard-latest.apk`). Bump `versionCode` so it installs as an update.

@@ -199,7 +199,7 @@ class SettingsActivity : ComponentActivity() {
             ) {
                 item {
                     Text(
-                        "Speak naturally. Lark turns it into clean, well-worded text you can review before sending.",
+                        "Speak naturally. Lark types it with punctuation added and the fillers taken out, then lets you pick Grammar, Pro or a fun style.",
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -340,7 +340,7 @@ class SettingsActivity : ComponentActivity() {
                 Column(Modifier.weight(1f)) {
                     Text("AI cleanup", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
                     Text(
-                        if (refineEnabled) "Fixes grammar, punctuation and wording before inserting."
+                        if (refineEnabled) "Adds punctuation and removes fillers before inserting. Grammar and Pro are one tap away."
                         else "Off: inserts exactly what you said.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,

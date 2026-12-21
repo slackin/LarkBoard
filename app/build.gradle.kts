@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -11,14 +13,34 @@ android {
     defaultConfig {
         applicationId = "dev.lark.keyboard"
         minSdk = 26
-        targetSdk = 35
-        versionCode = 10
-        versionName = "0.6.2"
+        targetSdk = 36
+        versionCode = 11
+        versionName = "0.6.3"
     }
+
+    // Play upload key: kept outside the repo (default ~/.android-keys/larkboard/keystore.properties,
+    // or the file named by LARK_KEYSTORE_PROPERTIES). Without it, release builds are unsigned.
+    val keystoreProps = file(
+        System.getenv("LARK_KEYSTORE_PROPERTIES")
+            ?: "${System.getProperty("user.home")}/.android-keys/larkboard/keystore.properties",
+    )
+    val uploadKey = if (keystoreProps.isFile) {
+        val props = Properties().apply { keystoreProps.inputStream().use { load(it) } }
+        signingConfigs.create("upload") {
+            storeFile = file(props.getProperty("storeFile"))
+            storePassword = props.getProperty("storePassword")
+            keyAlias = props.getProperty("keyAlias")
+            keyPassword = props.getProperty("keyPassword")
+        }
+    } else null
 
     buildTypes {
         release {
-            isMinifyEnabled = true
+            signingConfig = uploadKey
+            // Not shrunk: this AGP's R8 can't read Kotlin 2.4 metadata, and the Anthropic SDK (Jackson's
+            // Kotlin module) and LiteRT-LM rely on reflection. Release then runs the same code as the
+            // tested debug builds; most of the size is native libraries anyway.
+            isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }

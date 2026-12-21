@@ -1,8 +1,8 @@
 # Google Play listing
 
-Everything to paste into the Play Console. Images are in this folder:
-`icon-512.png` (app icon, 512×512) and `feature-graphic.png` (1024×500). The phone screenshots
-(2–8, 9:16, at least 1080 px on the short side) are still to be taken on a real phone.
+Everything to paste into the Play Console. Images are in this folder: `icon-512.png` (app icon,
+512×512), `feature-graphic.png` (1024×500) and `screenshots/` (four phone screenshots, 1080×1920).
+Upload `app/build/outputs/bundle/release/app-release.aab` from `./gradlew bundleRelease`.
 
 ## Store settings
 
@@ -86,9 +86,11 @@ Answers that match the privacy policy:
 
 ## Before the first release
 
-1. Create the mailbox larkboard@halcyon.tel.
-2. Raise `targetSdk` to 36: new apps must target Android 16 (API 36) since August 31, 2026.
-3. Make an upload key (keep it out of git) and build an Android App Bundle: `./gradlew bundleRelease`.
-4. Take 2–8 phone screenshots.
-5. A new personal developer account must run a closed test with at least 12 testers for 14 days
+Done: the larkboard@halcyon.tel mailbox, targetSdk 36, the upload key and signed bundle, screenshots.
+
+1. In Play Console, create the app and let Google manage the app signing key (Play App Signing); the
+   bundle is signed with the upload key, whose certificate SHA-256 is
+   `AE:95:81:33:96:26:8B:79:E2:4E:1A:24:53:45:C5:3E:9D:12:56:E5:50:54:C0:26:4F:10:61:C0:87:D0:4B:03`.
+2. Fill in the listing, Data safety, content rating and target audience from this file.
+3. A new personal developer account must run a closed test with at least 12 testers for 14 days
    before it can publish to production.
