@@ -40,7 +40,7 @@ After you dictate, three buttons appear above the keys:
 They keep working even after you edit the text. And just for fun, the ⋯ button turns it into Redneck, Victorian, Pirate, Shakespeare or Gen Z.
 
 TALK NATURALLY
-Pause to think. Correct yourself ("let's meet at 3, no, 4") and Lark keeps the correction. It keeps listening until you tap stop.
+Pause to think. Correct yourself ("let's meet at 3, no, 4") and LarkBoard keeps the correction. It keeps listening until you tap stop.
 
 PRIVATE BY DEFAULT
 Choose the engine that cleans up your words:
@@ -50,7 +50,7 @@ Choose the engine that cleans up your words:
 With Gemma or Gemini Nano, what you say never leaves your phone. LarkBoard never stores or logs what you type, and the mic turns itself off in password fields.
 
 LEARNS YOUR WORDS
-If it keeps getting a name wrong, select it and tap "Add to dictionary". From then on, Lark spells it your way.
+If it keeps getting a name wrong, select it and tap "Add to dictionary". From then on, LarkBoard spells it your way.
 
 A REAL KEYBOARD TOO
 Type normally when you'd rather not talk. Fast typing doesn't drop letters.
