@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy policy · LarkBoard</title>
+<meta name="description" content="How the LarkBoard keyboard handles your voice, what you type, and your settings.">
+<link rel="icon" href="../assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/larkboard-2.css">
+<link rel="canonical" href="https://halcyon.tel/larkboard/privacy/">
+</head>
+<body>
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="../"><img src="../assets/logo.svg" alt="" width="36" height="36">LarkBoard</a>
+    <nav class="site-nav" aria-label="Main">
+      <a href="../">Home</a>
+      <a href="../support/">Help</a>
+      <a href="./" aria-current="page">Privacy</a>
+      <a href="../terms/">Terms</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap narrow page">
+  <h1>Privacy policy</h1>
+  <p class="meta">LarkBoard, by Halcyon · Effective December 21, 2026</p>
+
+  <div class="summary">
+    <b>The short version</b>
+    <ul>
+      <li>We (Halcyon, who make LarkBoard) don't collect, receive or store anything you say or type.
+        We have no servers that LarkBoard talks to.</li>
+      <li>Your voice is turned into text by your phone's speech recognition. With the Gemma or Gemini Nano
+        engine, the cleanup happens on your phone too.</li>
+      <li>If you choose the Claude engine, the text you dictate is sent to Anthropic using your own API key.</li>
+      <li>No ads, no accounts, no tracking, and nothing is sold.</li>
+    </ul>
+  </div>
+
+  <h2>Who we are</h2>
+  <p>LarkBoard is a keyboard app for Android made by Halcyon. In this policy, “we” means Halcyon, and
+    “LarkBoard” or “the app” means the LarkBoard app. Questions? Email
+    <a href="mailto:larkboard@halcyon.tel">larkboard@halcyon.tel</a>.</p>
+
+  <h2>Your voice</h2>
+  <p>LarkBoard uses your microphone only while you're dictating: from when you tap the mic button until
+    you tap stop, or until the keyboard closes. It never listens in the background. You can turn the
+    microphone permission off at any time in your phone's settings.</p>
+  <p>The sound goes to your phone's built-in speech recognition service, which turns it into text:</p>
+  <ul>
+    <li>On Android 13 and newer, LarkBoard uses the speech recognizer that runs on your phone whenever
+      one is available.</li>
+    <li>Otherwise it uses your phone's default speech recognition service, chosen by your phone's maker
+      or by you (often Google's). That service handles the audio under its own privacy policy, and it may
+      process it online.</li>
+  </ul>
+  <p>LarkBoard doesn't record or save audio, and never sends it to us.</p>
+
+  <h2>The text you dictate</h2>
+  <p>After you dictate, LarkBoard cleans up the text (punctuation, filler words) and, when you tap
+    <b>Grammar</b>, <b>Pro</b> or a style under <b>⋯</b>, rewords it. Where that happens depends on the
+    engine you choose in the app:</p>
+  <ul>
+    <li><b>Gemma:</b> on your phone. The text doesn't leave it.</li>
+    <li><b>Gemini Nano:</b> on your phone, through Android's AICore service. The text doesn't leave it.</li>
+    <li><b>Claude:</b> the text, and the words in your personal dictionary, are sent to Anthropic's API
+      over an encrypted connection, using the API key you entered. Anthropic handles it under
+      <a href="https://www.anthropic.com/legal/privacy">its privacy policy</a> and the terms of your
+      Anthropic account. It never passes through us.</li>
+  </ul>
+  <p>If you turn AI cleanup off, nothing is cleaned up or sent anywhere: your words go in exactly as heard.</p>
+
+  <h2>What you type</h2>
+  <p>Like every keyboard, LarkBoard can see what you type in the apps you use. Android warns you about this
+    when you turn on any keyboard. LarkBoard doesn't store, log or send what you type. The only text that
+    leaves your phone is dictated text you've chosen to have cleaned up by the Claude engine, as above.</p>
+  <p>In password fields, the microphone is turned off, and LarkBoard never offers to add a selected word
+    to your dictionary.</p>
+
+  <h2>What's stored on your phone</h2>
+  <ul>
+    <li><b>Your settings,</b> including your Anthropic API key if you use Claude. These are stored
+      encrypted, and your API key is only ever sent to Anthropic.</li>
+    <li><b>Your personal dictionary:</b> words you've added, and the ways the recognizer misheard them.</li>
+    <li><b>The Gemma model,</b> if you download it (about 2.5&nbsp;GB).</li>
+  </ul>
+  <p>None of this is sent to us, and LarkBoard excludes it from Android's cloud backups.</p>
+
+  <h2>Other connections LarkBoard makes</h2>
+  <ul>
+    <li><b>Downloading the Gemma model:</b> when you tap Download, your phone fetches the model file from
+      Hugging Face (huggingface.co), which sees your device's IP address like any website would.</li>
+    <li><b>Google ML Kit:</b> LarkBoard uses Google's ML Kit to check for and run Gemini Nano. ML Kit
+      sends Google device information (such as your phone's make, model and Android version) and error
+      codes, for diagnostics and usage statistics. It doesn't include what you say or type.
+      <a href="https://developers.google.com/ml-kit/android-data-disclosure">Google's ML Kit data disclosure</a>
+      has the details. Gemini Nano itself is downloaded and run by Android's AICore service.</li>
+  </ul>
+  <p>LarkBoard has no analytics, advertising, crash-reporting or tracking of its own.</p>
+
+  <h2>Sharing and selling</h2>
+  <p>We don't sell or share your data, and we don't receive any to share. Data only goes to the services
+    described above, when you use the feature that needs them.</p>
+
+  <h2 id="delete">Deleting your data</h2>
+  <p>Everything LarkBoard keeps is on your phone. To delete it all, uninstall LarkBoard, or open your
+    phone's <b>Settings → Apps → Lark → Storage</b> and tap <b>Clear storage</b>. To delete single
+    words, open the Lark app and remove them from your dictionary. For text you sent to Anthropic through
+    Claude, see your Anthropic account and their privacy policy.</p>
+
+  <h2>Children</h2>
+  <p>LarkBoard isn't directed at children under 13, and we don't knowingly collect information from them
+    (we don't collect personal information from anyone).</p>
+
+  <h2>Changes</h2>
+  <p>If we change this policy, we'll update it here and change the date at the top. If a change affects
+    what happens to your data, we'll also mention it in the app's release notes.</p>
+
+  <h2>Contact</h2>
+  <p>Questions or requests: <a href="mailto:larkboard@halcyon.tel">larkboard@halcyon.tel</a>.</p>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <span>LarkBoard by <a href="https://halcyon.tel/">Halcyon</a></span>
+    <a href="../support/">Help</a>
+    <a href="./">Privacy policy</a>
+    <a href="../terms/">Terms of use</a>
+    <a href="https://github.com/slackin/LarkBoard">Source code</a>
+    <a href="mailto:larkboard@halcyon.tel">larkboard@halcyon.tel</a>
+  </div>
+</footer>
+</body>
+</html>

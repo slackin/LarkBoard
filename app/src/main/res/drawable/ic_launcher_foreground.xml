@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Launcher icon foreground: the lark on the space bar from brand/logo.svg (drawn in that file's
+  512-unit space), scaled into the middle of the 108dp adaptive-icon canvas so it fits the
+  launcher's mask (circle, squircle...).
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <group android:scaleX="0.145" android:scaleY="0.145"
+        android:translateX="17.75" android:translateY="15.3">
+        <!-- Space bar -->
+        <path android:fillColor="#FFFFFFFF"
+            android:pathData="M120,384H392A24,24 0 0,1 392,432H120A24,24 0 0,1 120,384Z" />
+        <path android:fillColor="#FFD6E0FA"
+            android:pathData="M105,414H407A9,9 0 0,1 407,432H105A9,9 0 0,1 105,414Z" />
+        <!-- Tail -->
+        <path android:fillColor="#FFF2A81D" android:pathData="M106,286L40,246Q50,300 96,330Z" />
+        <!-- Body and head -->
+        <path android:fillColor="#FFFFC93C"
+            android:pathData="M84,292A118,94 0 1,0 320,292A118,94 0 1,0 84,292Z" />
+        <path android:fillColor="#FFFFC93C"
+            android:pathData="M204,222A72,72 0 1,0 348,222A72,72 0 1,0 204,222Z" />
+        <!-- Crest -->
+        <path android:fillColor="#FFFFC93C"
+            android:pathData="M250,160C240,118 214,102 190,106C214,122 222,146 226,172Z" />
+        <path android:fillColor="#FFF2A81D"
+            android:pathData="M236,168C224,138 204,128 186,132C204,144 210,160 212,178Z" />
+        <!-- Wing -->
+        <path android:fillColor="#FFF2A81D"
+            android:pathData="M146,280C176,246 238,256 254,296C228,334 172,342 134,324Z" />
+        <!-- Eye and sparkle -->
+        <path android:fillColor="#FF1C2340"
+            android:pathData="M279,208a15,15 0 1,0 30,0a15,15 0 1,0 -30,0Z" />
+        <path android:fillColor="#FFFFFFFF"
+            android:pathData="M294,203a5,5 0 1,0 10,0a5,5 0 1,0 -10,0Z" />
+        <!-- Cheek -->
+        <path android:fillColor="#FFFF8A65" android:fillAlpha="0.7"
+            android:pathData="M294,244a12,12 0 1,0 24,0a12,12 0 1,0 -24,0Z" />
+        <!-- Open beak -->
+        <path android:fillColor="#FFFF7A3D" android:pathData="M340,210L390,222L342,233Z" />
+        <path android:fillColor="#FFE8602A" android:pathData="M340,238L382,246L338,256Z" />
+        <!-- Song -->
+        <path android:strokeColor="#FFFFFFFF" android:strokeWidth="16" android:strokeLineCap="round"
+            android:pathData="M412,214A30,30 0 0,1 412,258" />
+        <path android:strokeColor="#FFFFFFFF" android:strokeWidth="16" android:strokeLineCap="round"
+            android:pathData="M432,192A58,58 0 0,1 432,280" />
+        <path android:strokeColor="#FFFFFFFF" android:strokeWidth="16" android:strokeLineCap="round"
+            android:pathData="M452,170A86,86 0 0,1 452,302" />
+    </group>
+</vector>

@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LarkBoard: the voice keyboard that cleans up what you say</title>
+<meta name="description" content="LarkBoard is an Android keyboard for voice dictation. Say it, and LarkBoard types it with punctuation added and the ums taken out. Then pick Original, Grammar, Pro, or a fun voice like Pirate. Private, on-device AI.">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="stylesheet" href="assets/larkboard-2.css">
+<link rel="canonical" href="https://halcyon.tel/larkboard/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="LarkBoard: say it, Lark types it">
+<meta property="og:description" content="An Android voice keyboard that cleans up what you say, then lets you pick how it sounds.">
+<meta property="og:url" content="https://halcyon.tel/larkboard/">
+<meta property="og:image" content="https://halcyon.tel/larkboard/assets/og-image.png">
+</head>
+<body>
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="./"><img src="assets/logo.svg" alt="" width="36" height="36">LarkBoard</a>
+    <nav class="site-nav" aria-label="Main">
+      <a href="./" aria-current="page">Home</a>
+      <a href="support/">Help</a>
+      <a href="privacy/">Privacy</a>
+      <a href="terms/">Terms</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="hero">
+    <img class="logo" src="assets/logo.svg" alt="LarkBoard logo: a yellow lark singing on a keyboard's space bar" width="132" height="132">
+    <h1>LarkBoard</h1>
+    <p class="tagline">Say it. Lark types it.</p>
+    <p class="lede">An Android keyboard for voice dictation. Talk naturally, and your words go in with
+      punctuation added and the “um”s taken out, just as you said them. Then pick how you want it to sound.</p>
+    <div class="actions">
+      <span class="btn disabled" aria-disabled="true">Coming soon to Google Play</span>
+      <a class="btn primary" href="https://pugbot.net/larkboard/">Try the test version</a>
+    </div>
+    <p class="note">Free · Android 8 and newer · <a href="support/">How to set it up</a></p>
+  </div>
+
+  <section aria-labelledby="how">
+    <h2 id="how">How it works</h2>
+    <div class="steps">
+      <div class="card"><span class="step-num">1</span><h3>Tap the mic</h3>
+        <p>In any app, wherever you'd type: a text, an email, a note, a search box.</p></div>
+      <div class="card"><span class="step-num">2</span><h3>Talk naturally</h3>
+        <p>Pause, think, correct yourself (“at 3, no, 4”). Lark keeps listening until you tap stop.</p></div>
+      <div class="card"><span class="step-num">3</span><h3>Review and send</h3>
+        <p>Your words appear cleaned up. Keep them, or tap a button to change how they sound.</p></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="versions">
+    <h2 id="versions">Pick how it sounds</h2>
+    <p class="section-lede">One dictation, a tap apart. These buttons keep working even after you edit the text.</p>
+    <div class="card versions">
+      <div class="version"><span class="label">You said</span>
+        <p class="text raw">“um me and him was gonna go to the game but uh the tickets was way too expensive”</p></div>
+      <div class="version"><span class="label lit">Grammar</span>
+        <p class="text">He and I were gonna go to the game, but the tickets were way too expensive.</p></div>
+      <div class="version"><span class="label lit">Pro</span>
+        <p class="text">We were planning to go to the game, but the tickets were too expensive.</p></div>
+      <div class="version"><span class="label lit">Pirate</span>
+        <p class="text">Ahoy, matey! Me and him were plannin' to set sail for the game, but the plunder for the tickets was far too steep!</p></div>
+      <div class="version"><span class="label">Original</span>
+        <p class="text">Exactly what the speech recognizer heard, whenever you want it back.</p></div>
+    </div>
+    <p class="note">Also under the <b>⋯</b> button, just for fun: Redneck, Victorian, Shakespeare and Gen Z.</p>
+  </section>
+
+  <section aria-labelledby="features">
+    <h2 id="features">Made for real messages</h2>
+    <div class="features">
+      <div class="card"><h3>Private by default</h3>
+        <p>With Gemma or Gemini Nano, the cleanup runs on your phone. What you say never leaves it.</p></div>
+      <div class="card"><h3>Your words, kept</h3>
+        <p>The first pass only fixes punctuation and removes fillers. It doesn't put words in your mouth.</p></div>
+      <div class="card"><h3>Learns your names</h3>
+        <p>Select a word it keeps getting wrong and add it to your dictionary. Lark spells it your way from then on.</p></div>
+      <div class="card"><h3>A real keyboard too</h3>
+        <p>Type normally when you'd rather not talk. Fast typing doesn't drop letters.</p></div>
+      <div class="card"><h3>Safe with passwords</h3>
+        <p>The mic turns itself off in password fields, and Lark never logs or stores what you type.</p></div>
+      <div class="card"><h3>Open source</h3>
+        <p>Free, and the code is on <a href="https://github.com/slackin/LarkBoard">GitHub</a> under the Apache 2.0 license.</p></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="engines">
+    <h2 id="engines">Choose your engine</h2>
+    <p class="section-lede">The AI that cleans up your words. Pick one in the app; you can switch any time.</p>
+    <div class="table-scroll">
+      <table class="engines">
+        <thead><tr><th>Engine</th><th>Runs</th><th>Good to know</th></tr></thead>
+        <tbody>
+          <tr><td><b>Gemma</b> (recommended)</td><td>On your phone</td><td>Free and private. A one-time 2.5&nbsp;GB download.</td></tr>
+          <tr><td><b>Gemini Nano</b></td><td>On your phone</td><td>Free and private. Built into recent Pixels and the Galaxy S25.</td></tr>
+          <tr><td><b>Claude</b></td><td>In the cloud</td><td>The best wording. Uses your own Anthropic API key.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <span>LarkBoard by <a href="https://halcyon.tel/">Halcyon</a></span>
+    <a href="support/">Help</a>
+    <a href="privacy/">Privacy policy</a>
+    <a href="terms/">Terms of use</a>
+    <a href="https://github.com/slackin/LarkBoard">Source code</a>
+    <a href="mailto:larkboard@halcyon.tel">larkboard@halcyon.tel</a>
+  </div>
+</footer>
+</body>
+</html>

@@ -3,6 +3,7 @@ package dev.lark.keyboard
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
@@ -77,6 +78,10 @@ import com.google.mlkit.genai.common.DownloadStatus
 import com.google.mlkit.genai.common.FeatureStatus
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+
+/** LarkBoard's website: help, privacy policy and terms (Play requires the policy in the app). */
+private const val SITE = "https://halcyon.tel/larkboard/"
+private const val SOURCE_URL = "https://github.com/slackin/LarkBoard"
 
 /** Setup and settings, in Material 3 with the phone's own colors. */
 class SettingsActivity : ComponentActivity() {
@@ -208,9 +213,10 @@ class SettingsActivity : ComponentActivity() {
                 item { ClaudeCard() }
                 item { SectionTitle("Personal dictionary") }
                 item { DictionaryCard() }
+                item { AboutLinks() }
                 item {
                     Text(
-                        "Lark ${appVersion()}",
+                        "Lark ${appVersion()} · by Halcyon",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.outline,
                         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
@@ -218,6 +224,20 @@ class SettingsActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    @Composable
+    private fun AboutLinks() {
+        Row(modifier = Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            for ((label, path) in listOf("Help" to "support/", "Privacy" to "privacy/", "Terms" to "terms/")) {
+                TextButton(onClick = { openUrl(SITE + path) }) { Text(label) }
+            }
+            TextButton(onClick = { openUrl(SOURCE_URL) }) { Text("Source") }
+        }
+    }
+
+    private fun openUrl(url: String) {
+        runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
     }
 
     @Composable

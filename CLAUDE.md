@@ -62,6 +62,14 @@ prompt. If the AI step fails, the raw transcript is inserted and the error is sh
 ## Build & test
 
 - `./gradlew assembleDebug` → `app/build/outputs/apk/debug/app-debug.apk`.
+- Website: `site/` (home, help, privacy policy, terms: the pages Google Play links to), published by
+  `deploy/deploy_site.sh` to https://halcyon.tel/larkboard/ (only ever writes inside `larkboard/` of
+  Halcyon's docroot on halcyon.tel; the vhost is Virtualmin-managed, don't edit it). The server's CSP
+  allows no inline styles, and CSS/SVG/PNG are cached for a week: rename a changed asset
+  (`larkboard-N.css`). The app's settings link to these pages.
+- Logo: `brand/logo.svg` (rounded tile) and `brand/logo-square.svg` (full bleed, for Play and iOS);
+  the launcher icon is the adaptive `mipmap-anydpi-v26/ic_launcher.xml`. Play listing text, Data safety
+  answers and graphics: `store/`.
 - Publish a build for the phone: `deploy/publish.sh` → https://pugbot.net/larkboard/
   (static files in `/home/pugbot.net/public_html/larkboard` on 10.10.0.2; keeps the five
   newest APKs plus `larkboard-latest.apk`). Bump `versionCode` so it installs as an update.

@@ -1,5 +1,7 @@
 # LarkBoard
 
+<img src="brand/logo.svg" alt="LarkBoard logo" width="96" align="right">
+
 An Android keyboard for voice dictation. Tap the mic, talk, tap stop: your words go into the text
 field with punctuation added and the "um"s taken out, but otherwise just as you said them. Then
 pick how you want it:
@@ -10,6 +12,8 @@ pick how you want it:
 - **⋯**: for fun, reword it as Redneck, Victorian, Pirate, Shakespeare or Gen Z.
 
 The buttons keep working after you edit the text. It's a regular keyboard too.
+
+Website, help and privacy policy: https://halcyon.tel/larkboard/
 
 **Download and setup guide:** <https://pugbot.net/larkboard/>. It's a test build, not on Google
 Play, for Android 8 and newer.

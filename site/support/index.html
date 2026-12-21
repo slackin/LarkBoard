@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Help · LarkBoard</title>
+<meta name="description" content="How to install LarkBoard, make it your keyboard, choose an engine, and use it. Troubleshooting and contact.">
+<link rel="icon" href="../assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/larkboard-2.css">
+<link rel="canonical" href="https://halcyon.tel/larkboard/support/">
+</head>
+<body>
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="../"><img src="../assets/logo.svg" alt="" width="36" height="36">LarkBoard</a>
+    <nav class="site-nav" aria-label="Main">
+      <a href="../">Home</a>
+      <a href="./" aria-current="page">Help</a>
+      <a href="../privacy/">Privacy</a>
+      <a href="../terms/">Terms</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap narrow page">
+  <h1>Help</h1>
+  <p class="meta">Setting up LarkBoard takes about five minutes. You need an Android phone with Android 8 or newer.</p>
+  <ul class="toc">
+    <li><a href="#install">1. Install</a></li>
+    <li><a href="#keyboard">2. Make it your keyboard</a></li>
+    <li><a href="#engine">3. Choose an engine</a></li>
+    <li><a href="#use">4. Use it</a></li>
+    <li><a href="#problems">Problems</a></li>
+    <li><a href="#delete">Delete your data</a></li>
+    <li><a href="#contact">Contact</a></li>
+  </ul>
+
+  <h2 id="install">1. Install LarkBoard</h2>
+  <h3>From Google Play</h3>
+  <p>LarkBoard is coming soon to Google Play. Once it's there, install it like any other app and skip to
+    <a href="#keyboard">step 2</a>.</p>
+
+  <h3>The test version</h3>
+  <p>Until then, you can install the test version from <a href="https://pugbot.net/larkboard/">its download page</a>.
+    Because it doesn't come from the Play Store, Android blocks it until you allow it, once, for the browser you
+    download it with:</p>
+  <ol>
+    <li>On a <b>Samsung</b> phone, first switch off <b>Auto Blocker</b>: <b>Settings → Security and privacy →
+      Auto Blocker</b>. While it's on, Samsung phones refuse any app that isn't from a store. You can switch
+      it back on after installing.</li>
+    <li>On the download page, tap the blue <b>Download</b> button. If your browser says the file might be
+      harmful, tap <b>Download anyway</b>.</li>
+    <li>When it finishes, tap <b>Open</b> (or open it from your <b>Downloads</b> or <b>My Files</b> app).</li>
+    <li>Android says it isn't allowed to install apps from this source. Tap <b>Settings</b>, switch on
+      <b>Allow from this source</b>, then go back. (To do it ahead of time: <b>Settings → Apps</b> → your
+      browser, such as Chrome → <b>Install unknown apps</b> → <b>Allow from this source</b>.)</li>
+    <li>Tap <b>Install</b>. If Google Play Protect warns about an unknown app, tap <b>More details →
+      Install anyway</b>.</li>
+    <li>Tap <b>Open</b>.</li>
+  </ol>
+  <p class="small">To update the test version later, download it again and tap <b>Update</b>. Your settings,
+    dictionary and downloaded model are kept.</p>
+
+  <h2 id="keyboard">2. Make LarkBoard your keyboard</h2>
+  <p>The Lark app (LarkBoard's settings) walks you through this with three buttons at the top of its screen. Tap each in order:</p>
+  <ol>
+    <li><b>Allow the microphone → Allow</b>, then <b>While using the app</b>. LarkBoard needs it to hear you.</li>
+    <li><b>Turn on Lark → Open</b>. In the keyboard list that opens, switch <b>Lark</b> on. Android warns that
+      a keyboard can see what you type; that's standard for every keyboard. Tap <b>OK</b>, then go back.
+      (LarkBoard never stores or logs what you type; see the <a href="../privacy/">privacy policy</a>.)</li>
+    <li><b>Make Lark your keyboard → Choose</b>, and pick <b>Lark</b>.</li>
+  </ol>
+  <p>Each step gets a check mark when it's done. If a button doesn't work, do it by hand:</p>
+  <ul>
+    <li><b>Samsung:</b> <b>Settings → General management → Keyboard list and default</b>. Switch on Lark,
+      then set it as the <b>Default keyboard</b>.</li>
+    <li><b>Pixel and most others:</b> <b>Settings → System → Keyboard → On-screen keyboard</b> (or
+      <b>Manage keyboards</b>) and switch on Lark. Then, while typing anywhere, tap the small keyboard icon at
+      the bottom of the screen and pick Lark.</li>
+  </ul>
+
+  <h2 id="engine">3. Choose an engine</h2>
+  <p>The engine is the AI that cleans up your words. In the Lark app, scroll to <b>Cleanup</b> and tap one:</p>
+  <ul>
+    <li><b>Gemma</b> (recommended): free and private, it runs on your phone. It needs a one-time download:
+      tap <b>Download (2.5 GB)</b> on Wi-Fi and wait for it to finish.</li>
+    <li><b>Gemini Nano</b>: free and private too, but only on recent Pixels and the Galaxy S25. If it needs a
+      download, tap <b>Download</b>. In Chrome, the keyboard may blink while it works.</li>
+    <li><b>Claude</b>: the best wording, in the cloud. You need your own Anthropic API key from
+      <a href="https://console.anthropic.com/">console.anthropic.com</a>. Paste it in and tap <b>Save</b>.</li>
+  </ul>
+  <p>Then tap the <b>Try it</b> box, tap the mic on the keyboard, and say something.</p>
+
+  <h2 id="use">4. Use it</h2>
+  <ul>
+    <li><b>Dictate:</b> tap the round <b>mic</b> button and talk normally; it keeps listening through
+      pauses. Tap <b>■</b> when you're done. Your words go in with punctuation and the “um”s removed, but
+      otherwise as you said them. Read it over, then send.</li>
+    <li><b>Change how it sounds:</b> after dictating, buttons appear above the keys. <b>Grammar</b> fixes
+      mistakes, <b>Pro</b> makes it friendly and professional, and <b>Original</b> puts back exactly what you
+      said. Tap the highlighted button again to go back. They keep working after you edit the text.</li>
+    <li><b>Just for fun:</b> tap <b>⋯</b> for Redneck, Victorian, Pirate, Shakespeare or Gen Z. Tap
+      <b>‹</b> to go back.</li>
+    <li><b>Teach it a word:</b> if it keeps getting a name or word wrong, select that word and tap
+      <b>Add to dictionary</b> on the keyboard. Type the right spelling and tap <b>Save</b>.</li>
+    <li><b>Type:</b> it's a normal keyboard too. Tap <b>Shift</b> once for a capital, twice for caps lock;
+      <b>?123</b> for numbers and symbols; hold <b>⌫</b> to delete quickly. The <b>globe</b> switches to
+      your other keyboard and the <b>gear</b> opens Lark's settings.</li>
+    <li>In password fields the mic is off, on purpose.</li>
+  </ul>
+
+  <h2 id="problems">Problems</h2>
+  <h3>“App not installed”, or there's no Install button</h3>
+  <p>On a Samsung phone, switch off Auto Blocker (see <a href="#install">step 1</a>). Otherwise, allow
+    installs for the app you opened the file from.</p>
+  <h3>The keyboard says it needs the microphone</h3>
+  <p>Open the Lark app and tap <b>Allow</b> in the first setup step.</p>
+  <h3>“The Gemma model isn't downloaded yet”</h3>
+  <p>Open the Lark app, find <b>Gemma</b> under Cleanup, and tap <b>Download (2.5 GB)</b>.</p>
+  <h3>“Not available on this phone”</h3>
+  <p>Gemini Nano doesn't run on your phone. Pick Gemma instead.</p>
+  <h3>The keyboard blinks or hides in Chrome</h3>
+  <p>That happens with Gemini Nano. Pick Gemma to stop it.</p>
+  <h3>LarkBoard doesn't show up when I type</h3>
+  <p>Repeat <a href="#keyboard">step 2</a>, or tap the keyboard icon at the bottom of the screen while
+    typing and pick Lark.</p>
+  <h3>It got my words wrong</h3>
+  <p>Tap <b>Original</b> to see what the speech recognizer heard. If a name or word is wrong every time,
+    <a href="#use">teach it the word</a>. Always read the text before sending; speech recognition and AI
+    both make mistakes.</p>
+
+  <h2 id="delete">Delete your data</h2>
+  <p>LarkBoard keeps your settings, dictionary and the Gemma model only on your phone; we don't have any of
+    your data. To delete it, uninstall LarkBoard, or go to <b>Settings → Apps → Lark → Storage</b> and
+    tap <b>Clear storage</b>. The <a href="../privacy/">privacy policy</a> has the full details.</p>
+
+  <h2 id="contact">Contact</h2>
+  <p>Found a bug, or have an idea? Email <a href="mailto:larkboard@halcyon.tel">larkboard@halcyon.tel</a>.
+    It helps to mention your phone model and Android version. LarkBoard is open source, so you can also
+    <a href="https://github.com/slackin/LarkBoard/issues">open an issue on GitHub</a>.</p>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <span>LarkBoard by <a href="https://halcyon.tel/">Halcyon</a></span>
+    <a href="./">Help</a>
+    <a href="../privacy/">Privacy policy</a>
+    <a href="../terms/">Terms of use</a>
+    <a href="https://github.com/slackin/LarkBoard">Source code</a>
+    <a href="mailto:larkboard@halcyon.tel">larkboard@halcyon.tel</a>
+  </div>
+</footer>
+</body>
+</html>

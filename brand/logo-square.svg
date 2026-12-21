@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>LarkBoard</title>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5B8DEF"/>
+      <stop offset="1" stop-color="#2F4FC9"/>
+    </linearGradient>
+  </defs>
+  <!-- Sky tile -->
+  <rect width="512" height="512" fill="url(#sky)"/>
+  <!-- The space bar the lark sits on -->
+  <rect x="96" y="384" width="320" height="48" rx="24" fill="#FFFFFF"/>
+  <rect x="96" y="414" width="320" height="18" rx="9" fill="#D6E0FA"/>
+  <!-- Tail -->
+  <path d="M106 286 L40 246 Q50 300 96 330 Z" fill="#F2A81D"/>
+  <!-- Body and head -->
+  <ellipse cx="202" cy="292" rx="118" ry="94" fill="#FFC93C"/>
+  <circle cx="276" cy="222" r="72" fill="#FFC93C"/>
+  <!-- Crest -->
+  <path d="M250 160 C240 118 214 102 190 106 C214 122 222 146 226 172 Z" fill="#FFC93C"/>
+  <path d="M236 168 C224 138 204 128 186 132 C204 144 210 160 212 178 Z" fill="#F2A81D"/>
+  <!-- Wing -->
+  <path d="M146 280 C176 246 238 256 254 296 C228 334 172 342 134 324 Z" fill="#F2A81D"/>
+  <!-- Eye, with a sparkle -->
+  <circle cx="294" cy="208" r="15" fill="#1C2340"/>
+  <circle cx="299" cy="203" r="5" fill="#FFFFFF"/>
+  <!-- Cheek -->
+  <circle cx="306" cy="244" r="12" fill="#FF8A65" fill-opacity="0.7"/>
+  <!-- Open beak, mid-song -->
+  <path d="M340 210 L390 222 L342 233 Z" fill="#FF7A3D"/>
+  <path d="M340 238 L382 246 L338 256 Z" fill="#E8602A"/>
+  <!-- Song -->
+  <g fill="none" stroke="#FFFFFF" stroke-width="16" stroke-linecap="round">
+    <path d="M412 214 A30 30 0 0 1 412 258"/>
+    <path d="M432 192 A58 58 0 0 1 432 280"/>
+    <path d="M452 170 A86 86 0 0 1 452 302"/>
+  </g>
+</svg>
