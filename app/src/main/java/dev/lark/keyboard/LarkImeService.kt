@@ -236,6 +236,12 @@ class LarkImeService : InputMethodService() {
             // Load the on-device model while the user gets ready to speak.
             scope.launch { refiners.warmUp() }
         }
+        // Emptied while the keyboard wasn't connected to it (e.g. by an app's own Clear button):
+        // the last insert is gone, and so are its buttons.
+        if (inserted != null && fieldIsEmpty()) {
+            forgetInsert()
+            if (actionIsSwap) { hideActions(); if (state == State.IDLE) setStatus(idleHint()) }
+        }
         // Held text isn't offered in a password field; it waits for an ordinary one.
         if (pendingInsert != null && !passwordField) showPending()
         else if (state == State.IDLE && wordEdit == null && !actionIsSwap) showSwapAction()
@@ -660,7 +666,13 @@ class LarkImeService : InputMethodService() {
             // Test builds only: long-press runs a sample transcript, to test engines without speaking.
             if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) {
                 setOnLongClickListener {
-                    if (state == State.IDLE && !passwordField) onTranscript(SAMPLE_TRANSCRIPT, activeField)
+                    if (state == State.IDLE && !passwordField && wordEdit == null) {
+                        // Starts over like a real dictation: the last insert's buttons go.
+                        hideActions()
+                        pendingInsert = null
+                        forgetInsert()
+                        onTranscript(SAMPLE_TRANSCRIPT, activeField)
+                    }
                     true
                 }
             }

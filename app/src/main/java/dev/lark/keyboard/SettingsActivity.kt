@@ -16,6 +16,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.material3.AlertDialog
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SegmentedButton
@@ -373,11 +375,16 @@ class SettingsActivity : ComponentActivity() {
     @Composable
     private fun TryItCard() {
         var text by remember { mutableStateOf("") }
+        val field = remember { FocusRequester() }
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Try it", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                    if (text.isNotEmpty()) TextButton(onClick = { text = "" }) { Text("Clear") }
+                    if (text.isNotEmpty()) TextButton(onClick = {
+                        // Keep the cursor in the box (the button would take it), so the keyboard sees it emptied.
+                        text = ""
+                        field.requestFocus()
+                    }) { Text("Clear") }
                 }
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
@@ -386,7 +393,7 @@ class SettingsActivity : ComponentActivity() {
                     placeholder = { Text("Tap here, then tap the mic on the keyboard") },
                     supportingText = { Text("Try: “um so can we meet at 3, no, 4 tomorrow”") },
                     minLines = 3,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().focusRequester(field),
                 )
             }
         }
