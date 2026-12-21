@@ -36,8 +36,9 @@ prompt. If the AI step fails, the raw transcript is inserted and the error is sh
   Android 16+ keyboard picker.
 - Speech-to-text: Android `SpeechRecognizer` (`VoiceCapture.kt`).
 - Cleanup engines, behind the `Refiner` interface (`Refiner.kt`, which also holds the shared
-  prompt `CleanupPrompt`). Picked in settings; until the user picks, the default is Gemma once
-  its model is downloaded, otherwise Gemini Nano.
+  prompt `CleanupPrompt`). Settings asks the user to pick one on first run (`Prefs.engineChosen`);
+  until then the default is Gemma, even before its model is downloaded. Nano is greyed out where it
+  doesn't run.
   - **Gemini Nano** (`NanoRefiner.kt`): ML Kit Prompt API (`genai-prompt`) on Android AICore.
     Free, on-device, no key; only on supported phones (Galaxy S25, recent Pixels).
     AICore only serves the *top* foreground app (foreground services are blocked), and a

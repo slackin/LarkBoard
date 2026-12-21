@@ -9,6 +9,12 @@ import android.os.Bundle
 import android.provider.Settings
 import android.view.inputmethod.InputMethodManager
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.material3.AlertDialog
 import androidx.compose.ui.draw.alpha
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -91,6 +97,10 @@ private const val SITE = "https://halcyon.tel/larkboard/"
 private const val SOURCE_URL = "https://github.com/slackin/LarkBoard"
 private const val CONSOLE_URL = "https://console.anthropic.com/settings/keys"
 
+/** The engine cards' order on the settings screen, and the list position of the first one. */
+private val ORDER = listOf(Engine.GEMMA, Engine.NANO, Engine.CLAUDE)
+private const val ENGINE_ITEM = 5
+
 /** Setup and settings, in Material 3 with the phone's own colors. */
 class SettingsActivity : ComponentActivity() {
 
@@ -114,6 +124,15 @@ class SettingsActivity : ComponentActivity() {
     private var gemmaProgress by mutableStateOf<Pair<Long, Long>?>(null)
     private var words by mutableStateOf<List<Dictionary.Entry>>(emptyList())
     private var theme by mutableStateOf(ThemeMode.SYSTEM)
+    /** First run: the engine chooser is open until the user picks one. */
+    private var choosingEngine by mutableStateOf(false)
+
+    /** Nano is known not to run on this phone (null status means it's still being checked). */
+    private val nanoUnavailable: Boolean
+        get() = nanoStatus.let {
+            it != null && it != FeatureStatus.AVAILABLE && it != FeatureStatus.DOWNLOADABLE &&
+                it != FeatureStatus.DOWNLOADING
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -125,6 +144,7 @@ class SettingsActivity : ComponentActivity() {
         engine = prefs.engine
         refineEnabled = prefs.refineEnabled
         theme = prefs.theme
+        choosingEngine = !prefs.engineChosen
         setContent {
             val dark = theme.isDark(isSystemInDarkTheme())
             // Status and navigation bar icons follow the chosen theme, not just the phone's.
@@ -161,7 +181,11 @@ class SettingsActivity : ComponentActivity() {
         gemmaProgress = gemma.progress()
         gemmaReady = gemma.isReady
         words = dictionary.entries()
-        lifecycleScope.launch { nanoStatus = nano.status() }
+        lifecycleScope.launch {
+            nanoStatus = nano.status()
+            // Nano was chosen, but this phone can't run it (e.g. settings restored onto another phone).
+            if (nanoUnavailable && engine == Engine.NANO) pick(Engine.GEMMA)
+        }
     }
 
     private fun downloadNano() {
@@ -204,6 +228,23 @@ class SettingsActivity : ComponentActivity() {
                 gemmaReady = gemma.isReady
             }
         }
+        val list = rememberLazyListState()
+        val scope = rememberCoroutineScope()
+        if (choosingEngine) {
+            EngineChooser { choice ->
+                pick(choice)
+                choosingEngine = false
+                when (choice) {
+                    Engine.GEMMA -> if (!gemmaReady && gemmaProgress == null) {
+                        gemma.startDownload(); gemmaProgress = gemma.progress()
+                    }
+                    Engine.NANO -> if (nanoStatus == FeatureStatus.DOWNLOADABLE) downloadNano()
+                    Engine.CLAUDE -> Unit
+                }
+                // Show the chosen engine's card: its download, or Claude's key field.
+                scope.launch { list.animateScrollToItem(ENGINE_ITEM + ORDER.indexOf(choice)) }
+            }
+        }
         Scaffold(
             modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
             topBar = {
@@ -220,6 +261,7 @@ class SettingsActivity : ComponentActivity() {
             },
         ) { padding ->
             LazyColumn(
+                state = list,
                 contentPadding = PaddingValues(
                     start = 16.dp, end = 16.dp,
                     top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 24.dp,
@@ -239,6 +281,7 @@ class SettingsActivity : ComponentActivity() {
                 item { TryItCard() }
                 item { SectionTitle("Cleanup") }
                 item { CleanupSwitchCard() }
+                // ORDER, starting at item ENGINE_ITEM.
                 item { GemmaCard() }
                 item { NanoCard() }
                 item { ClaudeCard() }
@@ -380,18 +423,20 @@ class SettingsActivity : ComponentActivity() {
         tags: String,
         status: String?,
         badge: String? = null,
+        available: Boolean = true,
         content: @Composable () -> Unit = {},
     ) {
-        val selected = engine == option
+        val active = refineEnabled && available
+        val selected = engine == option && active
         Card(
-            modifier = Modifier.fillMaxWidth().alpha(if (refineEnabled) 1f else 0.5f),
+            modifier = Modifier.fillMaxWidth().alpha(if (active) 1f else 0.5f),
             colors = CardDefaults.cardColors(
-                containerColor = if (selected && refineEnabled) MaterialTheme.colorScheme.primaryContainer
+                containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer
                 else MaterialTheme.colorScheme.surfaceContainer,
             ),
-            border = if (selected && refineEnabled) BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null,
+            border = if (selected) BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null,
         ) {
-            Column(Modifier.clickable(enabled = refineEnabled) { pick(option) }.padding(16.dp)) {
+            Column(Modifier.clickable(enabled = active) { pick(option) }.padding(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         Modifier.size(40.dp).background(MaterialTheme.colorScheme.secondaryContainer, CircleShape),
@@ -417,7 +462,7 @@ class SettingsActivity : ComponentActivity() {
                         }
                         Text(tags, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    RadioButton(selected = selected, enabled = refineEnabled, onClick = { pick(option) })
+                    RadioButton(selected = selected, enabled = active, onClick = { pick(option) })
                 }
                 if (status != null) {
                     Spacer(Modifier.height(10.dp))
@@ -471,7 +516,10 @@ class SettingsActivity : ComponentActivity() {
             FeatureStatus.DOWNLOADING -> "Downloading (Android handles this)…"
             else -> "Not available on this phone."
         }
-        EngineCard(Engine.NANO, R.drawable.ic_phone_ai, "Gemini Nano", "Free · On-device · Recent Pixels and Galaxy S25", status) {
+        EngineCard(
+            Engine.NANO, R.drawable.ic_phone_ai, "Gemini Nano", "Free · On-device · Recent Pixels and Galaxy S25", status,
+            available = !nanoUnavailable,
+        ) {
             if (usable) {
                 // Nano only runs for the top app, so Lark briefly takes the foreground; some apps
                 // (Chrome) hide the keyboard when that happens.
@@ -599,6 +647,84 @@ class SettingsActivity : ComponentActivity() {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    /** First run: pick the engine that cleans up dictation. Can't be dismissed without a choice. */
+    @Composable
+    private fun EngineChooser(onChoose: (Engine) -> Unit) {
+        var choice by remember { mutableStateOf(Engine.GEMMA) }
+        AlertDialog(
+            onDismissRequest = {},
+            properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
+            icon = { Image(painterResource(R.drawable.ic_logo), null, Modifier.size(48.dp)) },
+            title = { Text("Choose your engine") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Text(
+                        "The AI that cleans up what you say. You can change it any time in settings.",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    ChooserOption(
+                        choice == Engine.GEMMA, true, "Gemma 4", "Recommended",
+                        if (gemmaReady) "Free and private, on your phone. Already downloaded."
+                        else "Free and private, on your phone. Needs a one-time 2.5 GB download; Wi-Fi is best.",
+                    ) { choice = Engine.GEMMA }
+                    ChooserOption(
+                        choice == Engine.NANO, !nanoUnavailable && nanoStatus != null, "Gemini Nano", null,
+                        when {
+                            nanoStatus == null -> "Checking whether this phone has it…"
+                            nanoUnavailable -> "Not available on this phone."
+                            else -> "Free and private, built into this phone. The keyboard may briefly hide in Chrome."
+                        },
+                    ) { choice = Engine.NANO }
+                    ChooserOption(
+                        choice == Engine.CLAUDE, true, "Claude", null,
+                        "The best wording, in the cloud. Needs your own Anthropic API key; what you dictate is sent to Anthropic.",
+                    ) { choice = Engine.CLAUDE }
+                }
+            },
+            confirmButton = {
+                Button(onClick = { onChoose(choice) }) {
+                    Text(
+                        when (choice) {
+                            Engine.GEMMA -> if (gemmaReady) "Use Gemma" else "Download Gemma"
+                            Engine.NANO -> if (nanoStatus == FeatureStatus.DOWNLOADABLE) "Download Nano" else "Use Gemini Nano"
+                            Engine.CLAUDE -> "Use Claude"
+                        },
+                    )
+                }
+            },
+        )
+    }
+
+    @Composable
+    private fun ChooserOption(selected: Boolean, enabled: Boolean, title: String, badge: String?, detail: String, onClick: () -> Unit) {
+        Row(
+            Modifier.fillMaxWidth().alpha(if (enabled) 1f else 0.5f)
+                .clickable(enabled = enabled, onClick = onClick).padding(vertical = 8.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
+            RadioButton(selected = selected && enabled, enabled = enabled, onClick = onClick)
+            Spacer(Modifier.width(4.dp))
+            Column(Modifier.weight(1f).padding(top = 12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(title, style = MaterialTheme.typography.titleMedium)
+                    if (badge != null) {
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            badge,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onTertiaryContainer,
+                            modifier = Modifier
+                                .background(MaterialTheme.colorScheme.tertiaryContainer, RoundedCornerShape(50))
+                                .padding(horizontal = 8.dp, vertical = 2.dp),
+                        )
+                    }
+                }
+                Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
