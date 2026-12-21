@@ -145,22 +145,38 @@ class LarkImeService : InputMethodService() {
             setPadding(dp(3), dp(6), dp(3), dp(6))
             // Since Android 15 (for apps targeting it) the keyboard's window reaches under the
             // navigation bar: keep the keys clear of it, with our background showing behind it.
-            setOnApplyWindowInsetsListener { v, insets ->
-                val nav = if (Build.VERSION.SDK_INT >= 30) {
-                    insets.getInsets(WindowInsets.Type.navigationBars()).let { intArrayOf(it.left, it.right, it.bottom) }
-                } else {
-                    @Suppress("DEPRECATION")
-                    intArrayOf(insets.systemWindowInsetLeft, insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
-                }
-                v.setPadding(dp(3) + nav[0], dp(6), dp(3) + nav[1], dp(6) + nav[2])
-                insets
-            }
+            setOnApplyWindowInsetsListener { v, insets -> padForNavBar(v, insets); insets }
         }
         root.addView(buildStrip())
         keyboard = KeyboardView(this, palette).apply { contentDescription = "Keyboard" }
         root.addView(keyboard)
         renderKeys()
         return root
+    }
+
+    /**
+     * Pads [v] by the navigation bar. Its size is taken whether or not it counts as visible: as
+     * the keyboard first slides in, Android can report the bar hidden (zero), and the bottom row
+     * then sat under the phone's buttons until something laid the keyboard out again.
+     */
+    private fun padForNavBar(v: View, insets: WindowInsets) {
+        val nav = if (Build.VERSION.SDK_INT >= 30) {
+            insets.getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars()).let { intArrayOf(it.left, it.right, it.bottom) }
+        } else {
+            @Suppress("DEPRECATION")
+            intArrayOf(insets.systemWindowInsetLeft, insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
+        }
+        val (l, t, r, b) = listOf(dp(3) + nav[0], dp(6), dp(3) + nav[1], dp(6) + nav[2])
+        if (v.paddingLeft != l || v.paddingTop != t || v.paddingRight != r || v.paddingBottom != b) v.setPadding(l, t, r, b)
+    }
+
+    override fun onWindowShown() {
+        super.onWindowShown()
+        // Ask for the insets again each time the keyboard opens, rather than trusting the last ones.
+        if (!::keyboard.isInitialized) return
+        val root = keyboard.parent as? View ?: return
+        root.rootWindowInsets?.let { padForNavBar(root, it) }
+        root.requestApplyInsets()
     }
 
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
