@@ -3,7 +3,7 @@
 
 Apache (on the home router) terminates TLS for the public name and proxies /v1/ here. This turns a
 cleanup request (a style, the dictated text and the user's dictionary words) into a chat request for
-Mistral Nemo 12B on Ollama, and returns the cleaned text.
+the model set in /etc/conf.d/larkboard-cloud (Gemma 4 12B, 64k context) on Ollama, and returns the cleaned text.
 
 It exists so the model itself is never exposed: only these cleanup requests get through, always on
 one model and context size (another tag would make Ollama reload and slow down its other users), with
@@ -25,7 +25,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 HERE = os.path.dirname(os.path.abspath(__file__))
 LISTEN = os.environ.get("LARK_LISTEN", "127.0.0.1:8795")
 OLLAMA = os.environ.get("LARK_OLLAMA", "http://10.42.1.53:11434")
-MODEL = os.environ.get("LARK_MODEL", "mistral-nemo-12k")
+MODEL = os.environ.get("LARK_MODEL", "gemma4:12b-64k")
+# How long Ollama keeps the model loaded after each request: "-1" (forever), "30m", or unset for the
+# server's default. Sent with every request, since each one resets the model's timer.
+_ka = os.environ.get("LARK_KEEP_ALIVE", "").strip()
+KEEP_ALIVE = (int(_ka) if _ka.lstrip("-").isdigit() else _ka) if _ka else None
 
 MAX_TEXT = 4000          # characters of dictation per request
 MAX_VOCAB_WORDS = 300
@@ -40,7 +44,7 @@ PER_DAY = 500
 
 def load_prompts():
     """prompts.json is exported from the app (CloudPromptExport) on deploy. Each style's examples
-    become chat turns: Mistral follows them far better there than inside the system prompt."""
+    become chat turns: mid-size models follow them far better there than inside the system prompt."""
     with open(os.path.join(HERE, "prompts.json"), encoding="utf-8") as f:
         raw = json.load(f)
     styles = {}
@@ -175,6 +179,8 @@ class Handler(BaseHTTPRequestHandler):
                 # Output is about as long as the input (dialects up to half again): ~4 characters a token.
                 "options": {"temperature": 0, "num_predict": min(1600, int(len(text) / 4 * 2) + 64)},
             }
+            if KEEP_ALIVE is not None:
+                body["keep_alive"] = KEEP_ALIVE
             r = urllib.request.Request(OLLAMA + "/api/chat", json.dumps(body).encode(),
                                        {"Content-Type": "application/json"})
             with urllib.request.urlopen(r, timeout=OLLAMA_TIMEOUT) as resp:
@@ -194,7 +200,7 @@ def main():
     host, port = LISTEN.rsplit(":", 1)
     srv = ThreadingHTTPServer((host, int(port)), Handler)
     srv.daemon_threads = True
-    log(listening=LISTEN, model=MODEL, styles=len(STYLES))
+    log(listening=LISTEN, model=MODEL, keep_alive=KEEP_ALIVE, styles=len(STYLES))
     srv.serve_forever()
 
 
