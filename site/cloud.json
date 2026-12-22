@@ -1,0 +1,5 @@
+{
+  "endpoint": "https://larkboard.slack.pugbot.net/v1/cleanup",
+  "enabled": true,
+  "paused_message": ""
+}

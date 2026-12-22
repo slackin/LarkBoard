@@ -24,15 +24,16 @@
 
 <main class="wrap narrow page">
   <h1>Privacy policy</h1>
-  <p class="meta">LarkBoard, by Halcyon · Published by Colonial Pool Company · Effective December 21, 2026</p>
+  <p class="meta">LarkBoard, by Halcyon · Published by Colonial Pool Company · Effective December 22, 2026</p>
 
   <div class="summary">
     <b>The short version</b>
     <ul>
-      <li>We (Halcyon, who make LarkBoard, and Colonial Pool Company, who publish it) don't collect, receive or store anything you say or type.
-        We have no servers that LarkBoard talks to.</li>
-      <li>Your voice is turned into text by your phone's speech recognition. With the Gemma or Gemini Nano
-        engine, the cleanup happens on your phone too.</li>
+      <li>Your voice is turned into text by your phone's speech recognition. LarkBoard never records audio
+        or sends it to us.</li>
+      <li>If you choose the <b>LarkBoard Cloud</b> engine, the text you dictate is sent to our server to be
+        cleaned up, and sent straight back. We don't store it, log it, read it or use it to train anything.</li>
+      <li>With the Gemma or Gemini Nano engine, the cleanup happens on your phone, and the text doesn't leave it.</li>
       <li>If you choose the Claude engine, the text you dictate is sent to Anthropic using your own API key.</li>
       <li>No ads, no accounts, no tracking, and nothing is sold.</li>
     </ul>
@@ -64,6 +65,7 @@
     <b>Grammar</b>, <b>Pro</b> or a style under <b>⋯</b>, rewords it. Where that happens depends on the
     engine you choose in the app:</p>
   <ul>
+    <li><b>LarkBoard Cloud:</b> on our own server, described <a href="#cloud">below</a>.</li>
     <li><b>Gemma:</b> on your phone. The text doesn't leave it.</li>
     <li><b>Gemini Nano:</b> on your phone, through Android's AICore service. The text doesn't leave it.</li>
     <li><b>Claude:</b> the text, and the words in your personal dictionary, are sent to Anthropic's API
@@ -73,10 +75,34 @@
   </ul>
   <p>If you turn AI cleanup off, nothing is cleaned up or sent anywhere: your words go in exactly as heard.</p>
 
+  <h2 id="cloud">LarkBoard Cloud</h2>
+  <p>LarkBoard Cloud is the engine that works without a download or a key. It's run by us, on our own
+    computers in the United States, with an open AI model (Mistral Nemo); no other company receives your
+    text. When you use it:</p>
+  <ul>
+    <li><b>What's sent:</b> the text you dictated (or the text you're changing with Grammar, Pro or a
+      style), which of those you picked, and the words in your personal dictionary, so it spells them your
+      way. It goes over an encrypted (HTTPS) connection. Audio is never sent.</li>
+    <li><b>What we do with it:</b> the model cleans up the text and the result is sent back to your phone.
+      That's all. The text isn't stored, isn't written to any log, isn't read by anyone, and isn't used to
+      train or improve any AI model. It's held in memory only while it's being processed, which usually
+      takes about a second.</li>
+    <li><b>What our server does record:</b> like any web server, it logs each request's time, your IP
+      address, the app version, the type of request (such as “Pro”), how long the text was and whether it
+      worked, but never the text itself. We use this only to keep the service running and to stop abuse
+      (each address can make a limited number of requests), and we delete it after about a month.</li>
+    <li><b>Finding the server:</b> about once a day, the app also checks a small file on our website
+      (halcyon.tel) for the server's current address. That request contains nothing about you beyond what
+      any web request does.</li>
+  </ul>
+  <p>LarkBoard Cloud is free while LarkBoard is in beta. It may later become part of a paid version; if
+    it does, we'll say so in the app first, and the on-device engines stay free.</p>
+
   <h2>What you type</h2>
   <p>Like every keyboard, LarkBoard can see what you type in the apps you use. Android warns you about this
     when you turn on any keyboard. LarkBoard doesn't store, log or send what you type. The only text that
-    leaves your phone is dictated text you've chosen to have cleaned up by the Claude engine, as above.</p>
+    leaves your phone is dictated text cleaned up by the LarkBoard Cloud or Claude engine, if you chose
+    one of them, as above.</p>
   <p>In password fields, the microphone is turned off, and LarkBoard never offers to add a selected word
     to your dictionary.</p>
 
@@ -87,7 +113,8 @@
     <li><b>Your personal dictionary:</b> words you've added, and the ways the recognizer misheard them.</li>
     <li><b>The Gemma model,</b> if you download it (about 2.5&nbsp;GB).</li>
   </ul>
-  <p>None of this is sent to us, and LarkBoard excludes it from Android's cloud backups.</p>
+  <p>None of this is stored by us (with LarkBoard Cloud, dictionary words are sent along with the text
+    to be cleaned up, as described above), and LarkBoard excludes it all from Android's cloud backups.</p>
 
   <h2>Other connections LarkBoard makes</h2>
   <ul>
@@ -102,18 +129,20 @@
   <p>LarkBoard has no analytics, advertising, crash-reporting or tracking of its own.</p>
 
   <h2>Sharing and selling</h2>
-  <p>We don't sell or share your data, and we don't receive any to share. Data only goes to the services
-    described above, when you use the feature that needs them.</p>
+  <p>We don't sell or share your data. Text sent to LarkBoard Cloud is processed on our own computers and
+    goes to no one else. Other data only goes to the services described above, when you use the feature
+    that needs them.</p>
 
   <h2 id="delete">Deleting your data</h2>
-  <p>Everything LarkBoard keeps is on your phone. To delete it all, uninstall LarkBoard, or open your
+  <p>Everything LarkBoard keeps is on your phone; LarkBoard Cloud doesn't keep your text, and its request
+    logs (with no text in them) are deleted after about a month. To delete what's on your phone, uninstall LarkBoard, or open your
     phone's <b>Settings → Apps → LarkBoard → Storage</b> and tap <b>Clear storage</b>. To delete single
     words, open the LarkBoard app and remove them from your dictionary. For text you sent to Anthropic through
     Claude, see your Anthropic account and their privacy policy.</p>
 
   <h2>Children</h2>
   <p>LarkBoard isn't directed at children under 13, and we don't knowingly collect information from them
-    (we don't collect personal information from anyone).</p>
+    (we don't keep personal information about anyone).</p>
 
   <h2>Changes</h2>
   <p>If we change this policy, we'll update it here and change the date at the top. If a change affects

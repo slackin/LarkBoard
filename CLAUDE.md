@@ -39,9 +39,22 @@ prompt. If the AI step fails, the raw transcript is inserted and the error is sh
   Android 16+ keyboard picker.
 - Speech-to-text: Android `SpeechRecognizer` (`VoiceCapture.kt`).
 - Cleanup engines, behind the `Refiner` interface (`Refiner.kt`, which also holds the shared
-  prompt `CleanupPrompt`). Settings asks the user to pick one on first run (`Prefs.engineChosen`);
-  until then the default is Gemma, even before its model is downloaded. Nano is greyed out where it
+  prompt `CleanupPrompt`). Settings asks the user to pick one on first run (`Prefs.engineChosen`),
+  with LarkBoard Cloud pre-selected (one tap); until they pick, the keyboard uses Gemma, even before
+  its model is downloaded, so nothing goes to the cloud without a choice. Nano is greyed out where it
   doesn't run.
+  - **LarkBoard Cloud** (`CloudRefiner.kt`): our hosted engine, free during the beta (may become a
+    paid "LarkBoard Pro" later). Mistral Nemo 12B (`mistral-nemo-12k`, the tag already loaded for
+    another app; don't change it or Ollama reloads) on Ollama on Blue AI (blueai.house.pugbot.net,
+    10.42.1.53, LAN only). The app POSTs `{style, text, vocabulary}` to
+    `https://larkboard.slack.pugbot.net/v1/cleanup` (built in; `site/cloud.json` can move it or pause the
+    service, checked at most daily when the keyboard opens). The gateway (`server/gateway.py`, on the
+    home router 10.42.1.1 as OpenRC service `larkboard-cloud`, 127.0.0.1:8795, behind Apache with a
+    mod_md certificate) builds the prompt from the app's own prompts (exported by the
+    `CloudPromptExport` unit test, examples turned into chat turns), fixes model and temperature 0,
+    and caps size, rate per IP (15/min, 500/day) and concurrency (2). It never logs text. Deploy with
+    `server/deploy.sh`, which also re-exports the prompts; re-run it whenever `CleanupPrompt` changes.
+    DNS: CNAME to slack.pugbot.net (follows the home IP) in the pugbot.net zone on 10.10.0.4.
   - **Gemini Nano** (`NanoRefiner.kt`): ML Kit Prompt API (`genai-prompt`) on Android AICore.
     Free, on-device, no key; only on supported phones (Galaxy S25, recent Pixels).
     AICore only serves the *top* foreground app (foreground services are blocked), and a

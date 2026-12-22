@@ -1,0 +1,8 @@
+/var/log/larkboard-cloud/gateway.log {
+	weekly
+	rotate 4
+	compress
+	missingok
+	notifempty
+	copytruncate
+}

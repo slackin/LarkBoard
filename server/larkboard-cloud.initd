@@ -1,0 +1,24 @@
+#!/sbin/openrc-run
+# LarkBoard Cloud gateway (server/gateway.py): proxies the app's cleanup requests to Mistral on
+# Blue AI. Installed as /etc/init.d/larkboard-cloud by server/deploy.sh.
+
+description="LarkBoard Cloud gateway"
+supervisor=supervise-daemon
+command="/usr/bin/python3"
+command_args="-I /opt/larkboard-cloud/gateway.py"
+command_user="larkboard:larkboard"
+directory="/opt/larkboard-cloud"
+output_log="/var/log/larkboard-cloud/gateway.log"
+error_log="/var/log/larkboard-cloud/gateway.log"
+respawn_delay=5
+respawn_period=600
+respawn_max=20
+
+depend() {
+	need net
+	before apache2
+}
+
+start_pre() {
+	checkpath -d -m 0750 -o larkboard:larkboard /var/log/larkboard-cloud
+}

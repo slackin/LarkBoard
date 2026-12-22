@@ -22,7 +22,7 @@ Upload `app/build/outputs/bundle/release/app-release.aab` from `./gradlew bundle
 ## Short description (80 max)
 
 ```
-Talk, and it types: cleaned up, private, then Grammar, Pro or Pirate in one tap.
+Talk, and it types it, cleaned up. Then Grammar, Pro or Pirate in one tap.
 ```
 
 ## Full description (4000 max)
@@ -42,8 +42,9 @@ They keep working even after you edit the text. And just for fun, the ⋯ button
 TALK NATURALLY
 Pause to think. Correct yourself ("let's meet at 3, no, 4") and LarkBoard keeps the correction. It keeps listening until you tap stop.
 
-PRIVATE BY DEFAULT
-Choose the engine that cleans up your words:
+CHOOSE YOUR ENGINE
+Pick the AI that cleans up your words:
+• LarkBoard Cloud: works right away, with nothing to download and no key. Free during the beta. Your text is cleaned up on our server and never stored.
 • Gemma: runs on your phone. Free and private, after a one-time 2.5 GB download.
 • Gemini Nano: runs on your phone, on recent Pixels and the Galaxy S25.
 • Claude: the best wording, in the cloud, with your own Anthropic API key.
@@ -72,9 +73,11 @@ Answers that match the privacy policy:
     Declare *App info and performance → Diagnostics*, and *Device or other IDs* if the form asks. It's collected,
     not shared, processed ephemerally: no. Not optional. Purpose: Analytics, App functionality.
     Source: https://developers.google.com/ml-kit/android-data-disclosure
-  - **Claude engine** (only if the user picks it): the dictated text and dictionary words go to Anthropic.
-    Declare *Messages → Other in-app messages* as *shared*, optional, purpose App functionality. Not audio:
-    no sound is ever sent.
+  - **LarkBoard Cloud and Claude engines** (only if the user picks one): the dictated text, the chosen style
+    and the dictionary words leave the phone. Cloud sends them to our own server (`server/`, nothing stored);
+    Claude sends them to Anthropic. Declare *Messages → Other in-app messages*: **collected** yes, **shared**
+    yes (Anthropic, for Claude), **processed ephemerally** no (Cloud's is, but Anthropic's isn't up to us),
+    **optional** (the user picks the engine), purpose **App functionality**. Not audio: no sound is ever sent.
 - **Encrypted in transit:** Yes.
 - **Can users request deletion:** Yes. Everything is on the phone; https://halcyon.tel/larkboard/privacy/#delete
 - **Speech recognition:** done by the phone's own recognition service, not by LarkBoard; no audio is collected by the app.

@@ -1,0 +1,199 @@
+#!/usr/bin/env python3
+"""LarkBoard Cloud: the hosted cleanup engine's gateway.
+
+Apache (on the home router) terminates TLS for the public name and proxies /v1/ here. This turns a
+cleanup request (a style, the dictated text and the user's dictionary words) into a chat request for
+Mistral Nemo 12B on Ollama, and returns the cleaned text.
+
+It exists so the model itself is never exposed: only these cleanup requests get through, always on
+one model and context size (another tag would make Ollama reload and slow down its other users), with
+the text size, output length, request rate per address and concurrency all capped.
+
+Privacy: the dictated text is never logged or stored. The log has one line per request: time, style,
+sizes, duration and result. Standard library only.
+"""
+import json
+import os
+import re
+import sys
+import threading
+import time
+import urllib.error
+import urllib.request
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+LISTEN = os.environ.get("LARK_LISTEN", "127.0.0.1:8795")
+OLLAMA = os.environ.get("LARK_OLLAMA", "http://10.42.1.53:11434")
+MODEL = os.environ.get("LARK_MODEL", "mistral-nemo-12k")
+
+MAX_TEXT = 4000          # characters of dictation per request
+MAX_VOCAB_WORDS = 300
+MAX_VOCAB_CHARS = 4000
+MAX_BODY = 64 * 1024
+CONCURRENT = 2           # requests at Ollama at once; the rest wait up to QUEUE_WAIT
+QUEUE_WAIT = 25.0
+OLLAMA_TIMEOUT = 60.0
+PER_MINUTE = 15          # per client address (token bucket)
+PER_DAY = 500
+
+
+def load_prompts():
+    """prompts.json is exported from the app (CloudPromptExport) on deploy. Each style's examples
+    become chat turns: Mistral follows them far better there than inside the system prompt."""
+    with open(os.path.join(HERE, "prompts.json"), encoding="utf-8") as f:
+        raw = json.load(f)
+    styles = {}
+    for name, system in raw.items():
+        turns = []
+        m = re.search(r"\n(Examples?):\n(.*?)\n\n", system, re.S)
+        if m:
+            lines = [l for l in m.group(2).strip().split("\n") if l.strip()]
+            for i in range(0, len(lines) - 1, 2):
+                q, a = lines[i].strip(), lines[i + 1].strip()
+                if q.startswith("<text>") and q.endswith("</text>"):
+                    turns += [{"role": "user", "content": "<text>\n" + q[6:-7] + "\n</text>"},
+                              {"role": "assistant", "content": a}]
+            if turns:
+                system = system.replace(m.group(0), "\n\n")
+        styles[name] = (system, turns)
+    return styles
+
+
+STYLES = load_prompts()
+
+
+def wrap(text, vocabulary):
+    """The user message, as the app's CleanupPrompt.wrap builds it."""
+    vocab = ""
+    if vocabulary:
+        vocab = ("<vocabulary>\nThe user's own words. When the text contains one of these, or something that "
+                 "sounds like one, spell it exactly as written here:\n" + ", ".join(vocabulary) + "\n</vocabulary>\n\n")
+    return vocab + "<text>\n" + text + "\n</text>"
+
+
+class Limiter:
+    """Per-address token bucket plus a daily count. In memory: a restart forgives everyone."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.buckets = {}  # addr -> [tokens, last, day, count]
+
+    def allow(self, addr):
+        now = time.time()
+        day = int(now // 86400)
+        with self.lock:
+            if len(self.buckets) > 50000:
+                self.buckets.clear()
+            b = self.buckets.setdefault(addr, [PER_MINUTE, now, day, 0])
+            b[0] = min(PER_MINUTE, b[0] + (now - b[1]) * PER_MINUTE / 60.0)
+            b[1] = now
+            if b[2] != day:
+                b[2], b[3] = day, 0
+            if b[0] < 1 or b[3] >= PER_DAY:
+                return False
+            b[0] -= 1
+            b[3] += 1
+            return True
+
+
+limiter = Limiter()
+slots = threading.BoundedSemaphore(CONCURRENT)
+
+
+def log(**fields):
+    print(time.strftime("%Y-%m-%dT%H:%M:%S ") + " ".join(f"{k}={v}" for k, v in fields.items()), flush=True)
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "LarkBoardCloud/1"
+    sys_version = ""
+
+    def log_message(self, *args):  # the default logs every request line; we log our own, without text
+        pass
+
+    def reply(self, code, body):
+        data = json.dumps(body).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def client(self):
+        # Apache appends the caller to X-Forwarded-For; only its last entry can be trusted.
+        fwd = self.headers.get("X-Forwarded-For", "")
+        return fwd.split(",")[-1].strip() or self.client_address[0]
+
+    def do_GET(self):
+        if self.path == "/v1/health":
+            return self.reply(200, {"ok": True, "styles": sorted(STYLES)})
+        self.reply(404, {"error": "not_found"})
+
+    def do_POST(self):
+        if self.path != "/v1/cleanup":
+            return self.reply(404, {"error": "not_found"})
+        started = time.time()
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            length = -1
+        if length <= 0 or length > MAX_BODY:
+            return self.reply(413, {"error": "too_large"})
+        try:
+            req = json.loads(self.rfile.read(length))
+            style = req["style"]
+            text = req["text"]
+            vocabulary = req.get("vocabulary") or []
+            assert isinstance(style, str) and isinstance(text, str) and isinstance(vocabulary, list)
+            assert all(isinstance(w, str) for w in vocabulary)
+        except Exception:
+            return self.reply(400, {"error": "bad_request"})
+        text = text.strip()
+        vocabulary = [w.strip() for w in vocabulary if w.strip()][:MAX_VOCAB_WORDS]
+        if style not in STYLES:
+            return self.reply(400, {"error": "unknown_style"})
+        if not text or len(text) > MAX_TEXT or sum(len(w) for w in vocabulary) > MAX_VOCAB_CHARS:
+            return self.reply(413, {"error": "too_large"})
+        if not limiter.allow(self.client()):
+            log(style=style, chars=len(text), result="rate_limited")
+            return self.reply(429, {"error": "rate_limited"})
+        if not slots.acquire(timeout=QUEUE_WAIT):
+            log(style=style, chars=len(text), result="busy")
+            return self.reply(503, {"error": "busy"})
+        try:
+            system, turns = STYLES[style]
+            body = {
+                "model": MODEL,
+                "stream": False,
+                "messages": [{"role": "system", "content": system}] + turns +
+                            [{"role": "user", "content": wrap(text, vocabulary)}],
+                # Output is about as long as the input (dialects up to half again): ~4 characters a token.
+                "options": {"temperature": 0, "num_predict": min(1600, int(len(text) / 4 * 2) + 64)},
+            }
+            r = urllib.request.Request(OLLAMA + "/api/chat", json.dumps(body).encode(),
+                                       {"Content-Type": "application/json"})
+            with urllib.request.urlopen(r, timeout=OLLAMA_TIMEOUT) as resp:
+                out = json.load(resp)["message"]["content"].strip()
+        except (urllib.error.URLError, TimeoutError, OSError, KeyError, ValueError) as e:
+            log(style=style, chars=len(text), ms=int((time.time() - started) * 1000), result="upstream_" + type(e).__name__)
+            return self.reply(502, {"error": "unavailable"})
+        finally:
+            slots.release()
+        log(style=style, chars=len(text), out=len(out), ms=int((time.time() - started) * 1000), result="ok")
+        if not out:
+            return self.reply(502, {"error": "empty"})
+        self.reply(200, {"text": out})
+
+
+def main():
+    host, port = LISTEN.rsplit(":", 1)
+    srv = ThreadingHTTPServer((host, int(port)), Handler)
+    srv.daemon_threads = True
+    log(listening=LISTEN, model=MODEL, styles=len(STYLES))
+    srv.serve_forever()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

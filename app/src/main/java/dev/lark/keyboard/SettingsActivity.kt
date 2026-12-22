@@ -100,7 +100,7 @@ private const val SOURCE_URL = "https://github.com/slackin/LarkBoard"
 private const val CONSOLE_URL = "https://console.anthropic.com/settings/keys"
 
 /** The engine cards' order on the settings screen, and the list position of the first one. */
-private val ORDER = listOf(Engine.GEMMA, Engine.NANO, Engine.CLAUDE)
+private val ORDER = listOf(Engine.CLOUD, Engine.GEMMA, Engine.NANO, Engine.CLAUDE)
 private const val ENGINE_ITEM = 5
 
 /** Setup and settings, in Material 3 with the phone's own colors. */
@@ -241,7 +241,7 @@ class SettingsActivity : ComponentActivity() {
                         gemma.startDownload(); gemmaProgress = gemma.progress()
                     }
                     Engine.NANO -> if (nanoStatus == FeatureStatus.DOWNLOADABLE) downloadNano()
-                    Engine.CLAUDE -> Unit
+                    Engine.CLAUDE, Engine.CLOUD -> Unit
                 }
                 // Show the chosen engine's card: its download, or Claude's key field.
                 scope.launch { list.animateScrollToItem(ENGINE_ITEM + ORDER.indexOf(choice)) }
@@ -284,6 +284,7 @@ class SettingsActivity : ComponentActivity() {
                 item { SectionTitle("Cleanup") }
                 item { CleanupSwitchCard() }
                 // ORDER, starting at item ENGINE_ITEM.
+                item { CloudCard() }
                 item { GemmaCard() }
                 item { NanoCard() }
                 item { ClaudeCard() }
@@ -488,7 +489,7 @@ class SettingsActivity : ComponentActivity() {
             gemmaReady -> "Downloaded (${gemma.file.length() / 1_000_000} MB). Runs on this phone; nothing leaves it."
             else -> "Needs a one-time 2.5 GB download. Best on Wi-Fi."
         }
-        EngineCard(Engine.GEMMA, R.drawable.ic_phone_ai, "Gemma 4", "Free · On-device · Works on most phones", status, badge = "Recommended") {
+        EngineCard(Engine.GEMMA, R.drawable.ic_phone_ai, "Gemma 4", "Free · On-device · Works on most phones", status, badge = "Most private") {
             Spacer(Modifier.height(8.dp))
             when {
                 progress != null -> {
@@ -544,6 +545,21 @@ class SettingsActivity : ComponentActivity() {
                     Spacer(Modifier.width(8.dp))
                     Text("Download")
                 }
+            }
+        }
+    }
+
+    @Composable
+    private fun CloudCard() {
+        EngineCard(
+            Engine.CLOUD, R.drawable.ic_cloud, "LarkBoard Cloud", "Free while in beta · Cloud · Nothing to download",
+            "Runs on LarkBoard's own server. What you dictate is sent there to be cleaned up, and isn't kept.",
+            badge = "Easiest",
+        ) {
+            TextButton(onClick = { openUrl(SITE + "privacy/#cloud") }) {
+                Text("How your text is handled")
+                Spacer(Modifier.width(6.dp))
+                Icon(painterResource(R.drawable.ic_open), null, Modifier.size(16.dp))
             }
         }
     }
@@ -661,7 +677,8 @@ class SettingsActivity : ComponentActivity() {
     /** First run: pick the engine that cleans up dictation. Can't be dismissed without a choice. */
     @Composable
     private fun EngineChooser(onChoose: (Engine) -> Unit) {
-        var choice by remember { mutableStateOf(Engine.GEMMA) }
+        // LarkBoard Cloud is one tap: nothing to download, no key.
+        var choice by remember { mutableStateOf(Engine.CLOUD) }
         AlertDialog(
             onDismissRequest = {},
             properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
@@ -675,7 +692,12 @@ class SettingsActivity : ComponentActivity() {
                     )
                     Spacer(Modifier.height(12.dp))
                     ChooserOption(
-                        choice == Engine.GEMMA, true, "Gemma 4", "Recommended",
+                        choice == Engine.CLOUD, true, "LarkBoard Cloud", "Easiest",
+                        "Works right away: nothing to download, no key. Free while LarkBoard is in beta. " +
+                            "What you dictate is sent to LarkBoard's server to be cleaned up, and isn't kept.",
+                    ) { choice = Engine.CLOUD }
+                    ChooserOption(
+                        choice == Engine.GEMMA, true, "Gemma 4", "Most private",
                         if (gemmaReady) "Free and private, on your phone. Already downloaded."
                         else "Free and private, on your phone. Needs a one-time 2.5 GB download; Wi-Fi is best.",
                     ) { choice = Engine.GEMMA }
@@ -700,6 +722,7 @@ class SettingsActivity : ComponentActivity() {
                             Engine.GEMMA -> if (gemmaReady) "Use Gemma" else "Download Gemma"
                             Engine.NANO -> if (nanoStatus == FeatureStatus.DOWNLOADABLE) "Download Nano" else "Use Gemini Nano"
                             Engine.CLAUDE -> "Use Claude"
+                            Engine.CLOUD -> "Use LarkBoard Cloud"
                         },
                     )
                 }

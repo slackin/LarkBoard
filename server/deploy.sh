@@ -1,0 +1,29 @@
+#!/bin/sh
+# Deploy LarkBoard Cloud to the home router (router.int.pugbot.net, 10.42.1.1): the gateway, the
+# prompts exported from the app, the OpenRC service and the Apache site. Safe to re-run.
+#
+# The public name larkboard.slack.pugbot.net is a CNAME to slack.pugbot.net (the record that follows
+# the home IP) in the pugbot.net zone on 10.10.0.4. The router's Shorewall already accepts 443 from
+# the internet; nothing else is opened. Ollama on Blue AI (10.42.1.53:11434) stays LAN-only.
+set -eu
+cd "$(dirname "$0")/.."
+HOST=root@10.42.1.1
+DEST=/opt/larkboard-cloud
+
+./gradlew -q :app:testDebugUnitTest --tests dev.lark.keyboard.CloudPromptExport
+test -s app/build/cloud/prompts.json
+
+ssh "$HOST" "id larkboard >/dev/null 2>&1 || useradd --system --no-create-home --home-dir $DEST --shell /sbin/nologin larkboard; install -d -m 755 $DEST"
+scp -q server/gateway.py app/build/cloud/prompts.json "$HOST:$DEST/"
+scp -q server/larkboard-cloud.initd "$HOST:/etc/init.d/larkboard-cloud"
+scp -q server/larkboard-cloud.logrotate "$HOST:/etc/logrotate.d/larkboard-cloud"
+scp -q server/larkboard_cloud.conf "$HOST:/etc/apache2/vhosts.d/larkboard_cloud.conf"
+ssh "$HOST" "set -e
+  chmod 644 $DEST/gateway.py $DEST/prompts.json /etc/logrotate.d/larkboard-cloud /etc/apache2/vhosts.d/larkboard_cloud.conf
+  chmod 755 /etc/init.d/larkboard-cloud
+  rc-update add larkboard-cloud default >/dev/null 2>&1 || true
+  rc-service larkboard-cloud restart
+  apache2ctl configtest
+  rc-service apache2 reload"
+sleep 2
+curl -s -m 10 https://larkboard.slack.pugbot.net/v1/health; echo

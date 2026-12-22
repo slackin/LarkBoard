@@ -32,8 +32,9 @@ enum class Style(val label: String) {
 
 class RefineException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
-/** The engines Lark can clean dictation with. */
+/** The engines LarkBoard can clean dictation with. */
 enum class Engine(val label: String) {
+    CLOUD("LarkBoard Cloud"),
     NANO("Gemini Nano (on-device)"),
     GEMMA("Gemma (on-device)"),
     CLAUDE("Claude (cloud)"),
@@ -46,6 +47,7 @@ class Refiners(context: Context, private val prefs: Prefs) {
     private val gemmaLazy = lazy { GemmaRefiner(GemmaModel(app)) }
     val gemma by gemmaLazy
     val claude by lazy { ClaudeRefiner(prefs) }
+    val cloud by lazy { CloudRefiner(app) }
 
     fun current(): Refiner = when (prefs.engine) {
         // Nano refuses to run unless Lark is the foreground app; see ForegroundShim.
@@ -55,6 +57,7 @@ class Refiners(context: Context, private val prefs: Prefs) {
         }
         Engine.GEMMA -> gemma
         Engine.CLAUDE -> claude
+        Engine.CLOUD -> cloud
     }
 
     /** Start loading the selected on-device model so the first cleanup is quicker. */
@@ -65,6 +68,7 @@ class Refiners(context: Context, private val prefs: Prefs) {
             Engine.NANO -> nano.warmUp()
             Engine.GEMMA -> gemma.warmUp()
             Engine.CLAUDE -> Unit
+            Engine.CLOUD -> cloud.refreshConfig()
         }
     }
 
