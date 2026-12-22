@@ -5,7 +5,7 @@
 # Phones need no update. Blue AI is shared and holds one large model at a time: changing the model
 # here pushes the old one out of memory for any other app using it.
 
-LARK_MODEL="gemma4:12b-64k"
+LARK_MODEL="qwen3:8b-32k"
 LARK_OLLAMA="http://10.42.1.53:11434"
 # Keep the model loaded: -1 is forever (sent with every request), or e.g. 30m; empty for Ollama's default.
 LARK_KEEP_ALIVE="-1"
