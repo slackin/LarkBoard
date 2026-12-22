@@ -38,6 +38,14 @@ enum class Engine(val label: String) {
     NANO("Gemini Nano (on-device)"),
     GEMMA("Gemma (on-device)"),
     CLAUDE("Claude (cloud)"),
+    /** The user's own Ollama server. */
+    OLLAMA("Your Ollama server"),
+    /** The user's own OpenAI-compatible server (OpenAI, LM Studio, vLLM, llama.cpp, OpenRouter…). */
+    OPENAI("OpenAI-compatible server"),
+    ;
+
+    /** Shown in settings only with "Advanced engines" on. */
+    val isAdvanced: Boolean get() = this == CLAUDE || this == OLLAMA || this == OPENAI
 }
 
 /** Holds one refiner per engine for the life of the process; the on-device ones are expensive to start. */
@@ -48,6 +56,8 @@ class Refiners(context: Context, private val prefs: Prefs) {
     val gemma by gemmaLazy
     val claude by lazy { ClaudeRefiner(prefs) }
     val cloud by lazy { CloudRefiner(app) }
+    val ollama by lazy { OllamaRefiner(prefs) }
+    val openai by lazy { OpenAiRefiner(prefs) }
 
     fun current(): Refiner = when (prefs.engine) {
         // Nano refuses to run unless Lark is the foreground app; see ForegroundShim.
@@ -58,6 +68,8 @@ class Refiners(context: Context, private val prefs: Prefs) {
         Engine.GEMMA -> gemma
         Engine.CLAUDE -> claude
         Engine.CLOUD -> cloud
+        Engine.OLLAMA -> ollama
+        Engine.OPENAI -> openai
     }
 
     /** Start loading the selected on-device model so the first cleanup is quicker. */
@@ -69,6 +81,8 @@ class Refiners(context: Context, private val prefs: Prefs) {
             Engine.GEMMA -> gemma.warmUp()
             Engine.CLAUDE -> Unit
             Engine.CLOUD -> cloud.refreshConfig()
+            Engine.OLLAMA -> ollama.warmUp()
+            Engine.OPENAI -> Unit
         }
     }
 
@@ -212,6 +226,31 @@ object CleanupPrompt {
         "hey bestie can u grab milk on the way home?? ill be back around 6 fr 🙏",
     )
 
+    /**
+     * The whole conversation for a chat API (Ollama, OpenAI-compatible servers): the system prompt,
+     * then its examples as separate user/assistant turns, then [text]. Mid-size open models follow
+     * examples far better as turns than inside the system prompt. Same as LarkBoard Cloud's gateway.
+     */
+    fun chat(style: Style, text: String, vocabulary: List<String> = emptyList()): List<Pair<String, String>> {
+        var system = system(style)
+        val turns = mutableListOf<Pair<String, String>>()
+        val block = EXAMPLES.find(system)
+        if (block != null) {
+            val lines = block.groupValues[2].trim().lines().map { it.trim() }.filter { it.isNotEmpty() }
+            for (i in 0 until lines.size - 1 step 2) {
+                val q = lines[i]
+                if (q.startsWith("<text>") && q.endsWith("</text>")) {
+                    turns += "user" to "<text>\n${q.removePrefix("<text>").removeSuffix("</text>")}\n</text>"
+                    turns += "assistant" to lines[i + 1]
+                }
+            }
+            if (turns.isNotEmpty()) system = system.replace(block.value, "\n\n")
+        }
+        return listOf("system" to system) + turns + ("user" to wrap(text, vocabulary))
+    }
+
+    private val EXAMPLES = Regex("""\n(Examples?):\n(.*?)\n\n""", RegexOption.DOT_MATCHES_ALL)
+
     /** The user message. The personal dictionary rides here, not in the system prompt, so that stays cacheable. */
     fun wrap(text: String, vocabulary: List<String> = emptyList()): String {
         val vocab = if (vocabulary.isEmpty()) "" else
@@ -231,12 +270,16 @@ object CleanupPrompt {
         RegexOption.IGNORE_CASE,
     )
 
+    private val THINKING = Regex("""^<think>.*?</think>""", RegexOption.DOT_MATCHES_ALL)
+
     /** Small on-device models sometimes echo the tags or add a lead-in; strip those. */
     fun tidy(output: String): String {
         var text = output.trim()
             .removePrefix("<text>").removeSuffix("</text>")
             .removePrefix("<transcript>").removeSuffix("</transcript>")
             .trim()
+        // Reasoning models on some servers put their thinking inline.
+        text = text.replace(THINKING, "").trim()
         text = text.replace(LEAD_IN, "").trim()
         if (text.length >= 2 && text.first() == '"' && text.last() == '"') text = text.substring(1, text.length - 1).trim()
         return text

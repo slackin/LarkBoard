@@ -34,7 +34,8 @@
       <li>If you choose the <b>LarkBoard Cloud</b> engine, the text you dictate is sent to our server to be
         cleaned up, and sent straight back. We don't store it, log it, read it or use it to train anything.</li>
       <li>With the Gemma or Gemini Nano engine, the cleanup happens on your phone, and the text doesn't leave it.</li>
-      <li>If you choose the Claude engine, the text you dictate is sent to Anthropic using your own API key.</li>
+      <li>If you choose the Claude engine, the text you dictate is sent to Anthropic using your own API key.
+        If you connect your own Ollama or OpenAI-compatible server, it goes only to that server.</li>
       <li>No ads, no accounts, no tracking, and nothing is sold.</li>
     </ul>
   </div>
@@ -72,6 +73,12 @@
       over an encrypted connection, using the API key you entered. Anthropic handles it under
       <a href="https://www.anthropic.com/legal/privacy">its privacy policy</a> and the terms of your
       Anthropic account. It never passes through us.</li>
+    <li><b>Your own server</b> (Ollama, or an OpenAI-compatible server such as LM Studio, vLLM, OpenRouter
+      or OpenAI): the text, and the words in your personal dictionary, are sent to the server address you
+      entered, with the API key you entered if any, and nowhere else. It never passes through us. That
+      server, and whoever runs it, handles the text under their own terms. If the address starts with
+      <code>http://</code> rather than <code>https://</code>, the connection isn't encrypted; the app warns
+      you when such an address is outside your own network.</li>
   </ul>
   <p>If you turn AI cleanup off, nothing is cleaned up or sent anywhere: your words go in exactly as heard.</p>
 
@@ -101,15 +108,16 @@
   <h2>What you type</h2>
   <p>Like every keyboard, LarkBoard can see what you type in the apps you use. Android warns you about this
     when you turn on any keyboard. LarkBoard doesn't store, log or send what you type. The only text that
-    leaves your phone is dictated text cleaned up by the LarkBoard Cloud or Claude engine, if you chose
-    one of them, as above.</p>
+    leaves your phone is dictated text cleaned up by LarkBoard Cloud, Claude or your own server, if you
+    chose one of them, as above.</p>
   <p>In password fields, the microphone is turned off, and LarkBoard never offers to add a selected word
     to your dictionary.</p>
 
   <h2>What's stored on your phone</h2>
   <ul>
-    <li><b>Your settings,</b> including your Anthropic API key if you use Claude. These are stored
-      encrypted, and your API key is only ever sent to Anthropic.</li>
+    <li><b>Your settings,</b> including your Anthropic API key if you use Claude, and the address, model
+      and key of your own server if you connect one. These are stored encrypted; a key is only ever sent
+      to the service it's for.</li>
     <li><b>Your personal dictionary:</b> words you've added, and the ways the recognizer misheard them.</li>
     <li><b>The Gemma model,</b> if you download it (about 2.5&nbsp;GB).</li>
   </ul>

@@ -729,6 +729,8 @@ class LarkImeService : InputMethodService() {
         passwordField -> "Password field: voice is off."
         !prefs.refineEnabled -> "Tap the mic and speak. (AI cleanup is off.)"
         prefs.engine == Engine.CLAUDE && prefs.apiKey.isBlank() -> "Add your API key in LarkBoard settings to use Claude."
+        prefs.engine == Engine.OLLAMA && prefs.ollamaModel.isBlank() -> "Set up your Ollama server in LarkBoard settings."
+        prefs.engine == Engine.OPENAI && prefs.openaiModel.isBlank() -> "Set up your server in LarkBoard settings."
         else -> "Tap the mic and speak."
     }
 

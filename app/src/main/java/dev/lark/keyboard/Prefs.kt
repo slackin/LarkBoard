@@ -42,6 +42,30 @@ class Prefs(context: Context) {
         get() = prefs.getBoolean(KEY_REFINE, true)
         set(value) = prefs.edit().putBoolean(KEY_REFINE, value).apply()
 
+    /** The user's own Ollama server ("http://192.168.1.20:11434") and the model picked from its list. */
+    var ollamaUrl: String
+        get() = prefs.getString(KEY_OLLAMA_URL, "") ?: ""
+        set(value) = prefs.edit().putString(KEY_OLLAMA_URL, value.trim()).apply()
+    var ollamaModel: String
+        get() = prefs.getString(KEY_OLLAMA_MODEL, "") ?: ""
+        set(value) = prefs.edit().putString(KEY_OLLAMA_MODEL, value).apply()
+
+    /** The user's own OpenAI-compatible server (its base URL, ending in /v1), its key if it needs one, and the model. */
+    var openaiUrl: String
+        get() = prefs.getString(KEY_OPENAI_URL, "") ?: ""
+        set(value) = prefs.edit().putString(KEY_OPENAI_URL, value.trim()).apply()
+    var openaiKey: String
+        get() = prefs.getString(KEY_OPENAI_KEY, "") ?: ""
+        set(value) = prefs.edit().putString(KEY_OPENAI_KEY, value.trim()).apply()
+    var openaiModel: String
+        get() = prefs.getString(KEY_OPENAI_MODEL, "") ?: ""
+        set(value) = prefs.edit().putString(KEY_OPENAI_MODEL, value).apply()
+
+    /** Settings shows Claude and the user's own servers only with this on (or while one is selected). */
+    var showAdvanced: Boolean
+        get() = prefs.getBoolean(KEY_ADVANCED, false)
+        set(value) = prefs.edit().putBoolean(KEY_ADVANCED, value).apply()
+
     /** Light or dark for the keyboard and this app; SYSTEM follows the phone. */
     var theme: ThemeMode
         get() = prefs.getString(KEY_THEME, null)?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() }
@@ -55,6 +79,12 @@ class Prefs(context: Context) {
         private const val KEY_REFINE = "refine_enabled"
         private const val KEY_ENGINE = "engine"
         private const val KEY_THEME = "theme"
+        private const val KEY_OLLAMA_URL = "ollama_url"
+        private const val KEY_OLLAMA_MODEL = "ollama_model"
+        private const val KEY_OPENAI_URL = "openai_url"
+        private const val KEY_OPENAI_KEY = "openai_key"
+        private const val KEY_OPENAI_MODEL = "openai_model"
+        private const val KEY_ADVANCED = "show_advanced"
     }
 }
 

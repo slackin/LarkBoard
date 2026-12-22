@@ -36,6 +36,8 @@ class DebugRefineReceiver : BroadcastReceiver() {
                     Engine.GEMMA -> refiners.gemma
                     Engine.CLAUDE -> refiners.claude
                     Engine.CLOUD -> refiners.cloud.also { it.refreshConfig() }
+                    Engine.OLLAMA -> refiners.ollama
+                    Engine.OPENAI -> refiners.openai
                 }
                 val style = intent.getStringExtra("style")?.let { Style.valueOf(it) } ?: Style.BASIC
                 Log.i(TAG, "ENGINE: $engine, STYLE: $style")

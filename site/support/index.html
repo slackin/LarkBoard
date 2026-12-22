@@ -96,6 +96,21 @@
     <li><b>Claude</b>: the best wording, in the cloud. You need your own Anthropic API key from
       <a href="https://console.anthropic.com/">console.anthropic.com</a>. Paste it in and tap <b>Save</b>.</li>
   </ul>
+  <h3 id="advanced">Advanced engines</h3>
+  <p>Turn on <b>Advanced engines</b> under Cleanup to see three more:</p>
+  <ul>
+    <li><b>Claude</b>, with your own Anthropic API key, as above.</li>
+    <li><b>Your Ollama server:</b> type its address (for example <code>192.168.1.20</code>; LarkBoard adds
+      <code>http://</code> and Ollama's port 11434 if you leave them out) and tap <b>Connect</b>. Pick a
+      model from the list. Your phone has to be able to reach the server, so on your home network, or
+      through a VPN or a public address.</li>
+    <li><b>OpenAI-compatible server:</b> OpenAI, OpenRouter, LM Studio, vLLM, llama.cpp's server and
+      others. Type its address (such as <code>https://api.openai.com/v1</code> or
+      <code>192.168.1.20:1234</code>), add its API key if it needs one, tap <b>Connect</b> and pick a model.</li>
+  </ul>
+  <p>With your own server, what you dictate goes only to that server. Mid-size models (7 to 14 billion
+    parameters, such as Mistral Nemo, Llama 3.1 8B or Qwen) work well and answer in about a second on a
+    decent GPU; reasoning (“thinking”) models are asked not to think, so they answer quickly.</p>
   <p>Then tap the <b>Try it</b> box, tap the mic on the keyboard, and say something.</p>
 
   <h2 id="use">4. Use it</h2>
@@ -129,6 +144,10 @@
     <b>Grammar</b> or <b>Pro</b> to try again. If it keeps happening, or you're often offline, pick Gemma,
     which works without a connection. “Limit reached” means a lot of requests came from your network in a
     short time; wait a minute.</p>
+  <h3>“Couldn't reach your server”</h3>
+  <p>Your phone can't connect to the Ollama or OpenAI-compatible server you set up. Check the address, that
+    the server is running, and that your phone is on a network that can reach it. Ollama only accepts
+    connections from the computer it runs on unless you start it with <code>OLLAMA_HOST=0.0.0.0</code>.</p>
   <h3>“The Gemma model isn't downloaded yet”</h3>
   <p>Open the LarkBoard app, find <b>Gemma</b> under Cleanup, and tap <b>Download (2.5 GB)</b>.</p>
   <h3>“Not available on this phone”</h3>

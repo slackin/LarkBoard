@@ -66,6 +66,15 @@ prompt. If the AI step fails, the raw transcript is inserted and the error is sh
   - **Gemma** (`GemmaRefiner.kt`): Gemma 4 E2B (`gemma-4-E2B-it.litertlm`, Apache-2.0,
     ungated on Hugging Face, ~2.5 GB) run with LiteRT-LM, GPU first, CPU fallback.
     Downloaded with `DownloadManager` into the app's external files dir.
+  - **Your Ollama server / OpenAI-compatible server** (`ServerRefiners.kt`): the user types an
+    address (`ServerAddress` fills in http:// and Ollama's port, or finds `/v1`), taps Connect, and
+    picks from the server's model list (`/api/tags`, `/models`; embedders etc. left out). Requests use
+    `CleanupPrompt.chat` (examples as chat turns, like the Cloud gateway), temperature 0, Ollama with
+    `think: false`. Cleartext http is allowed app-wide for home servers (`network_security_config.xml`);
+    settings warns for http outside private ranges. Test against Blue AI with `mistral-nemo-12k` only.
+  - Settings shows Cloud, Gemma and Nano; Claude and the two server engines appear under the
+    "Advanced engines" switch (`Prefs.showAdvanced`, forced on while one is selected). The first-run
+    chooser offers only the three.
   - **Claude** (`ClaudeRefiner.kt`): Anthropic Java SDK, beta messages endpoint, model
     `claude-opus-5-5` at effort LOW, server-side refusal fallbacks on. Needs the user's API key.
 - Personal dictionary (`Dictionary.kt`): words spelled the user's way plus the mishearings

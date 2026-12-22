@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Plain http is allowed so people can use their own Ollama or OpenAI-compatible server on their
+     home network, which usually has no certificate. LarkBoard's own connections (LarkBoard Cloud,
+     Anthropic, Hugging Face, the website) are all https regardless. Settings warns when an http
+     address is outside the user's own network. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

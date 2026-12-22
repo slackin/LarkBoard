@@ -48,6 +48,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -126,6 +128,8 @@ class SettingsActivity : ComponentActivity() {
     private var gemmaProgress by mutableStateOf<Pair<Long, Long>?>(null)
     private var words by mutableStateOf<List<Dictionary.Entry>>(emptyList())
     private var theme by mutableStateOf(ThemeMode.SYSTEM)
+    /** Claude and the user's own servers are shown with this on, or while one of them is selected. */
+    private var showAdvanced by mutableStateOf(false)
     /** First run: the engine chooser is open until the user picks one. */
     private var choosingEngine by mutableStateOf(false)
 
@@ -146,6 +150,7 @@ class SettingsActivity : ComponentActivity() {
         engine = prefs.engine
         refineEnabled = prefs.refineEnabled
         theme = prefs.theme
+        showAdvanced = prefs.showAdvanced
         choosingEngine = !prefs.engineChosen
         setContent {
             val dark = theme.isDark(isSystemInDarkTheme())
@@ -241,7 +246,7 @@ class SettingsActivity : ComponentActivity() {
                         gemma.startDownload(); gemmaProgress = gemma.progress()
                     }
                     Engine.NANO -> if (nanoStatus == FeatureStatus.DOWNLOADABLE) downloadNano()
-                    Engine.CLAUDE, Engine.CLOUD -> Unit
+                    else -> Unit
                 }
                 // Show the chosen engine's card: its download, or Claude's key field.
                 scope.launch { list.animateScrollToItem(ENGINE_ITEM + ORDER.indexOf(choice)) }
@@ -287,7 +292,12 @@ class SettingsActivity : ComponentActivity() {
                 item { CloudCard() }
                 item { GemmaCard() }
                 item { NanoCard() }
-                item { ClaudeCard() }
+                item { AdvancedSwitchCard() }
+                if (showAdvanced || engine.isAdvanced) {
+                    item { ClaudeCard() }
+                    item { OllamaCard() }
+                    item { OpenAiCard() }
+                }
                 item { SectionTitle("Personal dictionary") }
                 item { DictionaryCard() }
                 item { SectionTitle("Appearance") }
@@ -565,6 +575,178 @@ class SettingsActivity : ComponentActivity() {
     }
 
     @Composable
+    private fun AdvancedSwitchCard() {
+        val shown = showAdvanced || engine.isAdvanced
+        // While Claude or a server of the user's is in use, its card stays: switching off would hide the selection.
+        val locked = engine.isAdvanced
+        fun toggle(on: Boolean) {
+            if (locked) return
+            showAdvanced = on; prefs.showAdvanced = on
+        }
+        Card(Modifier.fillMaxWidth()) {
+            Row(
+                Modifier.clickable(enabled = !locked) { toggle(!shown) }.padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("Advanced engines", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                    Text(
+                        if (locked) "Claude, or your own Ollama or OpenAI-compatible server. Pick another engine above to hide these."
+                        else "Claude, or your own Ollama or OpenAI-compatible server.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                Switch(checked = shown, enabled = !locked, onCheckedChange = { toggle(it) })
+            }
+        }
+    }
+
+    @Composable
+    private fun OllamaCard() {
+        val model = remember { mutableStateOf(prefs.ollamaModel) }
+        val url = remember { mutableStateOf(prefs.ollamaUrl) }
+        EngineCard(
+            Engine.OLLAMA, R.drawable.ic_server, "Your Ollama server", "Your own server · Free",
+            serverStatus(model.value, url.value, "Enter your Ollama server's address, then pick a model."),
+        ) {
+            AnimatedVisibility(engine == Engine.OLLAMA && refineEnabled) {
+                ServerSetup(
+                    savedUrl = url.value, savedModel = model.value,
+                    placeholder = "192.168.1.20 or http://myserver:11434",
+                    connect = { address, _ ->
+                        val base = ServerAddress.ollama(address)
+                        base to OllamaRefiner.models(base)
+                    },
+                    onConnected = { base, _ -> prefs.ollamaUrl = base; url.value = base },
+                    onModel = { prefs.ollamaModel = it; model.value = it },
+                )
+            }
+        }
+    }
+
+    @Composable
+    private fun OpenAiCard() {
+        val model = remember { mutableStateOf(prefs.openaiModel) }
+        val url = remember { mutableStateOf(prefs.openaiUrl) }
+        EngineCard(
+            Engine.OPENAI, R.drawable.ic_server, "OpenAI-compatible server", "OpenAI, LM Studio, vLLM, OpenRouter…",
+            serverStatus(model.value, url.value, "Enter the server's address (and its API key, if it needs one), then pick a model."),
+        ) {
+            AnimatedVisibility(engine == Engine.OPENAI && refineEnabled) {
+                ServerSetup(
+                    savedUrl = url.value, savedModel = model.value,
+                    placeholder = "https://api.openai.com/v1 or 192.168.1.20:1234",
+                    savedKey = prefs.openaiKey,
+                    connect = { address, key -> OpenAiRefiner.models(address, key) },
+                    onConnected = { base, key -> prefs.openaiUrl = base; prefs.openaiKey = key; url.value = base },
+                    onModel = { prefs.openaiModel = it; model.value = it },
+                )
+            }
+        }
+    }
+
+    private fun serverStatus(model: String, url: String, unset: String): String =
+        if (model.isBlank() || url.isBlank()) unset
+        else "Using $model on ${runCatching { java.net.URI(url).host }.getOrNull() ?: url}. What you dictate goes only to this server."
+
+    /**
+     * The address (and key) of the user's own server, a Connect button that asks it for its
+     * models, and a menu to pick one. [savedKey] null means the server type takes no key.
+     */
+    @Composable
+    private fun ServerSetup(
+        savedUrl: String,
+        savedModel: String,
+        placeholder: String,
+        savedKey: String? = null,
+        connect: suspend (address: String, key: String) -> Pair<String, List<String>>,
+        onConnected: (base: String, key: String) -> Unit,
+        onModel: (String) -> Unit,
+    ) {
+        var address by remember { mutableStateOf(savedUrl) }
+        var key by remember { mutableStateOf(savedKey.orEmpty()) }
+        var models by remember { mutableStateOf<List<String>?>(null) }
+        var busy by remember { mutableStateOf(false) }
+        var error by remember { mutableStateOf<String?>(null) }
+        var menuOpen by remember { mutableStateOf(false) }
+        val scope = rememberCoroutineScope()
+        fun doConnect() {
+            if (address.isBlank() || busy) return
+            busy = true; error = null
+            scope.launch {
+                try {
+                    val (base, found) = connect(address, key)
+                    onConnected(base, key)
+                    address = base
+                    models = found
+                    when {
+                        found.isEmpty() -> error = "Connected, but the server has no models that can write text."
+                        // One model, or none picked yet and the saved one is gone: nothing to choose.
+                        found.size == 1 -> onModel(found.first())
+                        savedModel.isNotBlank() && savedModel !in found -> { onModel(""); menuOpen = true }
+                        savedModel.isBlank() -> menuOpen = true
+                    }
+                } catch (e: RefineException) {
+                    error = e.message
+                } finally {
+                    busy = false
+                }
+            }
+        }
+        // Coming back to a configured server: list its models again, so the menu is ready.
+        LaunchedEffect(Unit) { if (savedUrl.isNotBlank() && models == null) doConnect() }
+        Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(
+                value = address, onValueChange = { address = it; models = null; error = null },
+                label = { Text("Server address") }, placeholder = { Text(placeholder) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
+                keyboardActions = KeyboardActions(onGo = { doConnect() }),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            if (savedKey != null) {
+                OutlinedTextField(
+                    value = key, onValueChange = { key = it; models = null },
+                    label = { Text("API key (if it needs one)") },
+                    singleLine = true, visualTransformation = PasswordVisualTransformation(),
+                    // A secret: no mic, no dictionary, no learning.
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Button(onClick = { doConnect() }, enabled = address.isNotBlank() && !busy) {
+                    Text(if (busy) "Connecting…" else if (models != null) "Refresh models" else "Connect")
+                }
+            }
+            error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+            val list = models
+            if (list != null && list.isNotEmpty()) {
+                Box {
+                    OutlinedButton(onClick = { menuOpen = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text(savedModel.ifBlank { "Pick a model" }, modifier = Modifier.weight(1f))
+                        Text("▾")
+                    }
+                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        list.forEach { m ->
+                            DropdownMenuItem(text = { Text(m) }, onClick = { onModel(m); menuOpen = false })
+                        }
+                    }
+                }
+            }
+            if (ServerAddress.isPlainHttpOutside(address)) {
+                Text(
+                    "This address isn't encrypted (http) and isn't on your home network, so what you dictate could be read on the way. Use https if you can.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+        }
+    }
+
+    @Composable
     private fun ClaudeCard() {
         var key by remember { mutableStateOf(prefs.apiKey) }
         var model by remember { mutableStateOf(prefs.model) }
@@ -709,10 +891,12 @@ class SettingsActivity : ComponentActivity() {
                             else -> "Free and private, built into this phone. The keyboard may briefly hide in Chrome."
                         },
                     ) { choice = Engine.NANO }
-                    ChooserOption(
-                        choice == Engine.CLAUDE, true, "Claude", null,
-                        "The best wording, in the cloud. Needs your own Anthropic API key; what you dictate is sent to Anthropic.",
-                    ) { choice = Engine.CLAUDE }
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "Want Claude, or your own Ollama or OpenAI-compatible server? Turn on Advanced engines in settings.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             },
             confirmButton = {
@@ -721,8 +905,8 @@ class SettingsActivity : ComponentActivity() {
                         when (choice) {
                             Engine.GEMMA -> if (gemmaReady) "Use Gemma" else "Download Gemma"
                             Engine.NANO -> if (nanoStatus == FeatureStatus.DOWNLOADABLE) "Download Nano" else "Use Gemini Nano"
-                            Engine.CLAUDE -> "Use Claude"
                             Engine.CLOUD -> "Use LarkBoard Cloud"
+                            else -> "Use ${choice.label}"
                         },
                     )
                 }
