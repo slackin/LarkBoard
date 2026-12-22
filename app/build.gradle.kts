@@ -35,6 +35,14 @@ android {
     } else null
 
     buildTypes {
+        // `./gradlew assembleDebug -PdevCopy`: a copy that installs next to the Play version
+        // (tel.halcyon.larkboard.dev, "LarkBoard Dev"), for testing on a phone that has LarkBoard from Play.
+        if (project.hasProperty("devCopy")) {
+            debug {
+                applicationIdSuffix = ".dev"
+                versionNameSuffix = "-dev"
+            }
+        }
         release {
             signingConfig = uploadKey
             // Not shrunk: this AGP's R8 can't read Kotlin 2.4 metadata, and the Anthropic SDK (Jackson's
@@ -44,6 +52,8 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
+
+    if (project.hasProperty("devCopy")) sourceSets["debug"].res.srcDir("src/devCopy/res")
 
     buildFeatures {
         compose = true

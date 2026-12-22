@@ -91,6 +91,10 @@ prompt. If the AI step fails, the raw transcript is inserted and the error is sh
   with the upload key in `~/.android-keys/larkboard/` (`upload.jks` + `keystore.properties`; never in
   the repo). Without that file release builds are unsigned. Release isn't minified (R8 here can't read
   Kotlin 2.4 metadata, and the SDKs use reflection).
+- The phone has LarkBoard from Play (Google-signed), so debug builds can't update it, and uninstalling
+  it loses the user's data. Test there with `./gradlew assembleDebug -PdevCopy`: "LarkBoard Dev",
+  `tel.halcyon.larkboard.dev`, installs next to it (then `adb shell ime enable|set
+  tel.halcyon.larkboard.dev/dev.lark.keyboard.LarkImeService`, and `pm grant ... RECORD_AUDIO`).
 - Publish a build for the phone: `deploy/publish.sh` → https://pugbot.net/larkboard/
   (static files in `/home/pugbot.net/public_html/larkboard` on 10.10.0.2; keeps the five
   newest APKs plus `larkboard-latest.apk`). Bump `versionCode` so it installs as an update.
