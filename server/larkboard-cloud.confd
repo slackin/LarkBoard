@@ -1,0 +1,9 @@
+# LarkBoard Cloud gateway settings. Installed as /etc/conf.d/larkboard-cloud by server/deploy.sh
+# only if it doesn't exist yet, so edits made on the router are kept.
+#
+# To change the model the app gets, edit LARK_MODEL and run: rc-service larkboard-cloud restart
+# Phones need no update. Use a tag that's already loaded on that Ollama server: Blue AI is shared,
+# and loading a second large model there pushes Mistral out of memory for its other app.
+
+LARK_MODEL="mistral-nemo-12k"
+LARK_OLLAMA="http://10.42.1.53:11434"

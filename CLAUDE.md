@@ -54,6 +54,9 @@ prompt. If the AI step fails, the raw transcript is inserted and the error is sh
     `CloudPromptExport` unit test, examples turned into chat turns), fixes model and temperature 0,
     and caps size, rate per IP (15/min, 500/day) and concurrency (2). It never logs text. Deploy with
     `server/deploy.sh`, which also re-exports the prompts; re-run it whenever `CleanupPrompt` changes.
+    The model and Ollama host are settings on the router, `/etc/conf.d/larkboard-cloud` (`LARK_MODEL`,
+    `LARK_OLLAMA`; deploy.sh installs it only once), then `rc-service larkboard-cloud restart`: phones
+    need no update. The privacy policy and home page name the model (Mistral Nemo); update them too.
     DNS: CNAME to slack.pugbot.net (follows the home IP) in the pugbot.net zone on 10.10.0.4.
   - **Gemini Nano** (`NanoRefiner.kt`): ML Kit Prompt API (`genai-prompt`) on Android AICore.
     Free, on-device, no key; only on supported phones (Galaxy S25, recent Pixels).

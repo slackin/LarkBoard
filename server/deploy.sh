@@ -17,6 +17,8 @@ ssh "$HOST" "id larkboard >/dev/null 2>&1 || useradd --system --no-create-home -
 scp -q server/gateway.py app/build/cloud/prompts.json "$HOST:$DEST/"
 scp -q server/larkboard-cloud.initd "$HOST:/etc/init.d/larkboard-cloud"
 scp -q server/larkboard-cloud.logrotate "$HOST:/etc/logrotate.d/larkboard-cloud"
+# The settings file is only installed the first time: the model may have been changed on the router.
+ssh "$HOST" "test -e /etc/conf.d/larkboard-cloud" || scp -q server/larkboard-cloud.confd "$HOST:/etc/conf.d/larkboard-cloud"
 scp -q server/larkboard_cloud.conf "$HOST:/etc/apache2/vhosts.d/larkboard_cloud.conf"
 ssh "$HOST" "set -e
   chmod 644 $DEST/gateway.py $DEST/prompts.json /etc/logrotate.d/larkboard-cloud /etc/apache2/vhosts.d/larkboard_cloud.conf

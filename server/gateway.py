@@ -167,6 +167,9 @@ class Handler(BaseHTTPRequestHandler):
             body = {
                 "model": MODEL,
                 "stream": False,
+                # Reasoning models would think for many seconds first; a keyboard can't wait for that.
+                # Ollama ignores this for models that don't think.
+                "think": False,
                 "messages": [{"role": "system", "content": system}] + turns +
                             [{"role": "user", "content": wrap(text, vocabulary)}],
                 # Output is about as long as the input (dialects up to half again): ~4 characters a token.
