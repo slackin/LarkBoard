@@ -25,6 +25,11 @@ class DebugRefineReceiver : BroadcastReceiver() {
         val pending = goAsync()
         CoroutineScope(Dispatchers.Main).launch {
             try {
+                // Swipe typing's speed on this phone: --ez glide true (made-up swipes of common words).
+                if (intent.getBooleanExtra("glide", false)) {
+                    kotlinx.coroutines.withContext(Dispatchers.Default) { timeGlide(context) }
+                    return@launch
+                }
                 Log.i(TAG, "IN:  $text")
                 val prefs = Prefs(context)
                 val engine = intent.getStringExtra("engine")?.let { Engine.valueOf(it) } ?: prefs.engine
@@ -64,4 +69,23 @@ class DebugRefineReceiver : BroadcastReceiver() {
     }
 
     companion object { private const val TAG = "LarkRefine" }
+
+    private fun timeGlide(context: Context) {
+        val x = FloatArray(26); val y = FloatArray(26)
+        listOf("qwertyuiop" to 0.5f, "asdfghjkl" to 1f, "zxcvbnm" to 2f).forEachIndexed { r, (keys, first) ->
+            keys.forEachIndexed { i, c -> x[c - 'a'] = first + i; y[c - 'a'] = (r + 0.5f) * 1.3f }
+        }
+        val layout = GlideLayout(x, y)
+        var t = System.nanoTime()
+        val decoder = context.assets.open("words_en.txt").bufferedReader().useLines { GlideDecoder(GlideLexicon(GlideLexicon.parse(it))) }
+        Log.i(TAG, "GLIDE word list loaded in ${(System.nanoTime() - t) / 1_000_000} ms")
+        decoder.warmUp()
+        for (w in listOf("the", "thanks", "tomorrow", "something", "please", "sources", "and", "hello", "tests", "presentation")) {
+            val px = w.flatMap { c -> listOf(x[c - 'a'], x[c - 'a']) }.toFloatArray()
+            val py = w.flatMap { c -> listOf(y[c - 'a'], y[c - 'a'] + 0.05f) }.toFloatArray()
+            var best: String? = null
+            val times = List(6) { t = System.nanoTime(); best = decoder.decode(px, py, layout).firstOrNull()?.word?.text; (System.nanoTime() - t) / 1000 }
+            Log.i(TAG, "GLIDE $w -> $best, µs: $times")
+        }
+    }
 }

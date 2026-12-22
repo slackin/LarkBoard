@@ -29,6 +29,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.coroutines.cancellation.CancellationException
 
 /**
@@ -115,6 +116,16 @@ class LarkImeService : InputMethodService() {
     private lateinit var keyboard: KeyboardView
     private var symbols = false
     private lateinit var palette: KeyboardPalette
+
+    /** Swipe typing's word finder; null until its word list has loaded (or with swiping off). */
+    private var glide: GlideDecoder? = null
+    private var glideLoading = false
+    /** The personal dictionary, for swiping. */
+    private var glideOwnWords: GlideLexicon? = null
+    /** The word just swiped, still right before the cursor, and the other words it could have been. */
+    private class Swiped(val text: String, val choices: List<String>)
+    private var swiped: Swiped? = null
+    private lateinit var choiceBar: LinearLayout
 
     override fun onCreate() {
         super.onCreate()
@@ -243,6 +254,8 @@ class LarkImeService : InputMethodService() {
         // The same field coming back (e.g. after Nano's brief foreground screen) keeps its state.
         val field = fieldKey(info)
         val sameField = field != null && field == currentField
+        prepareGlide()
+        if (!restarting && !sameField) endSwiped()
         currentField = field
         if (!restarting && !sameField) {
             forgetInsert()
@@ -285,6 +298,8 @@ class LarkImeService : InputMethodService() {
             forgetInsert()
             if (actionIsSwap) { hideActions(); setStatus(idleHint()) }
         }
+        // The cursor left the swiped word (moved, or the message was sent): its other choices no longer apply.
+        if (swiped != null && !swipedStillThere()) endSwiped()
         // In a password field the selection is part of the password: never offer it to the dictionary.
         if (passwordField || wordEdit != null || pendingInsert != null || state != State.IDLE || !::actionButton.isInitialized) return
         val selected = if (newSelEnd != newSelStart) currentInputConnection?.getSelectedText(0)?.toString()?.trim() else null
@@ -333,6 +348,7 @@ class LarkImeService : InputMethodService() {
             startActivity(Intent(this, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             return
         }
+        endSwiped()
         hideActions()
         pendingInsert = null // the user moved on from text they didn't place
         forgetInsert()
@@ -465,7 +481,7 @@ class LarkImeService : InputMethodService() {
     /** Shows the Original / Grammar / Pro buttons for the last insert, if it's in this field. */
     private fun showSwapAction() {
         val ins = inserted ?: return
-        if (ins.field != activeField || !::versionBar.isInitialized) return
+        if (ins.field != activeField || !::versionBar.isInitialized || swiped != null) return
         actionButton.visibility = View.GONE
         secondaryButton.visibility = View.GONE
         statusScroll.visibility = View.GONE
@@ -668,6 +684,14 @@ class LarkImeService : InputMethodService() {
         }
         strip.addView(dialectBar, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(2) })
 
+        // After a swiped word: that word and the others it could have been.
+        choiceBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            visibility = View.GONE
+        }
+        strip.addView(choiceBar, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(2) })
+
         actionButton = chip(primary = true)
         strip.addView(actionButton, chipParams())
         secondaryButton = chip(primary = false)
@@ -744,6 +768,7 @@ class LarkImeService : InputMethodService() {
     }
 
     private fun showAction(label: String, onClick: () -> Unit) {
+        swiped = null
         actionIsAddWord = false
         actionIsSwap = false
         hideVersionBar()
@@ -766,6 +791,7 @@ class LarkImeService : InputMethodService() {
         if (!::versionBar.isInitialized) return
         versionBar.visibility = View.GONE
         dialectBar.visibility = View.GONE
+        choiceBar.visibility = View.GONE
         statusScroll.visibility = View.VISIBLE
     }
 
@@ -803,6 +829,8 @@ class LarkImeService : InputMethodService() {
         hideActions()
         if (word.isEmpty()) { setStatus(idleHint()); return }
         dictionary.add(word, edit.heard)
+        glideOwnWords = null
+        prepareGlide()
         // Fix the selected word in the field too, if it's still selected.
         val ic = currentInputConnection
         val selected = ic?.getSelectedText(0)?.toString()
@@ -882,6 +910,7 @@ class LarkImeService : InputMethodService() {
             enterKey(),
         ))
         keyboard.setRows(rows)
+        updateGlide()
     }
 
     private enum class Shift { OFF, ONCE, LOCKED }
@@ -927,14 +956,153 @@ class LarkImeService : InputMethodService() {
         }
     }
 
-    private fun charKey(label: String) = KeyboardView.Key(label = label, background = palette.key, foreground = palette.text) {
+    private fun charKey(label: String) = KeyboardView.Key(
+        label = label, background = palette.key, foreground = palette.text,
+        letter = label.singleOrNull()?.lowercaseChar()?.takeIf { it in 'a'..'z' },
+    ) {
+        // A letter typed after a swiped word starts the next word.
+        if (label[0].isLetterOrDigit() && spacesWords() && swipedStillThere()) commit(" ")
         commit(label)
         if (shift == Shift.ONCE) { shift = Shift.OFF; renderKeys() }
+    }
+
+    // ---- Swipe typing -----------------------------------------------------------
+
+    /** Loads the word list in the background the first time, or lets it go when swiping is off. */
+    private fun prepareGlide() {
+        if (!prefs.glide) { glide = null; glideOwnWords = null; updateGlide(); return }
+        if (glideOwnWords == null) {
+            glideOwnWords = GlideLexicon(dictionary.words().asSequence().map { GlideLexicon.Word(it, OWN_WORD_FREQ) })
+        }
+        if (glide != null || glideLoading) return
+        glideLoading = true
+        scope.launch {
+            val loaded = withContext(Dispatchers.Default) {
+                runCatching {
+                    assets.open("words_en.txt").bufferedReader().useLines { GlideDecoder(GlideLexicon(GlideLexicon.parse(it))) }.also { d -> d.warmUp() }
+                }.onFailure { android.util.Log.e("LarkIme", "Swipe word list didn't load", it) }.getOrNull()
+            }
+            glideLoading = false
+            if (prefs.glide) glide = loaded
+            updateGlide()
+        }
+    }
+
+    /** Swiping works on the letters, in ordinary fields; never in passwords or while spelling a dictionary word. */
+    private fun updateGlide() {
+        if (!::keyboard.isInitialized) return
+        keyboard.onGlide = if (glide != null && !symbols && !passwordField && wordEdit == null) ::onGlide else null
+    }
+
+    private fun onGlide(xs: FloatArray, ys: FloatArray, layout: GlideLayout) {
+        val ic = currentInputConnection ?: return
+        val started = android.os.SystemClock.elapsedRealtimeNanos()
+        val matches = glide?.decode(xs, ys, layout, CHOICES, glideOwnWords).orEmpty()
+        // Never log the word: only how long finding it took.
+        android.util.Log.d("LarkIme", "swipe: ${matches.size} choices in ${(android.os.SystemClock.elapsedRealtimeNanos() - started) / 1000} µs")
+        if (matches.isEmpty()) return
+        if (spacesWords() && needsSpaceBefore(ic)) ic.commitText(" ", 1)
+        // Capitals: as Shift says, or by itself where a sentence starts.
+        val sentenceStart = shift == Shift.OFF && ic.getCursorCapsMode(currentInputEditorInfo?.inputType ?: 0) != 0
+        val choices = matches.map { m ->
+            when {
+                shift == Shift.LOCKED -> m.word.text.uppercase()
+                shift == Shift.ONCE || sentenceStart -> m.word.text.replaceFirstChar { it.uppercase() }
+                else -> m.word.text
+            }
+        }.distinct()
+        ic.commitText(choices[0], 1)
+        if (shift == Shift.ONCE) { shift = Shift.OFF; renderKeys() }
+        swiped = Swiped(choices[0], choices)
+        showChoices()
+    }
+
+    /** Email addresses have no spaces between words; everywhere else swiped words get them. */
+    private fun spacesWords(): Boolean {
+        val type = currentInputEditorInfo?.inputType ?: 0
+        val variation = type and android.text.InputType.TYPE_MASK_VARIATION
+        return type and android.text.InputType.TYPE_MASK_CLASS != android.text.InputType.TYPE_CLASS_TEXT ||
+            (variation != android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS &&
+                variation != android.text.InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS)
+    }
+
+    private fun needsSpaceBefore(ic: android.view.inputmethod.InputConnection): Boolean {
+        val before = ic.getTextBeforeCursor(2, 0)
+        if (before.isNullOrEmpty()) return false
+        val last = before.last()
+        if (last.isWhitespace() || last in "([{<“‘#@/\\-_") return false
+        // A straight quote opens when nothing, or a space, comes before it.
+        return last !in "\"'" || !(before.length == 1 || before[0].isWhitespace())
+    }
+
+    /** Whether the swiped word is still right before the cursor, untouched. */
+    private fun swipedStillThere(): Boolean {
+        val word = swiped ?: return false
+        return currentInputConnection?.getTextBeforeCursor(word.text.length, 0)?.toString() == word.text
+    }
+
+    private fun showChoices() {
+        val word = swiped ?: return
+        // While dictating, the strip belongs to the transcript.
+        if (state != State.IDLE || !::choiceBar.isInitialized || word.choices.size < 2) return
+        actionIsAddWord = false
+        actionIsSwap = false
+        actionButton.visibility = View.GONE
+        secondaryButton.visibility = View.GONE
+        hideVersionBar()
+        statusScroll.visibility = View.GONE
+        choiceBar.visibility = View.VISIBLE
+        choiceBar.removeAllViews()
+        var room = CHOICE_LETTERS
+        for (choice in word.choices) {
+            room -= choice.length + 2
+            if (room < 0 && choiceBar.childCount >= 2) break
+            val chosen = choice == word.text
+            choiceBar.addView(chip(primary = false).apply {
+                visibility = View.VISIBLE
+                text = choice
+                maxWidth = Int.MAX_VALUE
+                setPadding(dp(4), 0, dp(4), 0)
+                setTextColor(if (chosen) palette.onAccentContainer else palette.text)
+                background = pressable(if (chosen) palette.accentContainer else palette.keySpecial, dp(18).toFloat())
+                isSelected = chosen
+                isFocusable = false
+                contentDescription = if (chosen) "$choice, typed" else "Change to $choice"
+                setOnClickListener { haptic(it); pickChoice(choice) }
+            }, LinearLayout.LayoutParams(0, dp(36), choice.length + 3f).apply { marginStart = dp(4) })
+        }
+    }
+
+    /** Puts [choice] in place of the swiped word. */
+    private fun pickChoice(choice: String) {
+        val word = swiped ?: return
+        val ic = currentInputConnection
+        if (ic == null || !swipedStillThere()) { endSwiped(); return }
+        if (choice != word.text) {
+            ic.beginBatchEdit()
+            ic.deleteSurroundingText(word.text.length, 0)
+            ic.commitText(choice, 1)
+            swiped = Swiped(choice, word.choices)
+            ic.endBatchEdit()
+        }
+        showChoices()
+    }
+
+    /** The user moved on from the swiped word: the strip goes back to what it showed. */
+    private fun endSwiped() {
+        if (swiped == null) return
+        swiped = null
+        if (!::choiceBar.isInitialized || choiceBar.visibility != View.VISIBLE) return
+        hideVersionBar()
+        if (state != State.IDLE || wordEdit != null) return
+        setStatus(idleHint())
+        if (pendingInsert != null && !passwordField) showPending() else showSwapAction()
     }
 
     // ---- Editing ----------------------------------------------------------------
 
     private fun commit(text: String) {
+        endSwiped()
         wordEdit?.let { it.text.append(text); refreshWordEdit(); return }
         currentInputConnection?.commitText(text, 1)
     }
@@ -946,6 +1114,13 @@ class LarkImeService : InputMethodService() {
             return
         }
         val ic = currentInputConnection ?: return
+        // Straight after swiping a word, backspace takes the whole word back.
+        val word = swiped
+        if (word != null) {
+            val there = swipedStillThere()
+            endSwiped()
+            if (there) { ic.deleteSurroundingText(word.text.length, 0); return }
+        }
         val selected = ic.getSelectedText(0)
         if (!selected.isNullOrEmpty()) ic.commitText("", 1)
         else ic.deleteSurroundingTextInCodePoints(1, 0)
@@ -953,6 +1128,7 @@ class LarkImeService : InputMethodService() {
 
     private fun enter() {
         if (wordEdit != null) { saveWordEdit(); return }
+        endSwiped()
         val ic = currentInputConnection ?: return
         val info = currentInputEditorInfo
         val action = (info?.imeOptions ?: 0) and EditorInfo.IME_MASK_ACTION
@@ -1005,6 +1181,12 @@ class LarkImeService : InputMethodService() {
         private const val FIELD_CHARS = 50_000
         /** How long a returning field's connection must stay put before held text goes in. */
         private const val SETTLE_MS = 300L
+        /** How many words a swipe offers: the one typed, and three others. */
+        private const val CHOICES = 4
+        /** About how many letters of them fit in the strip. */
+        private const val CHOICE_LETTERS = 38
+        /** Words from the user's dictionary count as this common (0-255, log scale): they added them to use them. */
+        private const val OWN_WORD_FREQ = 150
 
         private const val SAMPLE_TRANSCRIPT =
             "um so like can we meet at 3 no 4 oclock tomorrow and uh bring the the report you know the one from last week"

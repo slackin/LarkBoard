@@ -22,6 +22,9 @@ import androidx.annotation.DrawableRes
  * - A key types when its finger lifts, wherever the finger slid meanwhile. If another finger
  *   lands first (fast, rolling typing), the held key types right then, so letters keep their order.
  * - Changing the keys (shift, symbols) only redraws; a touch in progress is never dropped.
+ * - With [onGlide] set, a finger that sets off from one letter and clearly travels to others is
+ *   swiping a word: its whole path is reported on lifting, and no key types. A tap that slid a
+ *   little is still a tap.
  */
 class KeyboardView(context: Context, private val palette: KeyboardPalette) : View(context) {
 
@@ -36,6 +39,8 @@ class KeyboardView(context: Context, private val palette: KeyboardPalette) : Vie
         val description: String = label.orEmpty(),
         /** Fires on touch and then repeats while held (backspace). */
         val repeats: Boolean = false,
+        /** The letter (a to z) this key stands for in swipe typing. */
+        val letter: Char? = null,
         val onPress: () -> Unit,
     )
 
@@ -47,6 +52,9 @@ class KeyboardView(context: Context, private val palette: KeyboardPalette) : Vie
     private val gapX = 3 * dp
     private val gapY = 4 * dp
     private val radius = 10 * dp
+
+    /** Swipe typing: gets a finished swipe's path and the letters' places, in key widths. Null turns it off. */
+    var onGlide: ((xs: FloatArray, ys: FloatArray, layout: GlideLayout) -> Unit)? = null
 
     private var rows: List<Row> = emptyList()
     /** Each key's whole cell (its touch area, gaps included), per row. */
@@ -97,7 +105,18 @@ class KeyboardView(context: Context, private val palette: KeyboardPalette) : Vie
 
     // ---- Touch ------------------------------------------------------------------------
 
-    private class Touch(val key: Key, var typed: Boolean = false)
+    private class Touch(val key: Key, var typed: Boolean = false) {
+        /** Where the finger has been, in pixels, while it may be (or is) swiping a word. */
+        var path: Path? = null
+        var gliding = false
+    }
+    private class Path {
+        val x = ArrayList<Float>()
+        val y = ArrayList<Float>()
+        val t = ArrayList<Long>()
+        fun add(px: Float, py: Float, time: Long) { x += px; y += py; t += time }
+    }
+    private var lastTapped = 0L
     private val touches = HashMap<Int, Touch>()
     private val handler = Handler(Looper.getMainLooper())
     private var repeating: Key? = null
@@ -118,9 +137,10 @@ class KeyboardView(context: Context, private val palette: KeyboardPalette) : Vie
                 val key = keyAt(e.getX(i), e.getY(i)) ?: return true
                 // Rollover: a new finger landed before the last one lifted. Type the held keys
                 // now, so the letters come out in the order they were touched.
-                touches.values.filter { !it.typed && !it.key.repeats }.forEach { it.typed = true; it.key.onPress() }
+                touches.values.filter { !it.typed && !it.key.repeats }.forEach { it.typed = true; finish(it) }
                 performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                 val touch = Touch(key)
+                if (onGlide != null && key.letter != null) touch.path = Path().apply { add(e.getX(i), e.getY(i), e.eventTime) }
                 touches[e.getPointerId(i)] = touch
                 lit[key] = Long.MAX_VALUE
                 if (key.repeats) {
@@ -132,11 +152,13 @@ class KeyboardView(context: Context, private val palette: KeyboardPalette) : Vie
                 }
                 invalidate()
             }
+            MotionEvent.ACTION_MOVE -> for (i in 0 until e.pointerCount) follow(e, i)
             MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
+                follow(e, e.actionIndex)
                 val touch = touches.remove(e.getPointerId(e.actionIndex)) ?: return true
                 if (touch.key.repeats) stopRepeating()
-                else if (!touch.typed) touch.key.onPress()
-                release(touch.key)
+                else if (!touch.typed) finish(touch)
+                if (touch.gliding) invalidate() else release(touch.key)
             }
             MotionEvent.ACTION_CANCEL -> {
                 // The system took the gesture (e.g. a system swipe): type nothing that wasn't already.
@@ -147,6 +169,47 @@ class KeyboardView(context: Context, private val palette: KeyboardPalette) : Vie
         }
         return true
     }
+
+    /** Adds finger [i]'s latest movement to its path, and decides whether it's swiping a word. */
+    private fun follow(e: MotionEvent, i: Int) {
+        val touch = touches[e.getPointerId(i)] ?: return
+        val path = touch.path ?: return
+        if (touch.typed) return
+        for (h in 0 until e.historySize) path.add(e.getHistoricalX(i, h), e.getHistoricalY(i, h), e.getHistoricalEventTime(h))
+        path.add(e.getX(i), e.getY(i), e.eventTime)
+        if (!touch.gliding) {
+            // Fast typing drags fingers a little: a swipe has to reach another key, and go further
+            // still right after a tap.
+            val far = (if (e.eventTime - lastTapped < TYPING_MS) GLIDE_FAR_TYPING else GLIDE_FAR) * keyWidth()
+            if (kotlin.math.hypot(path.x.last() - path.x[0], path.y.last() - path.y[0]) < far || keyAt(path.x.last(), path.y.last()) === touch.key) return
+            touch.gliding = true
+            lit.remove(touch.key)
+        }
+        invalidate()
+    }
+
+    /** A finger is done: type its key, or report the word it swiped. */
+    private fun finish(touch: Touch) {
+        val path = touch.path
+        val glide = onGlide
+        if (!touch.gliding || path == null || glide == null) {
+            lastTapped = SystemClock.uptimeMillis()
+            touch.key.onPress()
+            return
+        }
+        val unit = keyWidth()
+        val lx = FloatArray(26) { UNREACHABLE }
+        val ly = FloatArray(26) { UNREACHABLE }
+        rows.forEachIndexed { r, row ->
+            row.keys.forEachIndexed { k, key ->
+                key.letter?.let { lx[it - 'a'] = cells[r][k].centerX() / unit; ly[it - 'a'] = cells[r][k].centerY() / unit }
+            }
+        }
+        glide(FloatArray(path.x.size) { path.x[it] / unit }, FloatArray(path.y.size) { path.y[it] / unit }, GlideLayout(lx, ly))
+    }
+
+    /** One letter key's width. */
+    private fun keyWidth(): Float = cells.firstOrNull()?.firstOrNull()?.width()?.takeIf { it > 0 } ?: (40 * dp)
 
     private fun stopRepeating() {
         repeating = null
@@ -173,6 +236,23 @@ class KeyboardView(context: Context, private val palette: KeyboardPalette) : Vie
     private val icons = HashMap<Int, Drawable>()
 
     private fun sp(v: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, v, resources.displayMetrics)
+
+    private val trail = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.ROUND; style = Paint.Style.STROKE }
+
+    /** The swiping finger's recent path, thinning towards its tail. */
+    private fun drawTrail(canvas: Canvas, path: Path, now: Long) {
+        // Drawn solid on its own layer, so overlapping pieces don't show through each other.
+        val layer = canvas.saveLayerAlpha(0f, 0f, width.toFloat(), height.toFloat(), 170)
+        trail.color = palette.accent
+        for (i in path.x.size - 1 downTo 1) {
+            val fresh = 1f - (now - path.t[i]) / TRAIL_MS
+            if (fresh <= 0f) break
+            trail.strokeWidth = (1 + 7 * fresh) * dp
+            canvas.drawLine(path.x[i - 1], path.y[i - 1], path.x[i], path.y[i], trail)
+        }
+        canvas.restoreToCount(layer)
+        postInvalidateOnAnimation()
+    }
 
     override fun onDraw(canvas: Canvas) {
         val now = SystemClock.uptimeMillis()
@@ -205,11 +285,18 @@ class KeyboardView(context: Context, private val palette: KeyboardPalette) : Vie
                 }
             }
         }
+        touches.values.forEach { t -> if (t.gliding && !t.typed) t.path?.let { drawTrail(canvas, it, now) } }
     }
 
     companion object {
         private const val REPEAT_AFTER_MS = 400L
         private const val REPEAT_EVERY_MS = 60L
         private const val PRESS_FLASH_MS = 80L
+        /** How far a finger must travel, in key widths, to be swiping a word: normally, and within [TYPING_MS] of a tap. */
+        private const val GLIDE_FAR = 0.75f
+        private const val GLIDE_FAR_TYPING = 1.3f
+        private const val TYPING_MS = 250L
+        private const val TRAIL_MS = 600f
+        private const val UNREACHABLE = 1000f
     }
 }

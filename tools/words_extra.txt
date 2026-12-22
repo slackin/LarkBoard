@@ -1,0 +1,9 @@
+# Everyday words the 2014 AOSP list lacks or has far too rare. "frequency word word ...", on the
+# same 0-255 log scale (for scale: hello 118, guys 105, pizza 100). Written for LarkBoard.
+112 app here's
+105 apps Uber lol yep nope oops
+100 TV omg haha yummy AI TikTok Instagram Amy Kim
+95 WhatsApp Covid idk ugh hmm yup cuz gotcha gimme lemme sorta comfy veggies emojis where's Lowe's
+90 Snapchat Spotify Reddit Venmo ChatGPT iPhones AirPods LOL OMG BTW FYI PDF TVs Eli Leo Liam when's
+85 selfie selfies hashtag crypto Bitcoin lmao hahaha nah ouch hubby bestie kiddo kiddos DM DMs logout chatbot rideshare smartwatch why's how's
+80 livestream unfollow unfriend vlog telehealth homeschool COVID Aiden Jayden Ali Ned Sid IDK wifey ya

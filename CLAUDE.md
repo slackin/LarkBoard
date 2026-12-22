@@ -89,6 +89,16 @@ prompt. If the AI step fails, the raw transcript is inserted and the error is sh
   (/var/lib/larkboard-cloud/feedback.sqlite) for review at https://larkboard.slack.pugbot.net/admin/
   (home network and WireGuard only, Apache `Require ip`). Approve files a public GitHub issue without the
   email: via the API if /etc/larkboard-cloud/github-token holds a token, else GitHub's prefilled form.
+- Swipe typing (`Glide.kt`, on by default, `Prefs.glide`): `KeyboardView` reports a finger's path once it
+  clearly leaves its first key (further right after a tap, so fast typing isn't mistaken for it), and
+  `GlideDecoder` finds the best words by position, shape, letters passed, turns, length and word
+  frequency (after SHARK2). `LarkImeService.onGlide` types the first with spaces and capitals and offers
+  three others in the strip; backspace takes the whole word back. On-device only, off in password fields,
+  never logs words. Words: `assets/words_en.txt`, built by `tools/make_wordlist.py` from AOSP's Apache-2.0
+  list (attribution ships in `words_en.NOTICE.txt`) plus `tools/words_extra.txt`. Weights are fitted
+  with `tools/fit_glide.py` on the public FUTO swipe dataset (MIT, not in the repo; see
+  `GlideAccuracyTest`): on held-out real swipes the first guess is right ~88-90%, top four ~96%. Speed on
+  a phone: `DebugRefineReceiver --es text x --ez glide true`.
 - Personal dictionary (`Dictionary.kt`): words spelled the user's way plus the mishearings
   seen for each. Added by selecting text in any field and tapping "Add to dictionary" on the
   keyboard (the keys then type into the word, not the field), or in settings. Used three ways:

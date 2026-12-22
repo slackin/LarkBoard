@@ -66,6 +66,11 @@ class Prefs(context: Context) {
         get() = prefs.getBoolean(KEY_ADVANCED, false)
         set(value) = prefs.edit().putBoolean(KEY_ADVANCED, value).apply()
 
+    /** Swipe typing: slide over a word's letters to type it. */
+    var glide: Boolean
+        get() = prefs.getBoolean(KEY_GLIDE, true)
+        set(value) = prefs.edit().putBoolean(KEY_GLIDE, value).apply()
+
     /** Light or dark for the keyboard and this app; SYSTEM follows the phone. */
     var theme: ThemeMode
         get() = prefs.getString(KEY_THEME, null)?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() }
@@ -79,6 +84,7 @@ class Prefs(context: Context) {
         private const val KEY_REFINE = "refine_enabled"
         private const val KEY_ENGINE = "engine"
         private const val KEY_THEME = "theme"
+        private const val KEY_GLIDE = "swipe_typing"
         private const val KEY_OLLAMA_URL = "ollama_url"
         private const val KEY_OLLAMA_MODEL = "ollama_model"
         private const val KEY_OPENAI_URL = "openai_url"

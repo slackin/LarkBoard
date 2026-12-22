@@ -88,6 +88,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
@@ -303,6 +304,8 @@ class SettingsActivity : ComponentActivity() {
                 }
                 item { SectionTitle("Personal dictionary") }
                 item { DictionaryCard() }
+                item { SectionTitle("Typing") }
+                item { SwipeTypingCard() }
                 item { SectionTitle("Appearance") }
                 item { AppearanceCard() }
                 item { SectionTitle("About") }
@@ -407,6 +410,8 @@ class SettingsActivity : ComponentActivity() {
                     placeholder = { Text("Tap here, then tap the mic on the keyboard") },
                     supportingText = { Text("Try: “um so can we meet at 3, no, 4 tomorrow”") },
                     minLines = 3,
+                    // Like a messaging app: sentences start with a capital.
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     modifier = Modifier.fillMaxWidth().focusRequester(field),
                 )
             }
@@ -431,6 +436,27 @@ class SettingsActivity : ComponentActivity() {
                 }
                 Spacer(Modifier.width(12.dp))
                 Switch(checked = refineEnabled, onCheckedChange = { refineEnabled = it; prefs.refineEnabled = it })
+            }
+        }
+    }
+
+    @Composable
+    private fun SwipeTypingCard() {
+        var on by remember { mutableStateOf(prefs.glide) }
+        fun set(value: Boolean) { on = value; prefs.glide = value }
+        Card(Modifier.fillMaxWidth()) {
+            Row(Modifier.clickable { set(!on) }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Swipe typing", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                    Text(
+                        "Slide over a word's letters without lifting to type it. Other guesses appear above the keys. " +
+                            "English; works entirely on your phone.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                Switch(checked = on, onCheckedChange = { set(it) })
             }
         }
     }

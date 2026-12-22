@@ -54,7 +54,7 @@ LEARNS YOUR WORDS
 If it keeps getting a name wrong, select it and tap "Add to dictionary". From then on, LarkBoard spells it your way.
 
 A REAL KEYBOARD TOO
-Type normally when you'd rather not talk. Fast typing doesn't drop letters.
+Swipe or type when you'd rather not talk. Slide over a word's letters to type it, all worked out on your phone. Fast typing doesn't drop letters.
 
 FREE AND OPEN SOURCE
 No ads, no accounts, no tracking. The code is on GitHub under the Apache 2.0 license: https://github.com/slackin/LarkBoard
