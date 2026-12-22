@@ -14,14 +14,14 @@ DEST=/opt/larkboard-cloud
 test -s app/build/cloud/prompts.json
 
 ssh "$HOST" "id larkboard >/dev/null 2>&1 || useradd --system --no-create-home --home-dir $DEST --shell /sbin/nologin larkboard; install -d -m 755 $DEST"
-scp -q server/gateway.py app/build/cloud/prompts.json "$HOST:$DEST/"
+scp -q server/gateway.py server/feedback.py app/build/cloud/prompts.json "$HOST:$DEST/"
 scp -q server/larkboard-cloud.initd "$HOST:/etc/init.d/larkboard-cloud"
 scp -q server/larkboard-cloud.logrotate "$HOST:/etc/logrotate.d/larkboard-cloud"
 # The settings file is only installed the first time: the model may have been changed on the router.
 ssh "$HOST" "test -e /etc/conf.d/larkboard-cloud" || scp -q server/larkboard-cloud.confd "$HOST:/etc/conf.d/larkboard-cloud"
 scp -q server/larkboard_cloud.conf "$HOST:/etc/apache2/vhosts.d/larkboard_cloud.conf"
 ssh "$HOST" "set -e
-  chmod 644 $DEST/gateway.py $DEST/prompts.json /etc/logrotate.d/larkboard-cloud /etc/apache2/vhosts.d/larkboard_cloud.conf
+  chmod 644 $DEST/gateway.py $DEST/feedback.py $DEST/prompts.json /etc/logrotate.d/larkboard-cloud /etc/apache2/vhosts.d/larkboard_cloud.conf
   chmod 755 /etc/init.d/larkboard-cloud
   rc-update add larkboard-cloud default >/dev/null 2>&1 || true
   rc-service larkboard-cloud restart

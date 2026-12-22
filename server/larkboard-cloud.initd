@@ -23,4 +23,7 @@ depend() {
 
 start_pre() {
 	checkpath -d -m 0750 -o larkboard:larkboard /var/log/larkboard-cloud
+	# The feedback queue (feedback.py) and the optional GitHub token for filing approved reports.
+	checkpath -d -m 0750 -o larkboard:larkboard /var/lib/larkboard-cloud
+	checkpath -d -m 0750 -o root:larkboard /etc/larkboard-cloud
 }

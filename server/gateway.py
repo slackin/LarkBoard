@@ -9,6 +9,9 @@ It exists so the model itself is never exposed: only these cleanup requests get 
 one model and context size (another tag would make Ollama reload and slow down its other users), with
 the text size, output length, request rate per address and concurrency all capped.
 
+It also takes in-app feedback (/v1/feedback) and serves its review page (/admin/, which Apache only
+lets the home network and WireGuard reach); see feedback.py.
+
 Privacy: the dictated text is never logged or stored. The log has one line per request: time, style,
 sizes, duration and result. Standard library only.
 """
@@ -19,10 +22,13 @@ import sys
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import feedback  # noqa: E402  (in-app feedback queue and its review page)
 LISTEN = os.environ.get("LARK_LISTEN", "127.0.0.1:8795")
 OLLAMA = os.environ.get("LARK_OLLAMA", "http://10.42.1.53:11434")
 MODEL = os.environ.get("LARK_MODEL", "qwen3:8b-32k")
@@ -130,12 +136,61 @@ class Handler(BaseHTTPRequestHandler):
         fwd = self.headers.get("X-Forwarded-For", "")
         return fwd.split(",")[-1].strip() or self.client_address[0]
 
+    def reply_html(self, code, page):
+        data = page.encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Frame-Options", "DENY")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def redirect(self, url):
+        self.send_response(303)
+        self.send_header("Location", url)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def read_json(self):
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            return None
+        if length <= 0 or length > MAX_BODY:
+            return None
+        try:
+            return json.loads(self.rfile.read(length))
+        except Exception:
+            return None
+
     def do_GET(self):
         if self.path == "/v1/health":
             return self.reply(200, {"ok": True, "styles": sorted(STYLES)})
+        url = urllib.parse.urlsplit(self.path)
+        if url.path == "/admin/":
+            notice = urllib.parse.parse_qs(url.query).get("n", [""])[0]
+            return self.reply_html(200, feedback.page(notice))
         self.reply(404, {"error": "not_found"})
 
     def do_POST(self):
+        if self.path == "/v1/feedback":
+            req = self.read_json()
+            if not isinstance(req, dict):
+                return self.reply(400, {"error": "bad_request"})
+            if not feedback.allow(self.client()):
+                log(feedback=req.get("kind"), result="rate_limited")
+                return self.reply(429, {"error": "rate_limited"})
+            code, body = feedback.submit(req)
+            log(feedback=req.get("kind"), chars=len(str(req.get("message") or "")), result="ok" if code == 200 else body.get("error"))
+            return self.reply(code, body)
+        m = re.fullmatch(r"/admin/(approve|reject|delete)/(\d+)", self.path)
+        if m:
+            if not feedback.same_origin(self.headers):
+                return self.reply(403, {"error": "forbidden"})
+            url, notice = getattr(feedback, m.group(1))(int(m.group(2)))
+            log(admin=m.group(1), id=m.group(2))
+            return self.redirect(url if url != "/admin/" else "/admin/?" + urllib.parse.urlencode({"n": notice}))
         if self.path != "/v1/cleanup":
             return self.reply(404, {"error": "not_found"})
         started = time.time()

@@ -130,6 +130,8 @@ class SettingsActivity : ComponentActivity() {
     private var theme by mutableStateOf(ThemeMode.SYSTEM)
     /** Claude and the user's own servers are shown with this on, or while one of them is selected. */
     private var showAdvanced by mutableStateOf(false)
+    /** The Send feedback dialog. */
+    private var feedbackOpen by mutableStateOf(false)
     /** First run: the engine chooser is open until the user picks one. */
     private var choosingEngine by mutableStateOf(false)
 
@@ -237,6 +239,7 @@ class SettingsActivity : ComponentActivity() {
         }
         val list = rememberLazyListState()
         val scope = rememberCoroutineScope()
+        if (feedbackOpen) FeedbackDialog { feedbackOpen = false }
         if (choosingEngine) {
             EngineChooser { choice ->
                 pick(choice)
@@ -991,6 +994,7 @@ class SettingsActivity : ComponentActivity() {
     private fun AboutCard() {
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(vertical = 8.dp)) {
+                AboutRow(R.drawable.ic_send, "Send feedback", "Report a bug or suggest an idea", external = false) { feedbackOpen = true }
                 AboutRow(R.drawable.ic_help, "Help", "Setting up, engines, problems") { openUrl(SITE + "support/") }
                 AboutRow(R.drawable.ic_shield, "Privacy policy", "What stays on your phone, and what doesn't") { openUrl(SITE + "privacy/") }
                 AboutRow(R.drawable.ic_article, "Terms of use", null) { openUrl(SITE + "terms/") }
@@ -1007,7 +1011,7 @@ class SettingsActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun AboutRow(@DrawableRes icon: Int, title: String, detail: String?, onClick: () -> Unit) {
+    private fun AboutRow(@DrawableRes icon: Int, title: String, detail: String?, external: Boolean = true, onClick: () -> Unit) {
         Row(
             Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -1020,8 +1024,80 @@ class SettingsActivity : ComponentActivity() {
                     Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            Icon(painterResource(R.drawable.ic_open), "Opens in your browser", tint = MaterialTheme.colorScheme.outline, modifier = Modifier.size(18.dp))
+            if (external) Icon(painterResource(R.drawable.ic_open), "Opens in your browser", tint = MaterialTheme.colorScheme.outline, modifier = Modifier.size(18.dp))
         }
+    }
+
+    /**
+     * Send feedback: a kind, a message, an optional email for a reply, and the device details that
+     * go with it, shown before sending. See [Feedback].
+     */
+    @OptIn(ExperimentalMaterial3Api::class)
+    @Composable
+    private fun FeedbackDialog(onClose: () -> Unit) {
+        var kind by remember { mutableStateOf(Feedback.Kind.BUG) }
+        var message by remember { mutableStateOf("") }
+        var email by remember { mutableStateOf("") }
+        var sending by remember { mutableStateOf(false) }
+        var error by remember { mutableStateOf<String?>(null) }
+        val details = remember { Feedback.details(this, prefs) }
+        val scope = rememberCoroutineScope()
+        AlertDialog(
+            onDismissRequest = { if (!sending) onClose() },
+            title = { Text("Send feedback") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                        Feedback.Kind.entries.forEachIndexed { i, k ->
+                            SegmentedButton(
+                                selected = kind == k, onClick = { kind = k },
+                                shape = SegmentedButtonDefaults.itemShape(i, Feedback.Kind.entries.size),
+                            ) { Text(k.label) }
+                        }
+                    }
+                    OutlinedTextField(
+                        value = message, onValueChange = { message = it.take(4000); error = null },
+                        label = { Text(if (kind == Feedback.Kind.BUG) "What went wrong?" else "Your message") },
+                        placeholder = { Text(if (kind == Feedback.Kind.BUG) "What you did, what happened, what you expected" else "") },
+                        minLines = 4, modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = email, onValueChange = { email = it; error = null },
+                        label = { Text("Your email (optional)") },
+                        supportingText = { Text("Only if you'd like a reply. Never shown publicly.") },
+                        singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Text(
+                        "Sent with it: ${Feedback.describe(details)}. Nothing you've dictated or typed elsewhere. " +
+                            "We read every report; ones we act on may become public issues on GitHub, without your email.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = message.isNotBlank() && !sending,
+                    onClick = {
+                        sending = true; error = null
+                        scope.launch {
+                            try {
+                                Feedback.send(this@SettingsActivity, kind, message, email, details)
+                                android.widget.Toast.makeText(this@SettingsActivity, "Thanks! Your feedback was sent.", android.widget.Toast.LENGTH_LONG).show()
+                                onClose()
+                            } catch (e: RefineException) {
+                                error = e.message
+                            } finally {
+                                sending = false
+                            }
+                        }
+                    },
+                ) { Text(if (sending) "Sending…" else "Send") }
+            },
+            dismissButton = { TextButton(onClick = onClose, enabled = !sending) { Text("Cancel") } },
+        )
     }
 
     private fun openUrl(url: String) {

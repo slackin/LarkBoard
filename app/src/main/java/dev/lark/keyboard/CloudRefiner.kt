@@ -49,9 +49,11 @@ class CloudRefiner(context: Context) : Refiner {
                 conn.disconnect()
             }
             val url = json.optString("endpoint").takeIf { it.startsWith("https://") }
+            val feedback = json.optString("feedback").takeIf { it.startsWith("https://") }
             store.edit()
                 .putLong(KEY_CHECKED, System.currentTimeMillis())
                 .apply { if (url != null) putString(KEY_ENDPOINT, url) else remove(KEY_ENDPOINT) }
+                .apply { if (feedback != null) putString(KEY_FEEDBACK, feedback) else remove(KEY_FEEDBACK) }
                 .apply {
                     val paused = json.optString("paused_message").takeIf { !json.optBoolean("enabled", true) && it.isNotBlank() }
                     if (paused != null) putString(KEY_PAUSED, paused) else remove(KEY_PAUSED)
@@ -116,6 +118,13 @@ class CloudRefiner(context: Context) : Refiner {
         private const val TAG = "LarkCloud"
         const val DEFAULT_ENDPOINT = "https://larkboard.slack.pugbot.net/v1/cleanup"
         const val CONFIG_URL = "https://halcyon.tel/larkboard/cloud.json"
+        const val DEFAULT_FEEDBACK = "https://larkboard.slack.pugbot.net/v1/feedback"
+        private const val KEY_FEEDBACK = "feedback"
+
+        /** Where in-app feedback goes: the website's latest address, or the built-in one. */
+        fun feedbackUrl(context: Context): String =
+            context.applicationContext.getSharedPreferences("cloud_config", Context.MODE_PRIVATE)
+                .getString(KEY_FEEDBACK, null) ?: DEFAULT_FEEDBACK
         private const val CONFIG_MAX_AGE_MS = 24 * 60 * 60 * 1000L
         private const val KEY_ENDPOINT = "endpoint"
         private const val KEY_PAUSED = "paused"

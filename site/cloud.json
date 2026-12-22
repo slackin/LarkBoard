@@ -1,5 +1,6 @@
 {
   "endpoint": "https://larkboard.slack.pugbot.net/v1/cleanup",
   "enabled": true,
-  "paused_message": ""
+  "paused_message": "",
+  "feedback": "https://larkboard.slack.pugbot.net/v1/feedback"
 }

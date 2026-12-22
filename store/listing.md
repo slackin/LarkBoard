@@ -78,6 +78,11 @@ Answers that match the privacy policy:
     Claude sends them to Anthropic. Declare *Messages → Other in-app messages*: **collected** yes, **shared**
     yes (Anthropic, for Claude), **processed ephemerally** no (Cloud's is, but Anthropic's isn't up to us),
     **optional** (the user picks the engine), purpose **App functionality**. Not audio: no sound is ever sent.
+  - **In-app feedback** (only when the user sends it): their message, and their email if they give one.
+    Declare *App activity → Other user-generated content* (collected, optional, purpose App functionality;
+    approved reports may be posted publicly on GitHub, so also *shared*) and *Personal info → Email address*
+    (collected, not shared, optional, purpose Developer communications). App version, Android version, phone
+    model and engine go with it: *App info and performance → Diagnostics* (already declared above).
 - **Encrypted in transit:** Yes.
 - **Can users request deletion:** Yes. Everything is on the phone; https://halcyon.tel/larkboard/privacy/#delete
 - **Speech recognition:** done by the phone's own recognition service, not by LarkBoard; no audio is collected by the app.

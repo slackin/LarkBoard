@@ -83,6 +83,12 @@ prompt. If the AI step fails, the raw transcript is inserted and the error is sh
     chooser offers only the three.
   - **Claude** (`ClaudeRefiner.kt`): Anthropic Java SDK, beta messages endpoint, model
     `claude-opus-5-5` at effort LOW, server-side refusal fallbacks on. Needs the user's API key.
+- In-app feedback (`Feedback.kt`, settings → About → Send feedback): kind, message, optional email, and
+  device details shown before sending, POSTed to the gateway's `/v1/feedback` (address also in
+  `site/cloud.json`). `server/feedback.py` keeps them in SQLite on the router
+  (/var/lib/larkboard-cloud/feedback.sqlite) for review at https://larkboard.slack.pugbot.net/admin/
+  (home network and WireGuard only, Apache `Require ip`). Approve files a public GitHub issue without the
+  email: via the API if /etc/larkboard-cloud/github-token holds a token, else GitHub's prefilled form.
 - Personal dictionary (`Dictionary.kt`): words spelled the user's way plus the mishearings
   seen for each. Added by selecting text in any field and tapping "Add to dictionary" on the
   keyboard (the keys then type into the word, not the field), or in settings. Used three ways:
