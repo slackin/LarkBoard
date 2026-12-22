@@ -1,6 +1,6 @@
 /* LarkBoard site. halcyon.tel's CSP allows only same-origin styles: keep every style in this
    file (no inline style attributes). Static files are cached for a week: when this file
-   changes, bump the number in its name and in the pages' <link>. */
+   changes, bump the number in its name (now 3) and in the pages' <link>. */
 
 :root {
   color-scheme: light dark;
@@ -106,6 +106,34 @@ section > h2, .page h2 { font-size: 28px; letter-spacing: -0.01em; margin: 0 0 1
 .engines tr:last-child td { border-bottom: 0; }
 .table-scroll { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius); }
 
+.engines .tag {
+  display: inline-block; margin-left: 8px; padding: 1px 9px; border-radius: 999px; font-size: 12px; font-weight: 700;
+  background: var(--sun); color: #1c2340; vertical-align: 2px; white-space: nowrap;
+}
+.engines tr.group th { background: var(--code-bg); color: var(--fg); font-size: 14px; padding: 9px 14px; }
+
+.flow { counter-reset: flow; list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
+.flow li {
+  counter-increment: flow; position: relative; padding: 16px 18px 16px 60px;
+  background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius); color: var(--muted);
+}
+.flow li b { color: var(--fg); }
+.flow li::before {
+  content: counter(flow); position: absolute; left: 18px; top: 16px; width: 28px; height: 28px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; background: var(--sky); color: var(--on-sky); font-weight: 800; font-size: 15px;
+}
+
+.checks { margin: 0; padding-left: 20px; color: var(--muted); }
+.checks li { margin: 8px 0; }
+.checks b { color: var(--fg); }
+.more { margin: 14px 0 0; font-weight: 600; }
+
+.fine-print { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+
+.faq { background: var(--bg-elev); border: 1px solid var(--border); border-radius: 12px; padding: 0 18px; margin: 0 0 10px; }
+.faq summary { cursor: pointer; font-weight: 700; padding: 14px 0; }
+.faq p { margin: 0 0 16px; color: var(--muted); }
+
 /* ---- Text pages (privacy, terms, support) ---------------------------------------- */
 .page { padding-top: 40px; }
 .page h1 { font-size: 36px; line-height: 1.15; margin: 0 0 6px; letter-spacing: -0.02em; }
@@ -125,4 +153,14 @@ kbd, code { background: var(--code-bg); border-radius: 6px; padding: 1px 6px; fo
   .hero .tagline { font-size: 19px; }
   .version { grid-template-columns: 1fr; gap: 4px; }
   .site-nav { margin-left: 0; width: 100%; padding-bottom: 10px; }
+  /* The engine table stacks: one block per engine. */
+  .engines thead { display: none; }
+  .engines, .engines tbody, .engines tr, .engines td, .engines tr.group th { display: block; width: 100%; }
+  .engines tr { border-bottom: 1px solid var(--border); padding: 12px 0; }
+  .engines tr:last-child { border-bottom: 0; }
+  .engines td { border: 0; padding: 2px 16px; }
+  .engines td:nth-child(2) { color: var(--muted); font-size: 14px; }
+  .engines td:nth-child(2)::before { content: "Runs: "; }
+  .engines tr.group { padding: 0; }
+  .engines tr.group th { padding: 10px 16px; }
 }

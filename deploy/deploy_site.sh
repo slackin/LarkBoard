@@ -15,6 +15,6 @@ $SSH "$HOST" "mkdir -p $DEST"
 rsync -rlt --delete --chmod=D755,F644 -e "$SSH" site/ "$HOST:$DEST/"
 $SSH "$HOST" "chown -R halcyon:halcyon $DEST"
 
-for page in "" cloud.json privacy/ terms/ support/ assets/larkboard-2.css assets/logo.svg assets/og-image.png; do
+for page in "" cloud.json privacy/ terms/ support/ assets/larkboard-3.css assets/logo.svg assets/og-image.png; do
   printf '%s  https://halcyon.tel/larkboard/%s\n' "$(curl -s -o /dev/null -w '%{http_code}' "https://halcyon.tel/larkboard/$page")" "$page"
 done
