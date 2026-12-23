@@ -386,6 +386,7 @@ class LarkImeService : InputMethodService() {
         updateMic()
         setStatus("Listening… tap ■ when you're done.")
         voice.biasing = dictionary.words()
+        voice.quietBackground = prefs.quietBackground
         voice.start()
     }
 

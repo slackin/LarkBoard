@@ -66,6 +66,11 @@ class Prefs(context: Context) {
         get() = prefs.getBoolean(KEY_ADVANCED, false)
         set(value) = prefs.edit().putBoolean(KEY_ADVANCED, value).apply()
 
+    /** Leave background voices out of dictation. */
+    var quietBackground: Boolean
+        get() = prefs.getBoolean(KEY_QUIET, true)
+        set(value) = prefs.edit().putBoolean(KEY_QUIET, value).apply()
+
     /** Swipe typing: slide over a word's letters to type it. */
     var glide: Boolean
         get() = prefs.getBoolean(KEY_GLIDE, true)
@@ -85,6 +90,7 @@ class Prefs(context: Context) {
         private const val KEY_ENGINE = "engine"
         private const val KEY_THEME = "theme"
         private const val KEY_GLIDE = "swipe_typing"
+        private const val KEY_QUIET = "quiet_background"
         private const val KEY_OLLAMA_URL = "ollama_url"
         private const val KEY_OLLAMA_MODEL = "ollama_model"
         private const val KEY_OPENAI_URL = "openai_url"

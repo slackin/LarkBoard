@@ -304,6 +304,8 @@ class SettingsActivity : ComponentActivity() {
                 }
                 item { SectionTitle("Personal dictionary") }
                 item { DictionaryCard() }
+                item { SectionTitle("Dictation") }
+                item { QuietBackgroundCard() }
                 item { SectionTitle("Typing") }
                 item { SwipeTypingCard() }
                 item { SectionTitle("Appearance") }
@@ -441,22 +443,42 @@ class SettingsActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun SwipeTypingCard() {
-        var on by remember { mutableStateOf(prefs.glide) }
-        fun set(value: Boolean) { on = value; prefs.glide = value }
-        Card(Modifier.fillMaxWidth()) {
-            Row(Modifier.clickable { set(!on) }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+    private fun QuietBackgroundCard() {
+        // Before Android 13 the phone's speech service uses the microphone itself; we can't filter that.
+        val works = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU
+        SwitchCard(
+            "Quiet background voices",
+            if (works) "Leaves out other people talking around you. Hold the phone close; switch it off if it misses your own words."
+            else "Needs Android 13 or newer.",
+            prefs.quietBackground && works, works,
+        ) { prefs.quietBackground = it }
+    }
+
+    @Composable
+    private fun SwipeTypingCard() = SwitchCard(
+        "Swipe typing",
+        "Slide over a word's letters without lifting to type it. Other guesses appear above the keys. " +
+            "English; works entirely on your phone.",
+        prefs.glide,
+    ) { prefs.glide = it }
+
+    /** A setting that's on or off, with what it does. */
+    @Composable
+    private fun SwitchCard(title: String, detail: String, initial: Boolean, enabled: Boolean = true, save: (Boolean) -> Unit) {
+        var on by remember { mutableStateOf(initial) }
+        fun set(value: Boolean) { on = value; save(value) }
+        Card(Modifier.fillMaxWidth().alpha(if (enabled) 1f else 0.5f)) {
+            Row(Modifier.clickable(enabled = enabled) { set(!on) }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Swipe typing", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                    Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
                     Text(
-                        "Slide over a word's letters without lifting to type it. Other guesses appear above the keys. " +
-                            "English; works entirely on your phone.",
+                        detail,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 Spacer(Modifier.width(12.dp))
-                Switch(checked = on, onCheckedChange = { set(it) })
+                Switch(checked = on, enabled = enabled, onCheckedChange = { set(it) })
             }
         }
     }

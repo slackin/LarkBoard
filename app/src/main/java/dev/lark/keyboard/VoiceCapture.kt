@@ -6,6 +6,7 @@ import android.content.Intent
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import android.media.audiofx.NoiseSuppressor
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -17,6 +18,8 @@ import android.speech.SpeechRecognizer
 import android.util.Log
 import java.io.IOException
 import java.io.OutputStream
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 
 /**
  * Wraps Android's SpeechRecognizer. Must be used from the main thread.
@@ -60,6 +63,10 @@ class VoiceCapture(
     /** Words the recognizer should lean towards (the personal dictionary). Set before [start]. */
     var biasing: List<String> = emptyList()
     private var useBiasing = true
+
+    /** Leave out people talking in the background (Android 13+, where Lark records the sound itself). Set before [start]. */
+    var quietBackground = false
+    private var suppressor: NoiseSuppressor? = null
 
     fun start() {
         if (!SpeechRecognizer.isRecognitionAvailable(context)) {
@@ -110,11 +117,16 @@ class VoiceCapture(
     private fun startRecorder(): Boolean {
         return try {
             val minBuf = AudioRecord.getMinBufferSize(SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
-            val rec = AudioRecord(
-                MediaRecorder.AudioSource.VOICE_RECOGNITION, SAMPLE_RATE,
-                AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(minBuf, SAMPLE_RATE),
-            )
-            if (rec.state != AudioRecord.STATE_INITIALIZED) { rec.release(); return false }
+            fun open(source: Int) = AudioRecord(
+                source, SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(minBuf, SAMPLE_RATE),
+            ).let { if (it.state == AudioRecord.STATE_INITIALIZED) it else { it.release(); null } }
+            // The phone's own processing for calls favours whoever is close to it.
+            val rec = (if (quietBackground) open(MediaRecorder.AudioSource.VOICE_COMMUNICATION) else null)
+                ?: open(MediaRecorder.AudioSource.VOICE_RECOGNITION) ?: return false
+            if (quietBackground && NoiseSuppressor.isAvailable()) {
+                suppressor = runCatching { NoiseSuppressor.create(rec.audioSessionId)?.apply { enabled = true } }.getOrNull()
+            }
+            val gate = if (quietBackground) VoiceGate() else null
             rec.startRecording()
             recorder = rec
             pump = Thread({
@@ -122,19 +134,30 @@ class VoiceCapture(
                 while (!Thread.currentThread().isInterrupted) {
                     val n = rec.read(buf, 0, buf.size)
                     if (n < 0) break
-                    reportLevel(buf, n)
+                    val sound = gate?.process(samples(buf, n))?.let(::bytes) ?: buf
+                    val length = if (gate == null) n else sound.size
+                    reportLevel(sound, length)
                     try {
-                        sink?.write(buf, 0, n)
+                        sink?.write(sound, 0, length)
                     } catch (_: IOException) {
                         // The recognizer closed its end (session ended); a restart will swap in a new pipe.
                     }
                 }
+                gate?.let { runCatching { sink?.write(bytes(it.finish())) } }
             }, "lark-mic").apply { start() }
             true
         } catch (e: Exception) {
             Log.w(TAG, "Couldn't start our own recording; letting the recognizer use the mic", e)
             false
         }
+    }
+
+    private fun samples(buf: ByteArray, n: Int) = ShortArray(n / 2).also {
+        ByteBuffer.wrap(buf, 0, n).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(it)
+    }
+
+    private fun bytes(samples: ShortArray) = ByteArray(samples.size * 2).also {
+        ByteBuffer.wrap(it).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().put(samples)
     }
 
     private fun reportLevel(buf: ByteArray, n: Int) {
@@ -154,8 +177,13 @@ class VoiceCapture(
 
     private fun stopRecorder() {
         pump?.interrupt()
+        recorder?.let { runCatching { it.stop() } }
+        // Stopping the recording lets the thread finish right away; it hands over its last sound first.
+        runCatching { pump?.join(150) }
         pump = null
-        recorder?.let { runCatching { it.stop() }; it.release() }
+        suppressor?.let { runCatching { it.release() } }
+        suppressor = null
+        recorder?.release()
         recorder = null
         closeSink()
     }
