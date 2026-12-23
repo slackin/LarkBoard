@@ -93,6 +93,8 @@ prompt. If the AI step fails, the raw transcript is inserted and the error is sh
   switch-keyboard buttons over the bottom of the keyboard's window, in a 48dp strip reported as
   `captionBar()`; `navigationBars()` is only the thin bar (15dp on Samsung, 24dp on Pixel). Pad by the
   larger. Check gestures and three buttons, light and dark, after touching it.
+- The screen is kept on while dictating (`LarkImeService.stayAwake`): with a short screen timeout the phone
+  slept mid-sentence, which closes the keyboard and ends the dictation. Released after 60 s without words.
 - Swipe typing (`Glide.kt`, on by default, `Prefs.glide`): `KeyboardView` reports a finger's path once it
   clearly leaves its first key (further right after a tap, so fast typing isn't mistaken for it), and
   `GlideDecoder` finds the best words by position, shape, letters passed, turns, length and word

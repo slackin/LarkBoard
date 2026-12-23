@@ -134,7 +134,7 @@ class LarkImeService : InputMethodService() {
         dictionary = Dictionary(this)
         voice = VoiceCapture(
             this,
-            onPartial = { setStatus(it, italic = true) },
+            onPartial = { setStatus(it, italic = true); stayAwake() },
             onLevel = ::showLevel,
             onFinished = { onTranscript(it, listenField) },
             onError = { msg -> state = State.IDLE; updateMic(); setStatus(msg) },
@@ -881,8 +881,23 @@ class LarkImeService : InputMethodService() {
         micButton.animate().scaleX(scale).scaleY(scale).setDuration(90).start()
     }
 
+    /**
+     * Keeps the screen on while dictating: nobody touches the phone while talking, and when the
+     * screen goes off the keyboard closes and the dictation ends mid-sentence. It lets go after
+     * [QUIET_MS] without a new word, so a forgotten mic doesn't keep the phone awake, and when the
+     * text is in; Android's own timeout starts over from then.
+     */
+    private fun stayAwake() {
+        handler.removeCallbacks(letSleep)
+        micButton.keepScreenOn = state != State.IDLE
+        if (state == State.LISTENING) handler.postDelayed(letSleep, QUIET_MS)
+    }
+
+    private val letSleep = Runnable { if (::micButton.isInitialized) micButton.keepScreenOn = false }
+
     private fun updateMic() {
         if (!::micButton.isInitialized) return
+        stayAwake()
         if (state != State.LISTENING) {
             level = 0f
             micButton.animate().scaleX(1f).scaleY(1f).setDuration(120).start()
@@ -1210,6 +1225,8 @@ class LarkImeService : InputMethodService() {
         private const val FIELD_CHARS = 50_000
         /** How long a returning field's connection must stay put before held text goes in. */
         private const val SETTLE_MS = 300L
+        /** How long the screen stays on for a dictation in which no words are heard. */
+        private const val QUIET_MS = 60_000L
         /** How many words a swipe offers: the one typed, and three others. */
         private const val CHOICES = 4
         /** About how many letters of them fit in the strip. */
