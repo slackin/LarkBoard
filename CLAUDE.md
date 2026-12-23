@@ -83,6 +83,9 @@ prompt. If the AI step fails, the raw transcript is inserted and the error is sh
     chooser offers only the three.
   - **Claude** (`ClaudeRefiner.kt`): Anthropic Java SDK, beta messages endpoint, model
     `claude-opus-5-5` at effort LOW, server-side refusal fallbacks on. Needs the user's API key.
+- Backup on the phone (`FallbackRefiner.kt`, `Prefs.localFallback`, off by default): when a remote engine fails or
+  exceeds 8 s + 12 ms a letter, Gemma (if downloaded) or Nano does the job, and keeps it for 2 minutes. The switch
+  works only while one of those is ready, and that is checked again on each use.
 - In-app feedback (`Feedback.kt`, settings → About → Send feedback): kind, message, optional email, and
   device details shown before sending, POSTed to the gateway's `/v1/feedback` (address also in
   `site/cloud.json`). `server/feedback.py` keeps them in SQLite on the router

@@ -459,7 +459,11 @@ class LarkImeService : InputMethodService() {
                 val ms = android.os.SystemClock.elapsedRealtime() - started
                 android.util.Log.i("LarkIme", "${prefs.engine} cleanup took $ms ms (${raw.length} → ${refined.length} chars)" +
                     if (heard == SAMPLE_TRANSCRIPT) ": $refined" else "")
-                furtherCleaned(refined, raw, field)
+                furtherCleaned(refined, raw, field).let { p ->
+                    // The phone's own engine had to step in: say so, once.
+                    val note = refiners.takeNote() ?: return@let p
+                    PendingInsert(p.text, p.raw, p.field, note, p.offerOriginal, failed = true, p.version, p.basic)
+                }
             } catch (e: CancellationException) {
                 // Only the user's cancel cancels this job; a timeout inside the engine is just a failure.
                 if (!isActive) throw e
@@ -693,6 +697,7 @@ class LarkImeService : InputMethodService() {
                 // Typed on in the meantime: replacing the text now would lose that.
                 if (currentSpan(ins) != current) { flashStatus("The text changed. Tap ${version.label} again."); return@launch }
                 replaceSpan(ins, made, version)
+                refiners.takeNote()?.let { flashStatus(it) }
             } catch (e: CancellationException) {
                 if (!isActive) throw e
                 versionFailed(ins, "That took too long. Try again.")

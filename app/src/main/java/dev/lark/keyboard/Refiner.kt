@@ -50,6 +50,9 @@ enum class Engine(val label: String) {
     OPENAI("OpenAI-compatible server"),
     ;
 
+    /** Works over the network, so it can fail when an engine on the phone wouldn't. */
+    val isRemote: Boolean get() = this != GEMMA && this != NANO
+
     /** Shown in settings only with "Advanced engines" on. */
     val isAdvanced: Boolean get() = this == CLAUDE || this == OLLAMA || this == OPENAI
 }
@@ -65,12 +68,32 @@ class Refiners(context: Context, private val prefs: Prefs) {
     val ollama by lazy { OllamaRefiner(prefs) }
     val openai by lazy { OpenAiRefiner(prefs) }
 
-    fun current(): Refiner = when (prefs.engine) {
-        // Nano refuses to run unless Lark is the foreground app; see ForegroundShim.
-        Engine.NANO -> object : Refiner {
-            override suspend fun refine(text: String, vocabulary: List<String>, style: Style) =
-                ForegroundShim.run(app) { nano.refine(text, vocabulary, style) }
-        }
+    private val outage = FallbackRefiner.Outage { android.os.SystemClock.elapsedRealtime() }
+
+    /** The selected engine, with the phone's own behind it if the user wants that ([Prefs.localFallback]). */
+    fun current(): Refiner = selected().let {
+        if (!prefs.engine.isRemote || !prefs.localFallback) it
+        else FallbackRefiner(prefs.engine.label.removeSuffix(" (cloud)"), it, ::onThisPhone, outage)
+    }
+
+    /** Set when the phone's engine had to step in: what to tell the user, once. */
+    fun takeNote(): String? = outage.takeNote()
+
+    /** An engine ready to run on this phone, with its name: Gemma if it's downloaded, else Nano if the phone has it. */
+    private suspend fun onThisPhone(): Pair<String, Refiner>? = when {
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { GemmaModel(app).isReady } -> "Gemma" to gemma
+        nano.status() == com.google.mlkit.genai.common.FeatureStatus.AVAILABLE -> "Gemini Nano" to nanoInFront
+        else -> null
+    }
+
+    // Nano refuses to run unless Lark is the foreground app; see ForegroundShim.
+    private val nanoInFront = object : Refiner {
+        override suspend fun refine(text: String, vocabulary: List<String>, style: Style) =
+            ForegroundShim.run(app) { nano.refine(text, vocabulary, style) }
+    }
+
+    private fun selected(): Refiner = when (prefs.engine) {
+        Engine.NANO -> nanoInFront
         Engine.GEMMA -> gemma
         Engine.CLAUDE -> claude
         Engine.CLOUD -> cloud
@@ -80,8 +103,9 @@ class Refiners(context: Context, private val prefs: Prefs) {
 
     /** Start loading the selected on-device model so the first cleanup is quicker. */
     suspend fun warmUp() {
-        // Gemma holds about 1 GB while loaded; let it go when another engine is selected.
-        if (prefs.engine != Engine.GEMMA && gemmaLazy.isInitialized()) gemma.close()
+        // Gemma holds about 1 GB while loaded; let it go when another engine is selected and working.
+        val standingIn = prefs.localFallback && prefs.engine.isRemote && outage.active
+        if (prefs.engine != Engine.GEMMA && !standingIn && gemmaLazy.isInitialized()) gemma.close()
         when (prefs.engine) {
             Engine.NANO -> nano.warmUp()
             Engine.GEMMA -> gemma.warmUp()

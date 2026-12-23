@@ -72,6 +72,11 @@ class Prefs(context: Context) {
             ?: CleanupLevel.BASIC
         set(value) = prefs.edit().putString(KEY_LEVEL, value.name).apply()
 
+    /** When an engine elsewhere fails, have one on the phone do the job. Only matters while the phone has one ready. */
+    var localFallback: Boolean
+        get() = prefs.getBoolean(KEY_FALLBACK, false)
+        set(value) = prefs.edit().putBoolean(KEY_FALLBACK, value).apply()
+
     /** Leave background voices out of dictation. */
     var quietBackground: Boolean
         get() = prefs.getBoolean(KEY_QUIET, true)
@@ -107,6 +112,7 @@ class Prefs(context: Context) {
         private const val KEY_THEME = "theme"
         private const val KEY_LEVEL = "cleanup_level"
         private const val KEY_GLIDE = "swipe_typing"
+        private const val KEY_FALLBACK = "local_fallback"
         private const val KEY_TOOLS = "tool_keys"
         private const val KEY_AUTOCORRECT = "autocorrect"
         private const val KEY_QUIET = "quiet_background"

@@ -296,6 +296,7 @@ class SettingsActivity : ComponentActivity() {
                 item { CloudCard() }
                 item { GemmaCard() }
                 item { NanoCard() }
+                if (engine.isRemote) item { FallbackCard() }
                 item { AdvancedSwitchCard() }
                 if (showAdvanced || engine.isAdvanced) {
                     item { ClaudeCard() }
@@ -659,6 +660,23 @@ class SettingsActivity : ComponentActivity() {
                 Spacer(Modifier.width(6.dp))
                 Icon(painterResource(R.drawable.ic_open), null, Modifier.size(16.dp))
             }
+        }
+    }
+
+    /** Only usable once the phone has an engine of its own ready. */
+    @Composable
+    private fun FallbackCard() {
+        val nanoReady = nanoStatus == FeatureStatus.AVAILABLE
+        val ready = gemmaReady || nanoReady
+        val by = if (gemmaReady) "Gemma" else "Gemini Nano"
+        androidx.compose.runtime.key(ready) {
+            SwitchCard(
+                "Use this phone as a backup",
+                if (ready) "If ${engine.label.removeSuffix(" (cloud)")} fails or takes too long, $by cleans up on your phone instead. The first time can take a few seconds."
+                else if (nanoStatus == FeatureStatus.DOWNLOADABLE) "Needs an engine on your phone first: download Gemma or Gemini Nano above."
+                else "Needs an engine on your phone first: download Gemma above.",
+                prefs.localFallback && ready, ready,
+            ) { prefs.localFallback = it }
         }
     }
 
