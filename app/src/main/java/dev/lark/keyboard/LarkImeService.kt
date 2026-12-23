@@ -121,11 +121,22 @@ class LarkImeService : InputMethodService() {
 
     /** Swipe typing's word finder; null until its word list has loaded (or with swiping off). */
     private var glide: GlideDecoder? = null
-    private var glideLoading = false
+    private var autocorrect: Autocorrect? = null
+    private var wordsLoading = false
+    /** The word being tapped out, letter by letter: only a word typed here and now is ever corrected. */
+    private val tapped = StringBuilder()
+    /** Words the user put back after a correction: not touched again while the keyboard runs. Never stored. */
+    private val leaveAlone = HashSet<String>()
     /** The personal dictionary, for swiping. */
     private var glideOwnWords: GlideLexicon? = null
-    /** The word just swiped, still right before the cursor, and the other words it could have been. */
-    private class Swiped(val text: String, val choices: List<String>)
+    private var ownWords: List<String> = emptyList()
+    /**
+     * The word just swiped, still right before the cursor, and the other words it could have been.
+     * Also a word just corrected: then [typed] is what the user tapped, and [tail] what ended it.
+     */
+    private class Swiped(val text: String, val choices: List<String>, val typed: String? = null, val tail: String = "") {
+        val inField get() = text + tail
+    }
     private var swiped: Swiped? = null
     private lateinit var choiceBar: LinearLayout
 
@@ -286,7 +297,7 @@ class LarkImeService : InputMethodService() {
         val field = fieldKey(info)
         val sameField = field != null && field == currentField
         prepareGlide()
-        if (!restarting && !sameField) endSwiped()
+        if (!restarting && !sameField) { endSwiped(); tapped.clear() }
         currentField = field
         if (!restarting && !sameField) {
             forgetInsert()
@@ -1089,29 +1100,42 @@ class LarkImeService : InputMethodService() {
         letter = label.singleOrNull()?.lowercaseChar()?.takeIf { it in 'a'..'z' },
     ) {
         // A letter typed after a swiped word starts the next word.
-        if (label[0].isLetterOrDigit() && spacesWords() && swipedStillThere()) commit(" ")
-        commit(label)
+        val c = label[0]
+        if (c.isLetterOrDigit() && spacesWords() && swiped?.tail == "" && swipedStillThere()) commit(" ")
+        if (label in ENDS_WORD) typeAfterWord(label)
+        else {
+            commit(label)
+            if (c.isLetterOrDigit() || c == '\'') tapped.append(c) else tapped.clear()
+        }
         shiftUsed()
     }
 
     // ---- Swipe typing -----------------------------------------------------------
 
-    /** Loads the word list in the background the first time, or lets it go when swiping is off. */
+    /** Loads the word list, for swiping and autocorrect, in the background the first time; lets go of what's switched off. */
     private fun prepareGlide() {
-        if (!prefs.glide) { glide = null; glideOwnWords = null; updateGlide(); return }
+        val swiping = prefs.glide
+        val correcting = prefs.autocorrect
+        if (!swiping) glide = null
+        if (!correcting) autocorrect = null
+        updateGlide()
         if (glideOwnWords == null) {
             glideOwnWords = GlideLexicon(dictionary.words().asSequence().map { GlideLexicon.Word(it, OWN_WORD_FREQ) })
+            ownWords = dictionary.words()
         }
-        if (glide != null || glideLoading) return
-        glideLoading = true
+        if (wordsLoading || !(swiping && glide == null || correcting && autocorrect == null)) return
+        wordsLoading = true
         scope.launch {
             val loaded = withContext(Dispatchers.Default) {
                 runCatching {
-                    assets.open("words_en.txt").bufferedReader().useLines { GlideDecoder(GlideLexicon(GlideLexicon.parse(it))) }.also { d -> d.warmUp() }
-                }.onFailure { android.util.Log.e("LarkIme", "Swipe word list didn't load", it) }.getOrNull()
+                    val words = assets.open("words_en.txt").bufferedReader().useLines { GlideLexicon.parse(it).toList() }
+                    val decoder = if (swiping) GlideDecoder(GlideLexicon(words.asSequence())).also { it.warmUp() } else null
+                    decoder to if (correcting) Autocorrect(words).also { a -> WARM_UP.forEach { a.fix(it) } } else null
+                }.onFailure { android.util.Log.e("LarkIme", "The word list didn't load", it) }.getOrNull()
             }
-            glideLoading = false
-            if (prefs.glide) glide = loaded
+            wordsLoading = false
+            if (prefs.glide) glide = loaded?.first ?: glide
+            if (prefs.autocorrect) autocorrect = loaded?.second ?: autocorrect
             updateGlide()
         }
     }
@@ -1140,6 +1164,7 @@ class LarkImeService : InputMethodService() {
             }
         }.distinct()
         ic.commitText(choices[0], 1)
+        tapped.clear()
         lastSpace = 0
         autoShiftOff = false
         shiftUsed()
@@ -1168,7 +1193,7 @@ class LarkImeService : InputMethodService() {
     /** Whether the swiped word is still right before the cursor, untouched. */
     private fun swipedStillThere(): Boolean {
         val word = swiped ?: return false
-        return currentInputConnection?.getTextBeforeCursor(word.text.length, 0)?.toString() == word.text
+        return currentInputConnection?.getTextBeforeCursor(word.inField.length, 0)?.toString() == word.inField
     }
 
     private fun showChoices() {
@@ -1190,7 +1215,7 @@ class LarkImeService : InputMethodService() {
             val chosen = choice == word.text
             choiceBar.addView(chip(primary = false).apply {
                 visibility = View.VISIBLE
-                text = choice
+                text = if (choice == word.typed) "“$choice”" else choice // what they typed, to keep it
                 maxWidth = Int.MAX_VALUE
                 setPadding(dp(4), 0, dp(4), 0)
                 setTextColor(if (chosen) palette.onAccentContainer else palette.text)
@@ -1210,9 +1235,10 @@ class LarkImeService : InputMethodService() {
         if (ic == null || !swipedStillThere()) { endSwiped(); return }
         if (choice != word.text) {
             ic.beginBatchEdit()
-            ic.deleteSurroundingText(word.text.length, 0)
-            ic.commitText(choice, 1)
-            swiped = Swiped(choice, word.choices)
+            ic.deleteSurroundingText(word.inField.length, 0)
+            ic.commitText(choice + word.tail, 1)
+            if (choice == word.typed) leaveAlone += choice.lowercase()
+            swiped = Swiped(choice, word.choices, word.typed, word.tail)
             ic.endBatchEdit()
         }
         showChoices()
@@ -1260,10 +1286,50 @@ class LarkImeService : InputMethodService() {
                 return
             }
         }
-        commit(" ")
+        typeAfterWord(" ")
         lastSpace = now
         // Now rather than when the app reports back, so that a fast next letter is a capital too.
         updateAutoShift()
+    }
+
+    /** Types what ends a word (a space or punctuation), fixing the word first if it's a typo. */
+    private fun typeAfterWord(end: String) {
+        val typed = tapped.toString()
+        tapped.clear()
+        val ic = currentInputConnection
+        val auto = autocorrect
+        if (ic == null || auto == null || typed.isEmpty() || !correctsHere() || typed.lowercase() in leaveAlone) { commit(end); return }
+        // Only when it's exactly the word just tapped, standing on its own.
+        val before = ic.getTextBeforeCursor(typed.length + 3, 0)?.toString().orEmpty()
+        val ahead = before.removeSuffix(typed)
+        if (ahead.length == before.length || ahead.lastOrNull()?.let { it.isLetterOrDigit() || it in "'’@#/\\._-" } == true ||
+            ic.getTextAfterCursor(1, 0)?.firstOrNull()?.isLetterOrDigit() == true
+        ) { commit(end); return }
+        val sentenceStart = ahead.isBlank() || ahead.trimEnd().last() in ".!?" || '\n' in ahead
+        val started = android.os.SystemClock.elapsedRealtimeNanos()
+        val fixes = auto.fix(typed, ownWords, sentenceStart)
+        // Never log the word: only how long it took.
+        android.util.Log.d("LarkIme", "autocorrect: ${fixes.size} in ${(android.os.SystemClock.elapsedRealtimeNanos() - started) / 1000} µs")
+        if (fixes.isEmpty()) { commit(end); return }
+        ic.beginBatchEdit()
+        ic.deleteSurroundingText(typed.length, 0)
+        commit(fixes[0] + end)
+        ic.endBatchEdit()
+        swiped = Swiped(fixes[0], listOf(fixes[0], typed) + fixes.drop(1), typed = typed, tail = end)
+        showChoices()
+    }
+
+    /** Ordinary text only: not passwords, addresses, names, or fields that ask for no suggestions. */
+    private fun correctsHere(): Boolean {
+        val type = currentInputEditorInfo?.inputType ?: return false
+        if (passwordField || wordEdit != null || type and android.text.InputType.TYPE_MASK_CLASS != android.text.InputType.TYPE_CLASS_TEXT) return false
+        if (type and android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS != 0) return false
+        return when (type and android.text.InputType.TYPE_MASK_VARIATION) {
+            android.text.InputType.TYPE_TEXT_VARIATION_URI, android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS,
+            android.text.InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS, android.text.InputType.TYPE_TEXT_VARIATION_PERSON_NAME,
+            android.text.InputType.TYPE_TEXT_VARIATION_FILTER -> false
+            else -> true
+        }
     }
 
     private fun commit(text: String) {
@@ -1281,13 +1347,22 @@ class LarkImeService : InputMethodService() {
             return
         }
         val ic = currentInputConnection ?: return
-        // Straight after swiping a word, backspace takes the whole word back.
+        // Straight after swiping a word, backspace takes the whole word back; after a correction, undoes it.
         val word = swiped
         if (word != null) {
             val there = swipedStillThere()
             endSwiped()
-            if (there) { ic.deleteSurroundingText(word.text.length, 0); return }
+            if (there) {
+                ic.beginBatchEdit()
+                ic.deleteSurroundingText(word.inField.length, 0)
+                // A corrected word: put back what was typed, and don't correct it again.
+                word.typed?.let { ic.commitText(it, 1); leaveAlone += it.lowercase(); tapped.clear(); tapped.append(it) }
+                ic.endBatchEdit()
+                lastSpace = 0
+                return
+            }
         }
+        if (tapped.isNotEmpty()) tapped.deleteCharAt(tapped.length - 1)
         val selected = ic.getSelectedText(0)
         if (!selected.isNullOrEmpty()) ic.commitText("", 1)
         else ic.deleteSurroundingTextInCodePoints(1, 0)
@@ -1296,6 +1371,7 @@ class LarkImeService : InputMethodService() {
     private fun enter() {
         if (wordEdit != null) { saveWordEdit(); return }
         endSwiped()
+        tapped.clear()
         val ic = currentInputConnection ?: return
         val info = currentInputEditorInfo
         val action = (info?.imeOptions ?: 0) and EditorInfo.IME_MASK_ACTION
@@ -1348,6 +1424,9 @@ class LarkImeService : InputMethodService() {
         private const val FIELD_CHARS = 50_000
         /** How long a returning field's connection must stay put before held text goes in. */
         private const val SETTLE_MS = 300L
+        /** What ends a word, besides space, and so has autocorrect look at it. */
+        private val ENDS_WORD = setOf(".", ",", "!", "?", ";", ":", ")")
+        private val WARM_UP = listOf("tommorow", "definately", "teh", "peoole", "mornimg", "appoinment")
         /** Two spaces this close together end the sentence. */
         private const val DOUBLE_SPACE_MS = 600L
         /** How long the screen stays on for a dictation in which no words are heard. */

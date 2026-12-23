@@ -107,6 +107,11 @@ prompt. If the AI step fails, the raw transcript is inserted and the error is sh
 - Auto capitals (`updateAutoShift`): Shift turns on by itself where the app's field asks for a capital
   (`getCursorCapsMode`); a tap turns it off there, a double tap locks. Two quick spaces after a word type
   ". " (`space()`), except in email, password and dictionary-word entry.
+- Autocorrect (`Autocorrect.kt`, `Prefs.autocorrect`, on by default): on space or punctuation, a word just
+  tapped out (`tapped`) that isn't in the word list becomes the likeliest one, by slip (neighboring keys,
+  swaps) and frequency. Cautious on purpose: known words, capitals mid-sentence, slang (`CASUAL`) and the
+  user's dictionary are left alone, and unclear cases too. Backspace right after, or the quoted word in the
+  strip, undoes it for the session (`leaveAlone`, never stored). Off in address, name and no-suggestions fields.
 - Swipe typing (`Glide.kt`, on by default, `Prefs.glide`): `KeyboardView` reports a finger's path once it
   clearly leaves its first key (further right after a tap, so fast typing isn't mistaken for it), and
   `GlideDecoder` finds the best words by position, shape, letters passed, turns, length and word

@@ -77,6 +77,11 @@ class Prefs(context: Context) {
         get() = prefs.getBoolean(KEY_QUIET, true)
         set(value) = prefs.edit().putBoolean(KEY_QUIET, value).apply()
 
+    /** Fix typos in tapped words. */
+    var autocorrect: Boolean
+        get() = prefs.getBoolean(KEY_AUTOCORRECT, true)
+        set(value) = prefs.edit().putBoolean(KEY_AUTOCORRECT, value).apply()
+
     /** Swipe typing: slide over a word's letters to type it. */
     var glide: Boolean
         get() = prefs.getBoolean(KEY_GLIDE, true)
@@ -97,6 +102,7 @@ class Prefs(context: Context) {
         private const val KEY_THEME = "theme"
         private const val KEY_LEVEL = "cleanup_level"
         private const val KEY_GLIDE = "swipe_typing"
+        private const val KEY_AUTOCORRECT = "autocorrect"
         private const val KEY_QUIET = "quiet_background"
         private const val KEY_OLLAMA_URL = "ollama_url"
         private const val KEY_OLLAMA_MODEL = "ollama_model"

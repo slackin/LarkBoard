@@ -307,6 +307,7 @@ class SettingsActivity : ComponentActivity() {
                 item { SectionTitle("Dictation") }
                 item { QuietBackgroundCard() }
                 item { SectionTitle("Typing") }
+                item { AutocorrectCard() }
                 item { SwipeTypingCard() }
                 item { SectionTitle("Appearance") }
                 item { AppearanceCard() }
@@ -473,6 +474,14 @@ class SettingsActivity : ComponentActivity() {
             prefs.quietBackground && works, works,
         ) { prefs.quietBackground = it }
     }
+
+    @Composable
+    private fun AutocorrectCard() = SwitchCard(
+        "Autocorrect",
+        "Fixes typos when you tap space or punctuation. Backspace right after puts your word back. " +
+            "English; works entirely on your phone.",
+        prefs.autocorrect,
+    ) { prefs.autocorrect = it }
 
     @Composable
     private fun SwipeTypingCard() = SwitchCard(
