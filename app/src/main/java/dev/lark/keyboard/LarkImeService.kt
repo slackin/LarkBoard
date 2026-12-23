@@ -119,6 +119,11 @@ class LarkImeService : InputMethodService() {
     private lateinit var micButton: ImageView
     private lateinit var keyboard: KeyboardView
     private var symbols = false
+
+    /** The pad a number-only field gets in place of the letters. */
+    private enum class Pad { NUMBER, PHONE, DATE, PIN }
+    /** The user asked for letters in a number field (some forms are mislabeled); until the next field. */
+    private var padOff = false
     private lateinit var palette: KeyboardPalette
 
     /** Swipe typing's word finder; null until its word list has loaded (or with swiping off). */
@@ -299,7 +304,7 @@ class LarkImeService : InputMethodService() {
         val field = fieldKey(info)
         val sameField = field != null && field == currentField
         prepareGlide()
-        if (!restarting && !sameField) { endSwiped(); tapped.clear() }
+        if (!restarting && !sameField) { endSwiped(); tapped.clear(); padOff = false }
         currentField = field
         if (!restarting && !sameField) {
             forgetInsert()
@@ -1045,9 +1050,56 @@ class LarkImeService : InputMethodService() {
 
     private data class Quad(val icon: Int, val bg: Int, val fg: Int, val description: String)
 
-    /** Lays out the keys for the current mode (letters or symbols, shift, enter action). Only redraws. */
+    /** The number pad for the current field, or null for an ordinary one. */
+    private fun padHere(): Pad? {
+        val type = currentInputEditorInfo?.inputType ?: return null
+        if (wordEdit != null) return null
+        return when (type and android.text.InputType.TYPE_MASK_CLASS) {
+            android.text.InputType.TYPE_CLASS_NUMBER ->
+                if (type and android.text.InputType.TYPE_MASK_VARIATION == android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD) Pad.PIN else Pad.NUMBER
+            android.text.InputType.TYPE_CLASS_PHONE -> Pad.PHONE
+            android.text.InputType.TYPE_CLASS_DATETIME -> Pad.DATE
+            else -> null
+        }
+    }
+
+    /** As many rows as the letters have, so switching doesn't move the app about. */
+    private fun padRows(pad: Pad): List<KeyboardView.Row> {
+        fun digit(n: Int) = KeyboardView.Key(
+            label = "$n", big = true, background = palette.key, foreground = palette.text,
+            sub = if (pad == Pad.PHONE && n > 0) PHONE_LETTERS[n] else null,
+        ) { commit("$n") }
+        fun sign(s: String, weight: Float) = KeyboardView.Key(
+            label = s, weight = weight, background = palette.keySpecial, foreground = palette.text,
+        ) { commit(s) }
+        val delete = KeyboardView.Key(icon = R.drawable.ic_backspace, description = "Delete",
+            background = palette.keySpecial, foreground = palette.text, repeats = true, onPress = ::backspace)
+        val letters = KeyboardView.Key(label = "ABC", small = true, description = "Letters",
+            background = palette.keySpecial, foreground = palette.text) { padOff = true; symbols = false; renderKeys() }
+        val enter = enterKey().let { k -> KeyboardView.Key(k.label, k.icon, 1f, k.background, k.foreground, k.small, k.description, onPress = k.onPress) }
+        fun row(from: Int, vararg side: KeyboardView.Key) = KeyboardView.Row((from..from + 2).map { digit(it) } + side)
+        if (pad == Pad.PIN) return listOf(row(1), row(4), row(7), KeyboardView.Row(listOf(delete, digit(0), enter)))
+        val space = KeyboardView.Key(label = "space", small = true, description = "Space",
+            background = palette.keySpecial, foreground = palette.textDim) { commit(" ") }
+        return when (pad) {
+            Pad.PHONE -> listOf(row(1, delete), row(4, sign("+", 0.5f), sign("-", 0.5f)), row(7, sign("*", 0.5f), sign("#", 0.5f)),
+                KeyboardView.Row(listOf(letters, digit(0), space, enter)))
+            Pad.DATE -> listOf(row(1, delete), row(4, sign("/", 0.5f), sign("-", 0.5f)), row(7, sign(":", 0.5f), sign(".", 0.5f)),
+                KeyboardView.Row(listOf(letters, digit(0), space, enter)))
+            else -> listOf(row(1, delete), row(4, sign("-", 1f)), row(7, sign(",", 1f)),
+                KeyboardView.Row(listOf(letters, digit(0), sign(".", 1f), enter)))
+        }
+    }
+
+    /** Lays out the keys for the current mode (letters, symbols or a number pad, shift, enter action). Only redraws. */
     private fun renderKeys() {
         if (!::keyboard.isInitialized) return
+        val pad = padHere()
+        if (pad != null && !padOff) {
+            keyboard.setRows(padRows(pad))
+            updateGlide()
+            return
+        }
         val rows = mutableListOf<KeyboardView.Row>()
         (if (symbols) SYMBOL_ROWS else LETTER_ROWS).forEachIndexed { i, chars ->
             val keys = mutableListOf<KeyboardView.Key>()
@@ -1071,7 +1123,11 @@ class LarkImeService : InputMethodService() {
         }
         rows += KeyboardView.Row(listOf(
             KeyboardView.Key(label = if (symbols) "ABC" else "?123", weight = 1.5f, small = true,
-                background = palette.keySpecial, foreground = palette.text) { symbols = !symbols; renderKeys() },
+                background = palette.keySpecial, foreground = palette.text) {
+                // In a number field, back to its pad.
+                if (padHere() != null) padOff = false else symbols = !symbols
+                renderKeys()
+            },
             KeyboardView.Key(icon = R.drawable.ic_globe, description = "Switch keyboard",
                 background = palette.keySpecial, foreground = palette.text) { switchKeyboard() },
             charKey(","),
@@ -1341,7 +1397,7 @@ class LarkImeService : InputMethodService() {
         val twice = now - lastSpace < DOUBLE_SPACE_MS
         lastSpace = 0
         val ic = currentInputConnection
-        if (twice && ic != null && wordEdit == null && !passwordField && spacesWords()) {
+        if (twice && ic != null && wordEdit == null && !passwordField && spacesWords() && padHere() == null) {
             val before = ic.getTextBeforeCursor(2, 0)?.toString().orEmpty()
             if (before.length == 2 && before[1] == ' ' && (before[0].isLetterOrDigit() || before[0] in ")]\"'”’%")) {
                 endSwiped()
@@ -1509,6 +1565,9 @@ class LarkImeService : InputMethodService() {
 
         private const val SAMPLE_TRANSCRIPT =
             "um yeah so me and jake aint gonna make it uh the the truck broke down can we do thursday at 3 no 4"
+
+        /** What a phone's keypad has under each digit; under 1 and 0, nothing. */
+        private val PHONE_LETTERS = listOf("", "", "ABC", "DEF", "GHI", "JKL", "MNO", "PQRS", "TUV", "WXYZ")
 
         private val LETTER_ROWS = listOf(
             "qwertyuiop".map { it.toString() },

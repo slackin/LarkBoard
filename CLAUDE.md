@@ -110,6 +110,8 @@ prompt. If the AI step fails, the raw transcript is inserted and the error is sh
 - Grammar / Pro / styles also work on typed text: once a prose field holds a couple of words the strip shows them
   (`typedTextHere`), and a tap makes an `Inserted(typed = true)` of the selection, the field, or (over 1500
   characters) the paragraph (`typedText`). Nothing typed is sent before that tap; the privacy policy says so.
+- Number pads (`padHere`/`padRows`): number, phone, date/time and PIN fields (by input type) get a pad with four
+  rows like the letters; ABC on it shows the letters until the next field (`padOff`).
 - Autocorrect (`Autocorrect.kt`, `Prefs.autocorrect`, on by default): on space or punctuation, a word just
   tapped out (`tapped`) that isn't in the word list becomes the likeliest one, by slip (neighboring keys,
   swaps) and frequency. Cautious on purpose: known words, capitals mid-sentence, slang (`CASUAL`) and the

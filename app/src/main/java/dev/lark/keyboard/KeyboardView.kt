@@ -41,6 +41,10 @@ class KeyboardView(context: Context, private val palette: KeyboardPalette) : Vie
         val repeats: Boolean = false,
         /** The letter (a to z) this key stands for in swipe typing. */
         val letter: Char? = null,
+        /** Smaller text under the label: a phone pad's letters. An empty one just keeps the digits in line. */
+        val sub: String? = null,
+        /** A number pad's digit: larger. */
+        val big: Boolean = false,
         val onPress: () -> Unit,
     )
 
@@ -279,10 +283,17 @@ class KeyboardView(context: Context, private val palette: KeyboardPalette) : Vie
                     icon.draw(canvas)
                 } else if (key.label != null) {
                     text.color = key.foreground
-                    text.textSize = sp(if (key.small) 14f else 21f)
+                    text.textSize = sp(if (key.small) 14f else if (key.big) 25f else 21f)
                     text.typeface = if (key.small) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
-                    val baseline = shape.centerY() - (text.descent() + text.ascent()) / 2
+                    val baseline = shape.centerY() - (text.descent() + text.ascent()) / 2 - if (key.sub != null) 6 * dp else 0f
                     canvas.drawText(key.label, shape.centerX(), baseline, text)
+                    if (!key.sub.isNullOrEmpty()) {
+                        text.textSize = sp(10.5f)
+                        text.typeface = Typeface.DEFAULT_BOLD
+                        text.alpha = 170
+                        canvas.drawText(key.sub, shape.centerX(), shape.bottom - 6 * dp, text)
+                        text.alpha = 255
+                    }
                 }
             }
         }
