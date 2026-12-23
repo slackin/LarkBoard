@@ -89,6 +89,10 @@ prompt. If the AI step fails, the raw transcript is inserted and the error is sh
   (/var/lib/larkboard-cloud/feedback.sqlite) for review at https://larkboard.slack.pugbot.net/admin/
   (home network and WireGuard only, Apache `Require ip`). Approve files a public GitHub issue without the
   email: via the API if /etc/larkboard-cloud/github-token holds a token, else GitHub's prefilled form.
+- Bottom padding (`LarkImeService.padForNavBar`): with gesture navigation Android draws its own hide and
+  switch-keyboard buttons over the bottom of the keyboard's window, in a 48dp strip reported as
+  `captionBar()`; `navigationBars()` is only the thin bar (15dp on Samsung, 24dp on Pixel). Pad by the
+  larger. Check gestures and three buttons, light and dark, after touching it.
 - Swipe typing (`Glide.kt`, on by default, `Prefs.glide`): `KeyboardView` reports a finger's path once it
   clearly leaves its first key (further right after a tap, so fast typing isn't mistaken for it), and
   `GlideDecoder` finds the best words by position, shape, letters passed, turns, length and word

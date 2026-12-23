@@ -169,10 +169,15 @@ class LarkImeService : InputMethodService() {
      * Pads [v] by the navigation bar. Its size is taken whether or not it counts as visible: as
      * the keyboard first slides in, Android can report the bar hidden (zero), and the bottom row
      * then sat under the phone's buttons until something laid the keyboard out again.
+     *
+     * With gesture navigation the bar itself is thin (15dp on Samsung), but Android draws its
+     * "hide keyboard" and "switch keyboard" buttons in a taller strip (48dp) over the bottom of this
+     * window. It reports that strip as the window's caption bar; see also [navButtonsHeight].
      */
     private fun padForNavBar(v: View, insets: WindowInsets) {
         val nav = if (Build.VERSION.SDK_INT >= 30) {
-            insets.getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars()).let { intArrayOf(it.left, it.right, it.bottom) }
+            val buttons = maxOf(insets.getInsets(WindowInsets.Type.captionBar()).bottom, navButtonsHeight())
+            insets.getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars()).let { intArrayOf(it.left, it.right, maxOf(it.bottom, buttons)) }
         } else {
             @Suppress("DEPRECATION")
             intArrayOf(insets.systemWindowInsetLeft, insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
@@ -181,13 +186,37 @@ class LarkImeService : InputMethodService() {
         if (v.paddingLeft != l || v.paddingTop != t || v.paddingRight != r || v.paddingBottom != b) v.setPadding(l, t, r, b)
     }
 
+    /**
+     * The height of the strip of buttons Android itself adds to this window with gesture navigation,
+     * or 0 without one. Measured, because not every Android version reports it as an inset.
+     */
+    private fun navButtonsHeight(): Int {
+        val decor = window?.window?.decorView as? ViewGroup ?: return 0
+        for (i in 0 until decor.childCount) {
+            val child = decor.getChildAt(i)
+            if (child.visibility == View.VISIBLE && child.javaClass.name.startsWith("android.inputmethodservice.navigationbar.")) {
+                // Until it's laid out, the height it asks for; never a whole-window one.
+                val height = if (child.height > 0) child.height else child.layoutParams?.height ?: 0
+                return height.coerceIn(0, dp(64))
+            }
+        }
+        return 0
+    }
+
     override fun onWindowShown() {
         super.onWindowShown()
-        // Ask for the insets again each time the keyboard opens, rather than trusting the last ones.
         if (!::keyboard.isInitialized) return
+        // Read the insets again each time the keyboard opens, rather than trusting the last ones,
+        // and once more when it has been laid out, buttons included.
         val root = keyboard.parent as? View ?: return
         root.rootWindowInsets?.let { padForNavBar(root, it) }
         root.requestApplyInsets()
+        root.post { root.rootWindowInsets?.let { padForNavBar(root, it) } }
+        // The phone's buttons sit on our background: dark ones on the light keyboard, light on the dark.
+        if (Build.VERSION.SDK_INT >= 30) {
+            val light = android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+            window?.window?.insetsController?.setSystemBarsAppearance(if (palette.dark) 0 else light, light)
+        }
     }
 
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
