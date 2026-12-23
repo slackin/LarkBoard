@@ -119,6 +119,8 @@ class LarkImeService : InputMethodService() {
     private lateinit var micButton: ImageView
     private lateinit var keyboard: KeyboardView
     private var symbols = false
+    /** The second page of them. */
+    private var moreSymbols = false
 
     /** The pad a number-only field gets in place of the letters. */
     private enum class Pad { NUMBER, PHONE, DATE, PIN }
@@ -372,6 +374,7 @@ class LarkImeService : InputMethodService() {
     override fun onFinishInputView(finishingInput: Boolean) {
         // Next time it opens on the letters (or the field's number pad), whatever page it was left on.
         symbols = false
+        moreSymbols = false
         padOff = false
         // The keyboard closing (shade pulled down, app switched, rotation) ends the dictation
         // but keeps what was heard. It's delivered to the field it started in, or held if that's gone.
@@ -1104,13 +1107,18 @@ class LarkImeService : InputMethodService() {
             return
         }
         val rows = mutableListOf<KeyboardView.Row>()
-        (if (symbols) SYMBOL_ROWS else LETTER_ROWS).forEachIndexed { i, chars ->
+        (if (!symbols) LETTER_ROWS else if (moreSymbols) MORE_SYMBOL_ROWS else SYMBOL_ROWS).forEachIndexed { i, chars ->
             val keys = mutableListOf<KeyboardView.Key>()
             if (i == 2 && !symbols) keys += KeyboardView.Key(
                 icon = shiftIcon(), weight = 1.5f, description = "Shift",
                 background = if (shift != Shift.OFF) palette.accentContainer else palette.keySpecial,
                 foreground = palette.text, onPress = ::onShift,
             )
+            if (i == 2 && symbols) keys += KeyboardView.Key(
+                label = if (moreSymbols) "?123" else "=\\<", weight = 1.5f, small = true,
+                description = if (moreSymbols) "First symbols page" else "More symbols",
+                background = palette.keySpecial, foreground = palette.text,
+            ) { moreSymbols = !moreSymbols; renderKeys() }
             chars.forEach { ch -> keys += charKey(if (shift != Shift.OFF && !symbols) ch.uppercase() else ch) }
             if (i == 2) keys += KeyboardView.Key(
                 icon = R.drawable.ic_backspace, weight = 1.5f, description = "Delete",
@@ -1119,8 +1127,6 @@ class LarkImeService : InputMethodService() {
             rows += when {
                 // The home row is inset half a key at each end, like a real keyboard; touches there still hit A and L.
                 i == 1 && !symbols -> KeyboardView.Row(keys, indentStart = 0.5f, indentEnd = 0.5f)
-                // The symbols' third row has no shift key; that space belongs to its first key.
-                i == 2 && symbols -> KeyboardView.Row(keys, indentStart = 1.5f)
                 else -> KeyboardView.Row(keys)
             }
         }
@@ -1128,7 +1134,7 @@ class LarkImeService : InputMethodService() {
             KeyboardView.Key(label = if (symbols) "ABC" else "?123", weight = 1.5f, small = true,
                 background = palette.keySpecial, foreground = palette.text) {
                 // In a number field, back to its pad.
-                if (padHere() != null) padOff = false else symbols = !symbols
+                if (padHere() != null) padOff = false else { symbols = !symbols; moreSymbols = false }
                 renderKeys()
             },
             KeyboardView.Key(icon = R.drawable.ic_globe, description = "Switch keyboard",
@@ -1581,6 +1587,11 @@ class LarkImeService : InputMethodService() {
             "1234567890".map { it.toString() },
             listOf("@", "#", "$", "&", "-", "+", "(", ")", "/", "*"),
             listOf("!", "?", "'", "\"", ":", ";", "%"),
+        )
+        private val MORE_SYMBOL_ROWS = listOf(
+            listOf("~", "`", "|", "•", "√", "π", "÷", "×", "§", "°"),
+            listOf("€", "£", "¥", "¢", "^", "_", "=", "{", "}", "\\"),
+            listOf("©", "®", "™", "[", "]", "<", ">"),
         )
     }
 }
