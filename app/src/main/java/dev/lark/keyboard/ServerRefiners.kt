@@ -133,6 +133,21 @@ class OllamaRefiner(private val prefs: Prefs) : Refiner {
         out
     }
 
+    override suspend fun prepare(styles: List<Style>) = withContext(Dispatchers.IO) {
+        val base = prefs.ollamaUrl
+        val model = prefs.ollamaModel
+        if (base.isBlank() || model.isBlank()) return@withContext
+        for (style in styles) runCatching {
+            val messages = JSONArray()
+            for ((role, content) in CleanupPrompt.chat(style, "").dropLast(1) + ("user" to "<text>\n")) {
+                messages.put(JSONObject().put("role", role).put("content", content))
+            }
+            call("$base/api/chat", JSONObject().put("model", model).put("stream", false).put("messages", messages)
+                .put("options", JSONObject().put("temperature", 0).put("num_predict", 1))
+                .apply { if (!noThink) put("think", false) }, readTimeoutMs = 60_000)
+        }
+    }
+
     /** Asks the server to load the model while the user gets ready to speak; at most every few minutes. */
     suspend fun warmUp() = withContext(Dispatchers.IO) {
         val base = prefs.ollamaUrl

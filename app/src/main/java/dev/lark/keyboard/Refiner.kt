@@ -6,6 +6,12 @@ import android.content.Context
 interface Refiner {
     /** [vocabulary] is the user's personal dictionary: words to spell exactly their way. */
     suspend fun refine(text: String, vocabulary: List<String> = emptyList(), style: Style = Style.BASIC): String
+
+    /**
+     * The mic was tapped: a cleanup in [styles] is coming. Engines on a server have it read their
+     * instructions meanwhile, so that afterwards only the dictation is left to read. Best effort.
+     */
+    suspend fun prepare(styles: List<Style>) {}
 }
 
 /**

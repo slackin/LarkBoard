@@ -108,7 +108,30 @@ class Limiter:
 
 
 limiter = Limiter()
+warm_limiter = Limiter()
 slots = threading.BoundedSemaphore(CONCURRENT)
+
+
+def warm(styles):
+    """Has the model read these styles' instructions and examples, so a cleanup soon after only has
+    the dictation left to read. The app asks when the mic is tapped; no text is involved."""
+    if not slots.acquire(blocking=False):
+        return  # busy with real work
+    started = time.time()
+    try:
+        for style in styles:
+            system, turns = STYLES[style]
+            body = {"model": MODEL, "stream": False, "think": False, "options": {"temperature": 0, "num_predict": 1},
+                    "messages": [{"role": "system", "content": system}] + turns + [{"role": "user", "content": "<text>\n"}]}
+            if KEEP_ALIVE is not None:
+                body["keep_alive"] = KEEP_ALIVE
+            r = urllib.request.Request(OLLAMA + "/api/chat", json.dumps(body).encode(), {"Content-Type": "application/json"})
+            urllib.request.urlopen(r, timeout=OLLAMA_TIMEOUT).read()
+        log(warm="+".join(styles), ms=int((time.time() - started) * 1000), result="ok")
+    except (OSError, ValueError) as e:
+        log(warm="+".join(styles), result=type(e).__name__)
+    finally:
+        slots.release()
 
 
 def log(**fields):
@@ -184,6 +207,14 @@ class Handler(BaseHTTPRequestHandler):
             code, body = feedback.submit(req)
             log(feedback=req.get("kind"), chars=len(str(req.get("message") or "")), result="ok" if code == 200 else body.get("error"))
             return self.reply(code, body)
+        if self.path == "/v1/warm":
+            req = self.read_json()
+            styles = req.get("styles") if isinstance(req, dict) else None
+            if not isinstance(styles, list) or not 1 <= len(styles) <= 2 or any(not isinstance(s, str) or s not in STYLES for s in styles):
+                return self.reply(400, {"error": "bad_request"})
+            if warm_limiter.allow(self.client()):
+                threading.Thread(target=warm, args=(styles,), daemon=True).start()
+            return self.reply(202, {"ok": True})
         m = re.fullmatch(r"/admin/(approve|reject|delete)/(\d+)", self.path)
         if m:
             if not feedback.same_origin(self.headers):

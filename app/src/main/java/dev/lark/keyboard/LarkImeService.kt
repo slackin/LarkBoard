@@ -389,6 +389,10 @@ class LarkImeService : InputMethodService() {
         setStatus("Listening… tap ■ when you're done.")
         voice.biasing = dictionary.words()
         voice.quietBackground = prefs.quietBackground
+        if (prefs.refineEnabled) {
+            // The basic cleanup comes first, so it's read last, freshest in the server's memory.
+            scope.launch { runCatching { refiners.current().prepare(listOfNotNull(prefs.cleanupLevel.style, Style.BASIC)) } }
+        }
         voice.start()
     }
 

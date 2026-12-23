@@ -114,6 +114,27 @@ class CloudRefiner(context: Context) : Refiner {
         }
     }
 
+    /** Names the styles only: nothing the user said, which hasn't been said yet. */
+    override suspend fun prepare(styles: List<Style>) = withContext(Dispatchers.IO) {
+        val url = endpoint
+        if (pausedMessage != null || !url.endsWith("/cleanup")) return@withContext
+        runCatching {
+            val body = JSONObject().put("styles", JSONArray(styles.map { it.name })).toString().toByteArray()
+            val conn = URL(url.removeSuffix("/cleanup") + "/warm").openConnection() as HttpURLConnection
+            try {
+                conn.requestMethod = "POST"; conn.connectTimeout = 5_000; conn.readTimeout = 5_000; conn.doOutput = true
+                conn.setFixedLengthStreamingMode(body.size)
+                conn.setRequestProperty("Content-Type", "application/json")
+                conn.setRequestProperty("User-Agent", agent)
+                conn.outputStream.use { it.write(body) }
+                conn.responseCode
+            } finally {
+                conn.disconnect()
+            }
+        }
+        Unit
+    }
+
     companion object {
         private const val TAG = "LarkCloud"
         const val DEFAULT_ENDPOINT = "https://larkboard.slack.pugbot.net/v1/cleanup"

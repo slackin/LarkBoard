@@ -95,6 +95,8 @@ prompt. If the AI step fails, the raw transcript is inserted and the error is sh
   larger. Check gestures and three buttons, light and dark, after touching it.
 - The screen is kept on while dictating (`LarkImeService.stayAwake`): with a short screen timeout the phone
   slept mid-sentence, which closes the keyboard and ends the dictation. Released after 60 s without words.
+- On mic tap, `Refiner.prepare` has Cloud (`/v1/warm`) and the user's Ollama read the instructions of the
+  styles to come (no user text), so the cached prompt is ready by the time they stop.
 - What a dictation goes in as (`Prefs.cleanupLevel`, in the AI cleanup card): Basic, Advanced (= the Grammar
   style) or Professional (= Pro). Every level runs Basic first, then the style on its result
   (`furtherCleaned`), exactly as tapping the button would; if that step fails, Basic goes in.
