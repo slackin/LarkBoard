@@ -313,7 +313,9 @@ class LarkImeService : InputMethodService() {
         }
         hintForPassword = passwordField
         updateMic()
+        autoShiftOff = false
         renderKeys()
+        updateAutoShift()
     }
 
     /** Offers "Add to dictionary" whenever the user selects a word or short phrase. */
@@ -324,6 +326,7 @@ class LarkImeService : InputMethodService() {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
         // A selection made leftwards reports its start after its end.
         selStart = minOf(newSelStart, newSelEnd)
+        updateAutoShift()
         // An emptied field (message sent, or cleared): the last insert is gone, and so is its swap.
         if (inserted != null && newSelStart == 0 && newSelEnd == 0 && fieldIsEmpty()) {
             forgetInsert()
@@ -995,7 +998,7 @@ class LarkImeService : InputMethodService() {
                 background = palette.keySpecial, foreground = palette.text) { switchKeyboard() },
             charKey(","),
             KeyboardView.Key(label = "LarkBoard", weight = 4f, small = true, description = "Space",
-                background = palette.key, foreground = palette.textDim) { commit(" ") },
+                background = palette.key, foreground = palette.textDim) { space() },
             charKey("."),
             enterKey(),
         ))
@@ -1006,10 +1009,45 @@ class LarkImeService : InputMethodService() {
     private enum class Shift { OFF, ONCE, LOCKED }
     private var shift = Shift.OFF
     private var lastShiftTap = 0L
+    /** Shift is on by itself, for the start of a sentence. */
+    private var autoShift = false
+    /** The user turned that off here: leave it until they type something. */
+    private var autoShiftOff = false
+    private var autoShiftTap = 0L
+
+    /**
+     * Turns Shift on where the field wants a capital (sentence starts, usually) and off again when
+     * the cursor leaves. The app decides: fields like web addresses don't ask for capitals.
+     */
+    private fun updateAutoShift() {
+        if (shift == Shift.LOCKED || (shift == Shift.ONCE && !autoShift)) return // the user's own choice
+        val wanted = !autoShiftOff && wordEdit == null && !passwordField &&
+            (currentInputConnection?.getCursorCapsMode(currentInputEditorInfo?.inputType ?: 0) ?: 0) != 0
+        if (wanted == autoShift) return
+        autoShift = wanted
+        shift = if (wanted) Shift.ONCE else Shift.OFF
+        renderKeys()
+    }
 
     /** Tap: capitalize the next letter. Double-tap: caps lock. Tap again: off. */
     private fun onShift() {
         val now = android.os.SystemClock.uptimeMillis()
+        if (autoShift) {
+            // Shift was on by itself: the first tap turns it off, a quick second one locks it.
+            autoShift = false
+            autoShiftOff = true
+            shift = Shift.OFF
+            lastShiftTap = now
+            autoShiftTap = now
+            renderKeys()
+            return
+        }
+        if (shift == Shift.OFF && now - autoShiftTap < 350) {
+            autoShiftTap = 0
+            shift = Shift.LOCKED
+            renderKeys()
+            return
+        }
         shift = when {
             shift == Shift.ONCE && now - lastShiftTap < 350 -> Shift.LOCKED
             shift == Shift.OFF -> Shift.ONCE
@@ -1053,7 +1091,7 @@ class LarkImeService : InputMethodService() {
         // A letter typed after a swiped word starts the next word.
         if (label[0].isLetterOrDigit() && spacesWords() && swipedStillThere()) commit(" ")
         commit(label)
-        if (shift == Shift.ONCE) { shift = Shift.OFF; renderKeys() }
+        shiftUsed()
     }
 
     // ---- Swipe typing -----------------------------------------------------------
@@ -1093,7 +1131,7 @@ class LarkImeService : InputMethodService() {
         if (matches.isEmpty()) return
         if (spacesWords() && needsSpaceBefore(ic)) ic.commitText(" ", 1)
         // Capitals: as Shift says, or by itself where a sentence starts.
-        val sentenceStart = shift == Shift.OFF && ic.getCursorCapsMode(currentInputEditorInfo?.inputType ?: 0) != 0
+        val sentenceStart = shift == Shift.OFF && !autoShiftOff && ic.getCursorCapsMode(currentInputEditorInfo?.inputType ?: 0) != 0
         val choices = matches.map { m ->
             when {
                 shift == Shift.LOCKED -> m.word.text.uppercase()
@@ -1102,7 +1140,9 @@ class LarkImeService : InputMethodService() {
             }
         }.distinct()
         ic.commitText(choices[0], 1)
-        if (shift == Shift.ONCE) { shift = Shift.OFF; renderKeys() }
+        lastSpace = 0
+        autoShiftOff = false
+        shiftUsed()
         swiped = Swiped(choices[0], choices)
         showChoices()
     }
@@ -1191,7 +1231,44 @@ class LarkImeService : InputMethodService() {
 
     // ---- Editing ----------------------------------------------------------------
 
+    /** Shift applied to what was just typed: back to small letters, unless the field wants every letter capital. */
+    private fun shiftUsed() {
+        if (shift != Shift.ONCE) return
+        shift = Shift.OFF
+        autoShift = false
+        renderKeys()
+        if ((currentInputEditorInfo?.inputType ?: 0) and android.text.InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS != 0) updateAutoShift()
+    }
+
+    private var lastSpace = 0L
+
+    /** Space; twice quickly after a word makes it a period and a space. */
+    private fun space() {
+        val now = android.os.SystemClock.uptimeMillis()
+        val twice = now - lastSpace < DOUBLE_SPACE_MS
+        lastSpace = 0
+        val ic = currentInputConnection
+        if (twice && ic != null && wordEdit == null && !passwordField && spacesWords()) {
+            val before = ic.getTextBeforeCursor(2, 0)?.toString().orEmpty()
+            if (before.length == 2 && before[1] == ' ' && (before[0].isLetterOrDigit() || before[0] in ")]\"'”’%")) {
+                endSwiped()
+                ic.beginBatchEdit()
+                ic.deleteSurroundingText(1, 0)
+                ic.commitText(". ", 1)
+                ic.endBatchEdit()
+                updateAutoShift()
+                return
+            }
+        }
+        commit(" ")
+        lastSpace = now
+        // Now rather than when the app reports back, so that a fast next letter is a capital too.
+        updateAutoShift()
+    }
+
     private fun commit(text: String) {
+        lastSpace = 0
+        autoShiftOff = false
         endSwiped()
         wordEdit?.let { it.text.append(text); refreshWordEdit(); return }
         currentInputConnection?.commitText(text, 1)
@@ -1271,6 +1348,8 @@ class LarkImeService : InputMethodService() {
         private const val FIELD_CHARS = 50_000
         /** How long a returning field's connection must stay put before held text goes in. */
         private const val SETTLE_MS = 300L
+        /** Two spaces this close together end the sentence. */
+        private const val DOUBLE_SPACE_MS = 600L
         /** How long the screen stays on for a dictation in which no words are heard. */
         private const val QUIET_MS = 60_000L
         /** How many words a swipe offers: the one typed, and three others. */

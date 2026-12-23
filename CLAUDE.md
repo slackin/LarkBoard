@@ -104,6 +104,9 @@ prompt. If the AI step fails, the raw transcript is inserted and the error is sh
 - Quiet background voices (`VoiceGate.kt`, `Prefs.quietBackground`, on by default, Android 13+): records
   with the phone's call processing (`VOICE_COMMUNICATION` + `NoiseSuppressor`) and mutes sound well below
   the speaker's own loudness. Plain noise suppression keeps other people's voices, so it isn't enough.
+- Auto capitals (`updateAutoShift`): Shift turns on by itself where the app's field asks for a capital
+  (`getCursorCapsMode`); a tap turns it off there, a double tap locks. Two quick spaces after a word type
+  ". " (`space()`), except in email, password and dictionary-word entry.
 - Swipe typing (`Glide.kt`, on by default, `Prefs.glide`): `KeyboardView` reports a finger's path once it
   clearly leaves its first key (further right after a tap, so fast typing isn't mistaken for it), and
   `GlideDecoder` finds the best words by position, shape, letters passed, turns, length and word

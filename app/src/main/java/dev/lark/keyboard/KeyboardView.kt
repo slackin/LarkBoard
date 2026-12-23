@@ -134,10 +134,11 @@ class KeyboardView(context: Context, private val palette: KeyboardPalette) : Vie
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
                 val i = e.actionIndex
-                val key = keyAt(e.getX(i), e.getY(i)) ?: return true
                 // Rollover: a new finger landed before the last one lifted. Type the held keys
-                // now, so the letters come out in the order they were touched.
+                // now, so the letters come out in the order they were touched; and before finding
+                // the new one, as typing can change the keys (a space turning on capitals).
                 touches.values.filter { !it.typed && !it.key.repeats }.forEach { it.typed = true; finish(it) }
+                val key = keyAt(e.getX(i), e.getY(i)) ?: return true
                 performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                 val touch = Touch(key)
                 if (onGlide != null && key.letter != null) touch.path = Path().apply { add(e.getX(i), e.getY(i), e.eventTime) }
