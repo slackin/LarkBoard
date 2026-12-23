@@ -643,7 +643,7 @@ class SettingsActivity : ComponentActivity() {
     private fun CloudCard() {
         EngineCard(
             Engine.CLOUD, R.drawable.ic_cloud, "LarkBoard Cloud", "Free while in beta · Cloud · Nothing to download",
-            "Runs on LarkBoard's own server. What you dictate is sent there to be cleaned up, and isn't kept.",
+            "Runs on LarkBoard's own server. What you dictate, or tap Grammar, Pro or a style for, is sent there and isn't kept.",
             badge = "Easiest",
         ) {
             TextButton(onClick = { openUrl(SITE + "privacy/#cloud") }) {
@@ -729,7 +729,7 @@ class SettingsActivity : ComponentActivity() {
 
     private fun serverStatus(model: String, url: String, unset: String): String =
         if (model.isBlank() || url.isBlank()) unset
-        else "Using $model on ${runCatching { java.net.URI(url).host }.getOrNull() ?: url}. What you dictate goes only to this server."
+        else "Using $model on ${runCatching { java.net.URI(url).host }.getOrNull() ?: url}. What you dictate or clean up goes only to this server."
 
     /**
      * The address (and key) of the user's own server, a Connect button that asks it for its
@@ -956,7 +956,7 @@ class SettingsActivity : ComponentActivity() {
                     ChooserOption(
                         choice == Engine.CLOUD, true, "LarkBoard Cloud", "Easiest",
                         "Works right away: nothing to download, no key. Free while LarkBoard is in beta. " +
-                            "What you dictate is sent to LarkBoard's server to be cleaned up, and isn't kept.",
+                            "What you dictate or clean up is sent to LarkBoard's server, and isn't kept.",
                     ) { choice = Engine.CLOUD }
                     ChooserOption(
                         choice == Engine.GEMMA, true, "Gemma 4", "Most private",

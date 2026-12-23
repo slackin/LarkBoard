@@ -85,6 +85,8 @@ class LarkImeService : InputMethodService() {
     private class Inserted(
         val field: String?, var before: String, var after: String, val space: String,
         val versions: MutableMap<Version, String>, var showing: Version,
+        /** Text the user typed rather than dictated: its "basic" version is simply what they wrote. */
+        val typed: Boolean = false,
     ) {
         /** What Grammar and Pro start from: the basic cleanup, or the user's own edit of the text. */
         var source: String = versions.getValue(Version.BASIC)
@@ -342,18 +344,23 @@ class LarkImeService : InputMethodService() {
         if (inserted != null && newSelStart == 0 && newSelEnd == 0 && fieldIsEmpty()) {
             forgetInsert()
             if (actionIsSwap) { hideActions(); setStatus(idleHint()) }
+        } else if (inserted == null && actionIsSwap && newSelStart == 0 && newSelEnd == 0 && fieldIsEmpty()) {
+            hideActions(); setStatus(idleHint())
         }
         // The cursor left the swiped word (moved, or the message was sent): its other choices no longer apply.
         if (swiped != null && !swipedStillThere()) endSwiped()
         // In a password field the selection is part of the password: never offer it to the dictionary.
         if (passwordField || wordEdit != null || pendingInsert != null || state != State.IDLE || !::actionButton.isInitialized) return
         val selected = if (newSelEnd != newSelStart) currentInputConnection?.getSelectedText(0)?.toString()?.trim() else null
-        if (!selected.isNullOrEmpty() && selected.length <= MAX_WORD && '\n' !in selected) {
+        // A word or name can go in the dictionary; more than that is text to clean up.
+        if (!selected.isNullOrEmpty() && selected.length <= MAX_WORD && '\n' !in selected && selected.count { it == ' ' } < 3) {
             showAction("Add “$selected” to dictionary") { startWordEdit(selected) }
             actionIsAddWord = true
         } else if (actionIsAddWord) {
             hideActions()
             showSwapAction() // the selection's offer gives way to "Use original" again
+        } else if (!actionIsSwap && swiped == null && android.os.SystemClock.uptimeMillis() > noticeUntil) {
+            showSwapAction() // a few words typed: offer to clean them up
         }
     }
 
@@ -494,6 +501,7 @@ class LarkImeService : InputMethodService() {
         hideActions()
         setStatus(p.status)
         // A failure's message stays up a moment before the buttons take the strip.
+        if (p.failed) noticeUntil = android.os.SystemClock.uptimeMillis() + NOTICE_MS
         if (p.failed) handler.postDelayed({ if (inserted === done && state == State.IDLE && !actionIsSwap) showSwapAction() }, NOTICE_MS)
         else showSwapAction()
     }
@@ -549,10 +557,58 @@ class LarkImeService : InputMethodService() {
         return ic.getTextBeforeCursor(1, 0).isNullOrEmpty() && ic.getTextAfterCursor(1, 0).isNullOrEmpty()
     }
 
-    /** Shows the Original / Grammar / Pro buttons for the last insert, if it's in this field. */
+    /** A message is in the strip until then: don't cover it with the buttons. */
+    private var noticeUntil = 0L
+
+    /**
+     * Whether this field holds typed text worth offering Grammar, Pro and the styles for: a couple
+     * of words, in a field for prose. Nothing is read further, or sent, until a button is tapped.
+     */
+    private fun typedTextHere(): Boolean {
+        val info = currentInputEditorInfo ?: return false
+        if (state != State.IDLE || passwordField || wordEdit != null || pendingInsert != null || !prefs.refineEnabled) return false
+        if (info.inputType and android.text.InputType.TYPE_MASK_CLASS != android.text.InputType.TYPE_CLASS_TEXT) return false
+        when (info.inputType and android.text.InputType.TYPE_MASK_VARIATION) {
+            android.text.InputType.TYPE_TEXT_VARIATION_URI, android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS,
+            android.text.InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS, android.text.InputType.TYPE_TEXT_VARIATION_PERSON_NAME,
+            android.text.InputType.TYPE_TEXT_VARIATION_FILTER -> return false
+        }
+        when (info.imeOptions and EditorInfo.IME_MASK_ACTION) { EditorInfo.IME_ACTION_SEARCH, EditorInfo.IME_ACTION_GO -> return false }
+        val ic = currentInputConnection ?: return false
+        val near = ic.getTextBeforeCursor(80, 0)?.toString().orEmpty() + ic.getSelectedText(0)?.toString().orEmpty() + ic.getTextAfterCursor(80, 0)?.toString().orEmpty()
+        return near.trim().any { it.isWhitespace() }
+    }
+
+    /**
+     * The typed text a button was tapped for: what's selected, or else the whole field; in a long
+     * document, only the paragraph the cursor is in. Null when it can't be read.
+     */
+    private fun typedText(): Inserted? {
+        val ic = currentInputConnection ?: return null
+        val full = fieldText() ?: return null
+        val selected = ic.getSelectedText(0)?.length ?: 0
+        val cursor = selStart.coerceIn(0, full.length)
+        var (start, end) = when {
+            selected > 0 && cursor + selected <= full.length -> cursor to cursor + selected
+            full.length <= WHOLE_FIELD -> 0 to full.length
+            else -> (full.lastIndexOf('\n', cursor - 1) + 1) to full.indexOf('\n', cursor).let { if (it < 0) full.length else it }
+        }
+        while (start < end && full[start].isWhitespace()) start++
+        while (end > start && full[end - 1].isWhitespace()) end--
+        if (start == end) return null
+        val text = full.substring(start, end)
+        return Inserted(activeField, full.substring(0, start), full.substring(end), "",
+            mutableMapOf(Version.ORIGINAL to text, Version.BASIC to text), Version.BASIC, typed = true)
+    }
+
+    /** Shows the Original / Grammar / Pro buttons for the last insert, if it's in this field, or for typed text. */
     private fun showSwapAction() {
-        val ins = inserted ?: return
-        if (ins.field != activeField || !::versionBar.isInitialized || swiped != null) return
+        val ins = inserted
+        if (!::versionBar.isInitialized || swiped != null) return
+        if (if (ins != null) ins.field != activeField else !typedTextHere()) return
+        // Typed text is the original, until something has been made of it.
+        versionChips[Version.ORIGINAL]?.visibility = if (ins == null || ins.typed && ins.versions.size <= 2) View.GONE else View.VISIBLE
+        choiceBar.visibility = View.GONE
         actionButton.visibility = View.GONE
         secondaryButton.visibility = View.GONE
         statusScroll.visibility = View.GONE
@@ -561,10 +617,10 @@ class LarkImeService : InputMethodService() {
         actionIsSwap = true
         for ((version, chip) in versionChips) {
             chip.text = if (version == making) "${version.label}…" else version.label
-            styleChip(chip, selected = version == ins.showing)
+            styleChip(chip, selected = version == ins?.showing)
         }
         // "⋯" is lit while a dialect is showing (or being made), so it's clear where it came from.
-        styleChip(moreChip, selected = ins.showing.isDialect || making?.isDialect == true)
+        styleChip(moreChip, selected = ins?.showing?.isDialect == true || making?.isDialect == true)
     }
 
     private fun styleChip(chip: TextView, selected: Boolean) {
@@ -578,6 +634,13 @@ class LarkImeService : InputMethodService() {
      * tapping the version already showing goes back to the basic cleanup.
      */
     private fun pickVersion(tapped: Version) {
+        // Typed text has no insert yet; and a selection says exactly what to work on.
+        if (inserted == null || !currentInputConnection?.getSelectedText(0).isNullOrEmpty()) {
+            versionJob?.cancel()
+            making = null
+            inserted = typedText()
+            if (inserted == null) { flashStatus("Can't read the text in this field."); return }
+        }
         val ins = inserted ?: return
         val version = if (tapped == ins.showing && tapped != Version.BASIC) Version.BASIC else tapped
         val current = currentSpan(ins) ?: return
@@ -586,6 +649,7 @@ class LarkImeService : InputMethodService() {
         if (current !in ins.versions.values) {
             ins.source = current
             ins.versions.keys.removeAll { it != Version.ORIGINAL && it != Version.BASIC }
+            if (ins.typed) { ins.versions[Version.ORIGINAL] = current; ins.versions[Version.BASIC] = current }
         }
         versionJob?.cancel()
         making = null
@@ -607,6 +671,8 @@ class LarkImeService : InputMethodService() {
                 if (inserted !== ins) return@launch
                 ins.versions[version] = made
                 making = null
+                // Typed on in the meantime: replacing the text now would lose that.
+                if (currentSpan(ins) != current) { flashStatus("The text changed. Tap ${version.label} again."); return@launch }
                 replaceSpan(ins, made, version)
             } catch (e: CancellationException) {
                 if (!isActive) throw e
@@ -639,6 +705,7 @@ class LarkImeService : InputMethodService() {
         val ins = inserted
         hideActions()
         setStatus(message)
+        noticeUntil = android.os.SystemClock.uptimeMillis() + NOTICE_MS
         handler.postDelayed({ if (inserted === ins && state == State.IDLE && !actionIsSwap && wordEdit == null) showSwapAction() }, NOTICE_MS)
     }
 
@@ -646,7 +713,7 @@ class LarkImeService : InputMethodService() {
     private fun currentSpan(ins: Inserted): String? {
         val full = fieldText()
         if (ins.field != activeField || full == null || !DictatedSpan.plausible(full, ins.before, ins.after)) {
-            flashStatus("Couldn't find the dictated text in this field.")
+            flashStatus("Couldn't find that text in this field.")
             return null
         }
         val (start, end) = DictatedSpan.locate(full, ins.before, ins.after)
@@ -658,7 +725,7 @@ class LarkImeService : InputMethodService() {
         val ic = currentInputConnection ?: return
         val full = fieldText()
         if (ins.field != activeField || full == null || !DictatedSpan.plausible(full, ins.before, ins.after)) {
-            flashStatus("Couldn't find the dictated text in this field.")
+            flashStatus("Couldn't find that text in this field.")
             return
         }
         val (start, end) = DictatedSpan.locate(full, ins.before, ins.after)
@@ -1418,6 +1485,8 @@ class LarkImeService : InputMethodService() {
 
     companion object {
         private const val MAX_WORD = 40
+        /** Typed text up to this long is cleaned up as a whole; in anything longer, a paragraph at a time. */
+        private const val WHOLE_FIELD = 1500
         /** How long a message shows in place of the Original / Grammar / Pro buttons. */
         private const val NOTICE_MS = 3000L
         /** Most text read from a field at once; longer fields can't have their insert swapped. */

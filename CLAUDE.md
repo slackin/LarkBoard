@@ -107,6 +107,9 @@ prompt. If the AI step fails, the raw transcript is inserted and the error is sh
 - Auto capitals (`updateAutoShift`): Shift turns on by itself where the app's field asks for a capital
   (`getCursorCapsMode`); a tap turns it off there, a double tap locks. Two quick spaces after a word type
   ". " (`space()`), except in email, password and dictionary-word entry.
+- Grammar / Pro / styles also work on typed text: once a prose field holds a couple of words the strip shows them
+  (`typedTextHere`), and a tap makes an `Inserted(typed = true)` of the selection, the field, or (over 1500
+  characters) the paragraph (`typedText`). Nothing typed is sent before that tap; the privacy policy says so.
 - Autocorrect (`Autocorrect.kt`, `Prefs.autocorrect`, on by default): on space or punctuation, a word just
   tapped out (`tapped`) that isn't in the word list becomes the likeliest one, by slip (neighboring keys,
   swaps) and frequency. Cautious on purpose: known words, capitals mid-sentence, slang (`CASUAL`) and the
