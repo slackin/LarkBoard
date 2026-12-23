@@ -129,7 +129,11 @@ prompt. If the AI step fails, the raw transcript is inserted and the error is sh
   `deploy/deploy_site.sh` to https://halcyon.tel/larkboard/ (only ever writes inside `larkboard/` of
   Halcyon's docroot on halcyon.tel; the vhost is Virtualmin-managed, don't edit it). The server's CSP
   allows no inline styles, and CSS/SVG/PNG are cached for a week: rename a changed asset
-  (`larkboard-N.css, now 3`). The app's settings link to these pages.
+  (`larkboard-N.css, now 4`). The app's settings link to these pages.
+- Home page recordings (`site/assets/demo-*.mp4`, `levels-1.jpg`): filmed on the emulator in Google
+  Messages with LarkBoard Cloud, real speed. The sentences on the page and in the button strip are the
+  engine's real output for them; refilm and update both together if they change. In debug builds a
+  long-press on the mic plays the sample dictation word by word.
 - Logo: `brand/logo.svg` (rounded tile) and `brand/logo-square.svg` (full bleed, for Play and iOS);
   the launcher icon is the adaptive `mipmap-anydpi-v26/ic_launcher.xml`. Play listing text, Data safety
   answers and graphics: `store/`.

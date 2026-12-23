@@ -4,21 +4,23 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LarkBoard: the voice keyboard that cleans up what you say</title>
-<meta name="description" content="LarkBoard is a free Android keyboard for voice dictation. Talk, and it types it with punctuation added and the ums taken out. Then tap Grammar, Pro or a fun style like Pirate. Set up in one tap with LarkBoard Cloud, or keep everything on your phone with Gemma or Gemini Nano.">
+<meta name="description" content="LarkBoard is a free Android keyboard for voice dictation. Talk, and it types it with punctuation added and the ums taken out. Then tap Grammar, Pro or a fun style like Pirate. Swipe typing too. Set up in one tap with LarkBoard Cloud, or keep everything on your phone with Gemma or Gemini Nano.">
 <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
-<link rel="stylesheet" href="assets/larkboard-3.css">
+<link rel="stylesheet" href="assets/larkboard-4.css">
 <link rel="canonical" href="https://halcyon.tel/larkboard/">
 <meta property="og:type" content="website">
 <meta property="og:title" content="LarkBoard: say it, Lark types it">
 <meta property="og:description" content="A free Android voice keyboard that cleans up what you say, then lets you pick how it sounds.">
 <meta property="og:url" content="https://halcyon.tel/larkboard/">
 <meta property="og:image" content="https://halcyon.tel/larkboard/assets/og-image.png">
+<link rel="preload" href="assets/bricolage-latin.woff2" as="font" type="font/woff2" crossorigin>
+<script src="assets/home-1.js" defer></script>
 </head>
-<body>
+<body class="home">
 <header class="site-header">
   <div class="wrap">
-    <a class="brand" href="./"><img src="assets/logo.svg" alt="" width="36" height="36">LarkBoard</a>
+    <a class="brand" href="./"><img src="assets/logo.svg" alt="" width="38" height="38">LarkBoard</a>
     <nav class="site-nav" aria-label="Main">
       <a href="./" aria-current="page">Home</a>
       <a href="support/">Help</a>
@@ -28,179 +30,178 @@
   </div>
 </header>
 
-<main class="wrap">
-  <div class="hero">
-    <img class="logo" src="assets/logo.svg" alt="LarkBoard logo: a yellow lark singing on a keyboard's space bar" width="132" height="132">
-    <h1>LarkBoard</h1>
-    <p class="tagline">Say it. Lark types it.</p>
-    <p class="lede">A free Android keyboard for voice dictation. Talk the way you normally would, and your words go
-      in with punctuation added and the “um”s taken out, just as you said them. Then, if you like, tap a button
-      to fix the grammar, make it sound professional, or turn it into Pirate.</p>
-    <div class="actions">
-      <span class="btn disabled" aria-disabled="true">Coming soon to Google Play</span>
-      <a class="btn primary" href="https://pugbot.net/larkboard/">Try the test version</a>
-    </div>
-    <p class="note">Free · Android 8 and newer · Set up in one tap · <a href="support/">How to set it up</a></p>
-  </div>
-
-  <section aria-labelledby="how">
-    <h2 id="how">How it works</h2>
-    <div class="steps">
-      <div class="card"><span class="step-num">1</span><h3>Tap the mic</h3>
-        <p>In any app, wherever you'd type: a text, an email, a note, a search box.</p></div>
-      <div class="card"><span class="step-num">2</span><h3>Talk naturally</h3>
-        <p>Pause, think, correct yourself (“at 3, no, 4”). LarkBoard keeps listening until you tap stop.</p></div>
-      <div class="card"><span class="step-num">3</span><h3>Review and send</h3>
-        <p>Your words appear cleaned up, usually in about a second. Keep them, or tap a button to change how they sound.</p></div>
-    </div>
-  </section>
-
-  <section aria-labelledby="versions">
-    <h2 id="versions">Pick how it sounds</h2>
-    <p class="section-lede">One dictation, a tap apart. The buttons keep working even after you edit the text, and tapping the
-      highlighted one again goes back.</p>
-    <div class="card versions">
-      <div class="version"><span class="label">You said</span>
-        <p class="text raw">“um me and him was gonna go to the game but uh the tickets was way too expensive”</p></div>
-      <div class="version"><span class="label">Goes in as</span>
-        <p class="text">Me and him was gonna go to the game, but the tickets was way too expensive.</p></div>
-      <div class="version"><span class="label lit">Grammar</span>
-        <p class="text">He and I were gonna go to the game, but the tickets were way too expensive.</p></div>
-      <div class="version"><span class="label lit">Pro</span>
-        <p class="text">We were planning to go to the game, but the tickets were too expensive.</p></div>
-      <div class="version"><span class="label lit">Pirate</span>
-        <p class="text">Ahoy, matey! Me and him were plannin' to set sail for the game, but the plunder for the tickets was far too steep!</p></div>
-      <div class="version"><span class="label">Original</span>
-        <p class="text">Exactly what the speech recognizer heard, whenever you want it back.</p></div>
-    </div>
-    <p class="note">The first version only adds punctuation and removes fillers: it doesn't fix your grammar or put words in
-      your mouth. Also under the <b>⋯</b> button, just for fun: Redneck, Victorian, Shakespeare and Gen Z.</p>
-  </section>
-
-  <section aria-labelledby="inside">
-    <h2 id="inside">What happens when you talk</h2>
-    <ol class="flow">
-      <li><b>Your phone hears you.</b> The sound goes to your phone's own speech recognition, which turns it into
-        text (on the phone itself on Android 13 and newer, when it can). LarkBoard never records audio, and never
-        sends it anywhere.</li>
-      <li><b>Your words are tidied.</b> Number corrections (“at 3, no, 4”) are fixed by rule, and names in your
-        personal dictionary are spelled your way.</li>
-      <li><b>The engine you chose cleans it up:</b> punctuation, capitals, and the “um”s, stutters and false
-        starts taken out. Where that happens depends on the engine (<a href="#engines">below</a>).</li>
-      <li><b>It goes into the text field,</b> where you read it before sending. Grammar, Pro and the fun styles are
-        made only when you tap them. If the cleanup can't be done (no connection, say), your words go in
-        exactly as heard, so nothing you said is lost.</li>
-    </ol>
-  </section>
-
-  <section aria-labelledby="features">
-    <h2 id="features">Made for real messages</h2>
-    <div class="features">
-      <div class="card"><h3>Private your way</h3>
-        <p>LarkBoard Cloud never stores what you say. With Gemma or Gemini Nano, it never even leaves your phone.</p></div>
-      <div class="card"><h3>Learns your names</h3>
-        <p>Select a word it keeps getting wrong and tap “Add to dictionary”. LarkBoard spells it your way from then on.</p></div>
-      <div class="card"><h3>A real keyboard too</h3>
-        <p>Swipe or type when you'd rather not talk. Swipe guesses are made on your phone, and fast typing doesn't drop letters. Light, dark, or follow your phone.</p></div>
-      <div class="card"><h3>Safe with passwords</h3>
-        <p>The mic turns itself off in password fields, and LarkBoard never logs or stores what you type.</p></div>
-      <div class="card"><h3>Bring your own AI</h3>
-        <p>Already run Ollama, LM Studio or an OpenAI-compatible service? Point LarkBoard at it and pick a model.</p></div>
-      <div class="card"><h3>Free and open source</h3>
-        <p>No ads, no accounts, no tracking. The code is on <a href="https://github.com/slackin/LarkBoard">GitHub</a> under the Apache 2.0 license.</p></div>
+<main>
+  <section class="hero">
+    <div class="wrap">
+      <div>
+        <h1>Say it.<br>Lark types it.</h1>
+        <p class="lede">LarkBoard is a free Android keyboard you talk to. It takes out the “um”s, puts in the
+          punctuation and leaves your words alone. When a message needs to sound better, that's one more tap.</p>
+        <div class="actions">
+          <a class="btn" href="https://pugbot.net/larkboard/">Get the test version</a>
+          <span class="soon">Coming soon to Google Play</span>
+        </div>
+        <p class="needs">Android 8 and newer. Set up in a couple of minutes: <a href="support/">here's how</a>.</p>
+      </div>
+      <figure class="phone">
+        <div class="lark-seat">
+          <img class="lark" src="assets/lark.svg" alt="" width="150" height="97">
+          <div class="screen">
+            <video src="assets/demo-dictate-1.mp4" poster="assets/demo-dictate-1.jpg" width="600" height="1334" muted loop playsinline controls preload="metadata"
+              aria-label="Recording: a rambling reply is dictated into a text message and goes in tidied, then is changed with the Grammar, Pro and Victorian buttons."></video>
+          </div>
+        </div>
+        <figcaption>A real recording, at real speed, with our sample sentence. <button type="button" hidden>Pause</button></figcaption>
+      </figure>
     </div>
   </section>
 
-  <section aria-labelledby="engines">
-    <h2 id="engines">Choose your engine</h2>
-    <p class="section-lede">The AI that cleans up your words. The app asks you to pick one the first time you open it; you can switch
-      any time.</p>
-    <div class="table-scroll">
+  <section class="sentence" aria-labelledby="sentence">
+    <div class="wrap">
+      <h2 id="sentence">What it does to a sentence</h2>
+      <p class="spoken"><del>um</del> <ins>Y</ins>eah<ins>,</ins> so me and <ins>J</ins>ake ain<ins>'</ins>t gonna make it<ins>.</ins>
+        <del>uh the</del> <ins>T</ins>he truck broke down<ins>.</ins> <ins>C</ins>an we do <ins>T</ins>hursday at <del>3 no</del> 4<ins>?</ins></p>
+      <p class="key-note">Crossed out is what it dropped, yellow is what it added. “3, no, 4” becomes 4, because that's what you
+        meant. “Me and Jake ain't” stays, because that's what you said.</p>
+
+      <div class="try">
+        <p class="which"><b>Now change how it sounds.</b> These are the keyboard's own buttons, with what they really made of it.</p>
+        <p class="typed" aria-live="polite">Yeah, so me and Jake ain't gonna make it. The truck broke down. Can we do Thursday at 4?</p>
+        <div class="strip" role="group" aria-label="Versions">
+          <button type="button" aria-pressed="false" data-text="um yeah so me and jake aint gonna make it uh the the truck broke down can we do thursday at 3 no 4">Original</button>
+          <button type="button" aria-pressed="false" data-text="Yeah, so Jake and I ain't gonna make it. The truck broke down. Can we do Thursday at 4?">Grammar</button>
+          <button type="button" aria-pressed="false" data-text="Yeah, so Jake and I won't be able to make it. The truck broke down. Can we schedule for Thursday at 4?">Pro</button>
+          <button type="button" aria-pressed="false" data-text="Pray forgive the inconvenience, but me and Jake shall not be able to attend, as our truck has come to a most lamentable halt. Might we propose an alternative arrangement for Thursday at four o'clock instead?">Victorian</button>
+          <button type="button" aria-pressed="false" data-text="Aye, so me an' Jake ain't comin' 'round. The truck broke down. Can we do Thursday at 4?">Pirate</button>
+          <button type="button" aria-pressed="false" data-text="Verily, so me and Jake doth not be able to come. The truck did break down. Can we do Thursday at four?">Shakespeare</button>
+          <button type="button" aria-pressed="false" data-text="yeah so me and jake ain't making it the truck broke down can we do thurs at 4?">Gen Z</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="swipe" aria-labelledby="swipe">
+    <div class="wrap">
+      <figure class="phone">
+        <div class="screen">
+          <video src="assets/demo-swipe-1.mp4" poster="assets/demo-swipe-1.jpg" width="600" height="1334" muted loop playsinline controls preload="metadata"
+            aria-label="Recording: “Sounds good see you Thursday” is typed by swiping. The last word is guessed wrong and fixed with one tap."></video>
+        </div>
+        <figcaption>It guessed “that”. One tap on “Thursday” fixed it. <button type="button" hidden>Pause</button></figcaption>
+      </figure>
+      <div>
+        <h2 id="swipe">Can't talk right now? Swipe.</h2>
+        <p>Slide over a word's letters and lift. Spaces and capitals go in by themselves, and the next best guesses wait above the keys.</p>
+        <p>Circle on a key to double it, for “too” or “off”. Backspace takes back the whole word.</p>
+        <p>Or just type. It's a full keyboard, and fast fingers don't lose letters. All of it is worked out on your phone.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="plain" aria-labelledby="everyday">
+    <div class="wrap levels">
+      <div>
+        <h2 id="everyday">Made for talking in real places</h2>
+        <dl class="facts">
+          <dt>It listens to you, not the room</dt>
+          <dd>Voices in the background are quieted, to keep the TV out of your message. (Android 13 and newer.)</dd>
+          <dt>Take your time</dt>
+          <dd>Pause, think, start over. It keeps listening until you tap stop, and the screen stays on while you talk.</dd>
+          <dt>It learns names</dt>
+          <dd>Select a word it got wrong and tap “Add to dictionary”. From then on it's spelled your way.</dd>
+          <dt>It leaves passwords alone</dt>
+          <dd>In password fields the mic and swiping turn themselves off.</dd>
+          <dt>Your words are never lost</dt>
+          <dd>If the cleanup can't be done, with no signal say, what you said goes in as it was heard.</dd>
+        </dl>
+      </div>
+      <figure class="phone-crop">
+        <img src="assets/levels-1.jpg" width="720" height="927" loading="lazy" alt="LarkBoard's settings: What goes in when you stop talking, with Basic, Advanced and Professional, above the choice of engine.">
+        <figcaption class="small">Pick what goes in when you stop talking: your own words tidied, grammar fixed too, or the professional version.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="plain" aria-labelledby="engines">
+    <div class="wrap">
+      <h2 id="engines">You choose where your words go</h2>
+      <p class="intro">Something has to clean up what you say. The app asks which one the first time you open it, and you can switch any time.</p>
       <table class="engines">
-        <thead><tr><th>Engine</th><th>Where it runs</th><th>Good to know</th></tr></thead>
+        <thead><tr><th scope="col">Engine</th><th scope="col">Your text goes to</th><th scope="col">Good to know</th></tr></thead>
         <tbody>
-          <tr><td><b>LarkBoard Cloud</b><span class="tag">Easiest</span></td><td>On our server</td>
-            <td>Works right away: nothing to download, no key. Free during the beta. Needs an internet connection. Your text is
-              cleaned up and sent straight back, never stored. Runs Qwen 3, an open model, on our own hardware.</td></tr>
-          <tr><td><b>Gemma 4</b><span class="tag">Most private</span></td><td>On your phone</td>
-            <td>Free, and works offline. A one-time 2.5&nbsp;GB download. Nothing you say leaves your phone.</td></tr>
-          <tr><td><b>Gemini Nano</b></td><td>On your phone</td>
-            <td>Free, offline and built in, on recent Pixels and the Galaxy S25 (greyed out on other phones). In Chrome, the
-              keyboard may blink while it works.</td></tr>
-          <tr class="group"><th colspan="3">Advanced engines: turn on “Advanced engines” in the app</th></tr>
-          <tr><td><b>Claude</b></td><td>Anthropic's cloud</td>
-            <td>The best wording. Uses your own Anthropic API key, billed to your Anthropic account.</td></tr>
-          <tr><td><b>Your Ollama server</b></td><td>Your computer</td>
-            <td>Type its address, tap Connect, pick one of its models. Your text goes only to your server.</td></tr>
-          <tr><td><b>OpenAI-compatible server</b></td><td>Wherever you choose</td>
-            <td>OpenAI, OpenRouter, LM Studio, vLLM, llama.cpp and others, with their key if they need one.</td></tr>
+          <tr><th scope="row">LarkBoard Cloud</th><td>Our server, and straight back</td>
+            <td>The easiest: nothing to download, no key. Never stored. Free during the beta. It runs Qwen 3, an open model, on our own hardware.</td></tr>
+          <tr><th scope="row">Gemma 4</th><td>Nowhere</td>
+            <td>The most private. It runs on your phone and works offline, after one 2.5&nbsp;GB download.</td></tr>
+          <tr><th scope="row">Gemini Nano</th><td>Nowhere</td>
+            <td>Built into recent Pixels and the Galaxy S25. In Chrome, the keyboard may blink while it works.</td></tr>
+          <tr class="group"><th colspan="3" scope="colgroup">Under “Advanced engines” in the app</th></tr>
+          <tr><th scope="row">Claude</th><td>Anthropic</td><td>The best wording. You use your own API key and pay Anthropic for what you use.</td></tr>
+          <tr><th scope="row">Your Ollama server</th><td>Your own computer</td><td>Type its address, tap Connect, pick a model.</td></tr>
+          <tr><th scope="row">OpenAI-compatible</th><td>Wherever you point it</td><td>OpenAI, OpenRouter, LM Studio, vLLM, llama.cpp and others.</td></tr>
         </tbody>
       </table>
     </div>
   </section>
 
-  <section aria-labelledby="privacy">
-    <h2 id="privacy">Your privacy, in short</h2>
-    <div class="card">
-      <ul class="checks">
-        <li><b>Audio:</b> never recorded, never sent to us. Your phone's speech recognition turns it into text.</li>
-        <li><b>LarkBoard Cloud:</b> the text you dictate, the style you picked and your dictionary words are sent over an
-          encrypted connection, cleaned up in memory, and sent back. They aren't stored, logged, read or used to train
-          anything. Our server keeps ordinary request logs (time, IP address, app version, text length, never the text) for
-          about a month, to keep the service running and stop abuse.</li>
-        <li><b>Gemma and Gemini Nano:</b> everything stays on your phone.</li>
-        <li><b>Claude or your own server:</b> the text goes straight from your phone to the service you set up, never
-          through us.</li>
-        <li><b>On your phone:</b> your settings (encrypted, with any API keys) and your dictionary. Nothing is backed up to
-          the cloud. Uninstall LarkBoard and it's all gone.</li>
-        <li><b>Feedback:</b> only if you send it, with your app and phone details (shown first). We may post it publicly
-          on GitHub if we act on it, never with your email.</li>
-        <li><b>Never:</b> no ads, no accounts, no analytics or tracking of our own, nothing sold. (Google's ML Kit, used for
-          Gemini Nano, sends Google device information for diagnostics.)</li>
+  <section class="plain" aria-labelledby="privacy">
+    <div class="wrap">
+      <h2 id="privacy">Privacy, in plain words</h2>
+      <ul class="privacy">
+        <li><b>We never get your voice.</b> Your phone's own speech recognition turns it into text. LarkBoard doesn't record it.</li>
+        <li><b>We never see what you type or swipe.</b> It isn't stored, logged or sent anywhere.</li>
+        <li><b>Cloud forgets.</b> Your text and dictionary words arrive encrypted, are cleaned up in memory and sent back. They aren't
+          stored, read or used for training. We keep ordinary request logs (time, IP address, app version, text length) for about a month.</li>
+        <li><b>Other engines skip us.</b> Gemma and Nano stay on your phone. Claude and your own server get the text straight from you.</li>
+        <li><b>Feedback is up to you.</b> The app shows what goes with it first. We may post a report on GitHub, never with your email.</li>
+        <li><b>No ads, accounts or tracking of ours.</b> Google's ML Kit, used for Gemini Nano, does send Google device information for diagnostics.</li>
       </ul>
-      <p class="more"><a href="privacy/">Read the full privacy policy</a></p>
+      <p><a href="privacy/">Read the full privacy policy</a></p>
     </div>
   </section>
 
-  <section aria-labelledby="fine-print">
-    <h2 id="fine-print">The fine print</h2>
-    <div class="fine-print">
-      <div class="card"><h3>Who's behind it</h3>
-        <p>LarkBoard is made by <a href="https://halcyon.tel/">Halcyon</a> and published on Google Play by Colonial Pool Company
-          LLC, 102 Normandy Cres, Williamsburg, VA 23185, United States.</p></div>
-      <div class="card"><h3>Check before you send</h3>
-        <p>Speech recognition and AI make mistakes: they can mishear words or get names, numbers and times wrong. Always read
-          the text before you send it; you're responsible for what you send.</p></div>
-      <div class="card"><h3>LarkBoard Cloud is a beta</h3>
-        <p>It's free for now, offered as is, with a fair-use limit per user. It may be slow, paused or changed, and may later
-          become part of a paid version. If it does, we'll say so in the app first, and the on-device engines stay free.</p></div>
-      <div class="card"><h3>Licenses and names</h3>
-        <p>The app's code is Apache 2.0. Gemma, Gemini, Claude, Qwen, Mistral, Ollama, OpenAI and Android are trademarks of their
-          owners; LarkBoard isn't affiliated with or endorsed by them. LarkBoard isn't meant for children under 13.</p></div>
+  <section class="plain" aria-labelledby="faq">
+    <div class="wrap">
+      <h2 id="faq">Questions people ask</h2>
+      <details class="faq"><summary>Is it really free?</summary>
+        <p>Yes: no ads, no accounts, and the code is <a href="https://github.com/slackin/LarkBoard">open source</a>. LarkBoard Cloud is free during
+          the beta and may become part of a paid version later; you'd hear about it in the app first. Gemma, Gemini Nano and your own servers stay free.</p></details>
+      <details class="faq"><summary>Does it work offline?</summary>
+        <p>With Gemma or Gemini Nano, yes, if your phone's speech recognition does too; many phones' do. Swiping and typing always work offline.</p></details>
+      <details class="faq"><summary>Which languages does it speak?</summary>
+        <p>English, for now.</p></details>
+      <details class="faq"><summary>Android warns that it can read what I type. Can it?</summary>
+        <p>Android says that about every keyboard, because any keyboard could. LarkBoard doesn't store, log or send it. Only dictation leaves your
+          phone, and only if you chose an engine that isn't on it.</p></details>
+      <details class="faq"><summary>When will it be on Google Play?</summary>
+        <p>It's being tested there now. Until it's open to everyone, you can install <a href="https://pugbot.net/larkboard/">the test version</a>;
+          the <a href="support/#install">help page</a> walks you through it.</p></details>
+      <details class="faq"><summary>Something's broken, or I have an idea</summary>
+        <p>In the app, tap <b>Send feedback</b> under About. Or email <a href="mailto:larkboard@halcyon.tel">larkboard@halcyon.tel</a>, or
+          <a href="https://github.com/slackin/LarkBoard/issues">open an issue on GitHub</a>.</p></details>
     </div>
-    <p class="note">The <a href="terms/">terms of use</a> and <a href="privacy/">privacy policy</a> are the full, binding versions.</p>
   </section>
 
-  <section aria-labelledby="faq">
-    <h2 id="faq">Questions</h2>
-    <details class="faq"><summary>Does it work offline?</summary>
-      <p>With Gemma or Gemini Nano, yes, as long as your phone's speech recognition works offline too (many phones' do;
-        it depends on the phone and its language packs). LarkBoard Cloud, Claude and remote servers need a connection; without one, your words go in uncleaned.</p></details>
-    <details class="faq"><summary>Which languages does it speak?</summary>
-      <p>English, for now. Speech recognition follows your phone's language, but the cleanup is written for English.</p></details>
-    <details class="faq"><summary>Will LarkBoard Cloud stay free?</summary>
-      <p>It's free during the beta. It may become part of a paid version later; you'll hear about it in the app first. Gemma,
-        Gemini Nano and your own servers are free for good.</p></details>
-    <details class="faq"><summary>Can LarkBoard see what I type?</summary>
-      <p>Like every keyboard, it can: Android warns you about this when you turn any keyboard on. LarkBoard doesn't store,
-        log or send what you type. The only text that leaves your phone is dictation you've chosen to have cleaned up in
-        the cloud or on your own server.</p></details>
-    <details class="faq"><summary>When will it be on Google Play?</summary>
-      <p>It's with Google for review. Until then you can install <a href="https://pugbot.net/larkboard/">the test version</a>;
-        the <a href="support/#install">help page</a> walks you through it.</p></details>
-    <details class="faq"><summary>How do I get help or report a bug?</summary>
-      <p>In the app, tap <b>Send feedback</b> (under About). Or email <a href="mailto:larkboard@halcyon.tel">larkboard@halcyon.tel</a>, or
-        <a href="https://github.com/slackin/LarkBoard/issues">open an issue on GitHub</a>. Your phone model and Android version help.</p></details>
+  <section class="plain" aria-labelledby="fine-print">
+    <div class="wrap">
+      <h2 id="fine-print">The fine print</h2>
+      <div class="fine">
+        <p><b>Read it before you send it.</b> Speech recognition and AI get names, numbers and times wrong. You're responsible for what you send.</p>
+        <p><b>LarkBoard Cloud is a beta,</b> offered as is, with a fair-use limit. It may be slow, paused or changed.</p>
+        <p><b>Who's behind it.</b> LarkBoard is made by <a href="https://halcyon.tel/">Halcyon</a> and published by Colonial Pool Company LLC,
+          102 Normandy Cres, Williamsburg, VA 23185, United States. It isn't meant for children under 13.</p>
+        <p><b>Licenses and names.</b> The code is Apache 2.0. Gemma, Gemini, Claude, Qwen, Mistral, Ollama, OpenAI and Android are trademarks of their
+          owners; LarkBoard isn't affiliated with or endorsed by them.</p>
+      </div>
+      <p>The <a href="terms/">terms of use</a> and <a href="privacy/">privacy policy</a> are the full, binding versions.</p>
+    </div>
+  </section>
+
+  <section class="spacebar">
+    <div class="wrap">
+      <a href="https://pugbot.net/larkboard/"><img class="lark" src="assets/lark.svg" alt="" width="170" height="110">Get the test version</a>
+      <p>Free, for Android 8 and newer</p>
+    </div>
   </section>
 </main>
 

@@ -768,7 +768,7 @@ class LarkImeService : InputMethodService() {
                         hideActions()
                         pendingInsert = null
                         forgetInsert()
-                        onTranscript(SAMPLE_TRANSCRIPT, activeField)
+                        playSample()
                     }
                     true
                 }
@@ -777,6 +777,24 @@ class LarkImeService : InputMethodService() {
         strip.addView(micButton, LinearLayout.LayoutParams(dp(52), dp(52)).apply { marginStart = dp(4) })
         updateMic()
         return strip
+    }
+
+    /** Test builds only: shows the sample arriving word by word, as a real dictation does, then cleans it up. */
+    private fun playSample() {
+        val field = activeField
+        val words = SAMPLE_TRANSCRIPT.split(" ")
+        state = State.LISTENING
+        updateMic()
+        scope.launch {
+            for (i in words.indices) {
+                kotlinx.coroutines.delay(if (words[i] == "um" || words[i] == "uh") 320 else 170)
+                if (state != State.LISTENING) return@launch
+                setStatus(words.take(i + 1).joinToString(" "), italic = true)
+                showLevel(0.3f + 0.6f * ((i * 7) % 5) / 5f)
+            }
+            kotlinx.coroutines.delay(500)
+            if (state == State.LISTENING) onTranscript(SAMPLE_TRANSCRIPT, field)
+        }
     }
 
     /** A pill-shaped button for the strip's actions ("Use original", "Add to dictionary", Save/Cancel). */
@@ -1263,7 +1281,7 @@ class LarkImeService : InputMethodService() {
         private const val OWN_WORD_FREQ = 150
 
         private const val SAMPLE_TRANSCRIPT =
-            "um so like can we meet at 3 no 4 oclock tomorrow and uh bring the the report you know the one from last week"
+            "um yeah so me and jake aint gonna make it uh the the truck broke down can we do thursday at 3 no 4"
 
         private val LETTER_ROWS = listOf(
             "qwertyuiop".map { it.toString() },

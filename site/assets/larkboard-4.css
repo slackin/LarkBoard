@@ -1,0 +1,198 @@
+/* LarkBoard site. halcyon.tel's CSP allows only same-origin styles, scripts and fonts: keep every
+   style in this file (no inline style attributes). Static files are cached for a week: when this
+   file changes, bump the number in its name (now 4) and in the pages' <link>.
+   Font: Bricolage Grotesque, SIL Open Font License (bricolage-OFL.txt). */
+
+@font-face {
+  font-family: "Bricolage Grotesque"; font-weight: 400 800; font-display: swap;
+  src: url("bricolage-latin.woff2") format("woff2");
+}
+
+:root {
+  color-scheme: light dark;
+  --bg: #f7f9ff;
+  --bg-elev: #ffffff;
+  --fg: #1c2340;
+  --muted: #56607d;
+  --border: #d3dbf1;
+  --sky: #3060d8;
+  --sky-strong: #2747b8;
+  --sun: #ffc93c;
+  --on-sky: #ffffff;
+  --code-bg: #e9eefc;
+  --mark: #c2410c;
+  /* These two bands keep their colors in dark mode. */
+  --band: #2c55cf;
+  --band-soft: #d5e0ff;
+  --ink: #1c2340;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #10142a;
+    --bg-elev: #181e3a;
+    --fg: #eef1fb;
+    --muted: #a5aecb;
+    --border: #2f3963;
+    --sky: #8fb0fb;
+    --sky-strong: #b5caff;
+    --on-sky: #10142a;
+    --code-bg: #20284a;
+    --mark: #ffa974;
+    --band: #2444a8;
+  }
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 18px/1.55 "Bricolage Grotesque", system-ui, sans-serif; }
+a { color: var(--sky); text-underline-offset: 3px; }
+a:hover { color: var(--sky-strong); }
+:focus-visible { outline: 3px solid var(--sun); outline-offset: 3px; border-radius: 4px; }
+img, video { max-width: 100%; height: auto; }
+
+.wrap { max-width: 1080px; margin: 0 auto; padding-left: 24px; padding-right: 24px; }
+.narrow { max-width: 720px; }
+
+/* ---- Header and footer --------------------------------------------------------- */
+.site-header .wrap { display: flex; align-items: center; gap: 8px 24px; min-height: 72px; flex-wrap: wrap; }
+.brand { display: flex; align-items: center; gap: 10px; color: var(--fg); text-decoration: none; font-weight: 800; font-size: 21px; }
+.brand:hover { color: var(--fg); }
+.site-nav { margin-left: auto; display: flex; gap: 22px; flex-wrap: wrap; }
+.site-nav a { color: var(--muted); text-decoration: none; font-size: 16px; font-weight: 600; }
+.site-nav a:hover, .site-nav a[aria-current="page"] { color: var(--fg); text-decoration: underline; text-decoration-color: var(--sun); text-decoration-thickness: 3px; text-underline-offset: 7px; }
+
+.site-footer { padding: 28px 0 40px; color: var(--muted); font-size: 15px; }
+.site-footer .wrap { display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: center; }
+.site-footer a { color: inherit; }
+
+/* ---- Home: the opening ----------------------------------------------------------- */
+.home .site-header, .hero { background: var(--band); }
+.home .brand, .home .site-nav a { color: #fff; }
+.home .site-nav a:not([aria-current]):not(:hover) { color: var(--band-soft); }
+
+.hero { color: #fff; padding: 40px 0 0; }
+.hero .wrap { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 40px 72px; align-items: center; }
+.hero h1 { font-size: clamp(52px, 8.2vw, 104px); line-height: 0.96; letter-spacing: -0.03em; font-weight: 800; margin: 0 0 28px; text-wrap: balance; }
+.hero .lede { font-size: 21px; line-height: 1.5; max-width: 30em; margin: 0 0 32px; color: #eaf0ff; }
+.actions { display: flex; gap: 14px 24px; align-items: center; flex-wrap: wrap; }
+.btn { display: inline-block; padding: 14px 24px 16px; border-radius: 12px; font-weight: 700; text-decoration: none; background: var(--sun); color: var(--ink); box-shadow: inset 0 -4px 0 #e2a51c; }
+.btn:hover { background: #ffd65f; color: var(--ink); }
+.btn:active { box-shadow: none; transform: translateY(2px); }
+.hero .soon { color: var(--band-soft); font-size: 16px; }
+.hero .needs { color: var(--band-soft); font-size: 16px; margin: 22px 0 0; }
+.hero .needs a { color: #fff; }
+
+/* A recording, in a phone. */
+.phone { margin: 0; width: 300px; }
+.phone .screen { position: relative; border: 9px solid #111632; border-radius: 40px; overflow: hidden; background: #f7f7ff; }
+.phone video { display: block; width: 100%; aspect-ratio: 600 / 1334; object-fit: cover; }
+.phone figcaption { font-size: 14px; line-height: 1.45; margin-top: 12px; }
+.phone button { font: inherit; font-weight: 700; color: inherit; background: none; border: 0; padding: 0; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.hero .phone { margin-top: 84px; position: relative; margin-bottom: -88px; }
+.hero .phone figcaption { color: var(--muted); }
+.hero .lark { position: absolute; width: 150px; right: 28px; bottom: calc(100% - 7px); }
+.phone .lark-seat { position: relative; }
+
+/* ---- Home: what happens to a sentence ---------------------------------------------- */
+.sentence { padding: 120px 0 88px; }
+.sentence h2, .plain h2, .swipe h2 { font-size: clamp(32px, 4.4vw, 48px); line-height: 1.06; letter-spacing: -0.03em; font-weight: 800; margin: 0 0 18px; text-wrap: balance; }
+.spoken { font-size: clamp(28px, 4.5vw, 54px); line-height: 1.32; letter-spacing: -0.02em; font-weight: 500; margin: 0 0 20px; max-width: 21em; }
+.spoken del { color: var(--muted); font-weight: 400; text-decoration: line-through; text-decoration-color: var(--mark); text-decoration-thickness: 0.09em; }
+.spoken ins { text-decoration: none; color: var(--ink); background: var(--sun); border-radius: 0.12em; padding: 0 0.1em; margin: 0 0.02em; font-weight: 700; }
+.sentence .key-note { color: var(--muted); max-width: 40em; margin: 0 0 56px; }
+
+/* The app's own strip, usable. */
+.try { background: #e3e4ee; color: var(--ink); border-radius: 22px; padding: 20px; }
+@media (prefers-color-scheme: dark) { .try { background: #1b2140; color: var(--fg); } }
+.try .typed { background: var(--bg-elev); border-radius: 18px; padding: 20px 24px; margin: 0 0 14px; font-size: 22px; line-height: 1.45; min-height: 6.6em; }
+.try .strip { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -20px; padding: 4px 20px; }
+.try .strip button { flex: 0 0 auto; font: inherit; font-size: 17px; font-weight: 700; color: inherit; background: #c9cad6; border: 0; border-radius: 99px; padding: 10px 22px; min-height: 46px; cursor: pointer; }
+.try .strip button[aria-pressed="true"] { background: var(--sun); color: var(--ink); }
+@media (prefers-color-scheme: dark) { .try .strip button { background: #343d68; } }
+.try .which { margin: 0 0 14px 4px; font-size: 16px; }
+html:not(.js) .try .strip { display: none; }
+
+/* ---- Home: swiping --------------------------------------------------------------- */
+.swipe { background: var(--sun); color: var(--ink); padding: 88px 0; }
+.swipe .wrap { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 48px 88px; align-items: center; }
+.swipe p { font-size: 20px; max-width: 32em; margin: 0 0 18px; }
+.swipe .phone figcaption { color: #4b3a08; }
+
+/* ---- Home: the rest ---------------------------------------------------------------- */
+.plain { padding: 88px 0 0; }
+.plain .intro { color: var(--muted); max-width: 40em; margin: 0 0 32px; font-size: 20px; }
+.levels { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 380px); gap: 40px 72px; align-items: start; }
+.levels img { border-radius: 18px; border: 1px solid var(--border); }
+.facts { margin: 0; }
+.facts dt { font-weight: 800; font-size: 21px; letter-spacing: -0.01em; margin: 0 0 4px; }
+.facts dd { margin: 0 0 26px; color: var(--muted); max-width: 36em; }
+
+.engines { width: 100%; border-collapse: collapse; }
+.engines th, .engines td { text-align: left; padding: 18px 24px 18px 0; border-top: 1px solid var(--border); vertical-align: top; }
+.engines thead th { border-top: 0; color: var(--muted); font-weight: 600; font-size: 16px; padding-bottom: 10px; }
+.engines tbody th { font-size: 20px; font-weight: 800; width: 24%; }
+.engines td:nth-child(2) { width: 24%; font-weight: 600; }
+.engines td:nth-child(3) { color: var(--muted); }
+.engines .group th { font-size: 16px; font-weight: 600; color: var(--muted); padding-top: 34px; }
+
+.privacy { margin: 0; padding: 0; list-style: none; columns: 2; column-gap: 64px; }
+.privacy li { break-inside: avoid; margin: 0 0 22px; color: var(--muted); }
+.privacy b { color: var(--fg); display: block; }
+
+.fine { font-size: 16px; color: var(--muted); columns: 2; column-gap: 64px; margin-top: 8px; }
+.fine p { margin: 0 0 16px; break-inside: avoid; }
+.fine b { color: var(--fg); }
+
+.faq { border-top: 1px solid var(--border); }
+.faq:last-of-type { border-bottom: 1px solid var(--border); }
+.faq summary { cursor: pointer; font-weight: 700; font-size: 20px; padding: 18px 0; }
+.faq p { margin: 0 0 20px; color: var(--muted); max-width: 42em; }
+
+/* The way out: a space bar with the lark on it. */
+.spacebar { background: var(--band); margin-top: 104px; padding: 150px 0 84px; text-align: center; }
+.spacebar a { position: relative; display: block; max-width: 680px; margin: 0 auto; background: #fff; color: var(--ink); text-decoration: none; font-weight: 800; font-size: clamp(22px, 3.4vw, 32px); letter-spacing: -0.02em; border-radius: 26px; padding: 26px 24px 34px; box-shadow: inset 0 -9px 0 #cbd7f8; }
+.spacebar a:hover { background: #fffdf3; color: var(--ink); }
+.spacebar a:active { box-shadow: inset 0 -3px 0 #cbd7f8; transform: translateY(4px); }
+.spacebar .lark { position: absolute; width: 170px; left: 50%; margin-left: -94px; bottom: calc(100% - 4px); }
+.spacebar p { color: var(--band-soft); margin: 24px 0 0; font-size: 17px; }
+
+/* ---- Text pages (privacy, terms, support) ---------------------------------------- */
+.page { padding-top: 40px; }
+.page h1 { font-size: 36px; line-height: 1.15; margin: 0 0 6px; letter-spacing: -0.02em; }
+.page .meta { color: var(--muted); margin: 0 0 28px; }
+.page h2 { margin-top: 36px; font-size: 24px; }
+.page h3 { margin: 24px 0 6px; font-size: 18px; }
+.page li { margin: 6px 0; }
+.page .summary { background: var(--bg-elev); border: 1px solid var(--border); border-left: 5px solid var(--sun); border-radius: 12px; padding: 16px 20px; }
+.page .summary ul { margin: 6px 0 0; padding-left: 20px; }
+.toc { display: flex; flex-wrap: wrap; gap: 8px 16px; padding: 0; list-style: none; margin: 0 0 8px; }
+.toc a { font-weight: 600; }
+.small { font-size: 15px; color: var(--muted); }
+kbd, code { background: var(--code-bg); border-radius: 6px; padding: 1px 6px; font-size: 0.92em; font-family: inherit; }
+
+@media (max-width: 860px) {
+  .hero .wrap, .swipe .wrap, .levels { grid-template-columns: minmax(0, 1fr); }
+  .hero .phone, .swipe .phone { justify-self: center; }
+  .hero .phone { margin-top: 96px; }
+  .swipe .phone { order: 2; }
+  .privacy, .fine { columns: 1; }
+}
+@media (max-width: 600px) {
+  body { font-size: 17px; }
+  .wrap { padding-left: 20px; padding-right: 20px; }
+  .site-nav { margin-left: 0; width: 100%; gap: 18px; padding-bottom: 12px; }
+  .hero { padding-top: 24px; }
+  .hero .lede { font-size: 19px; }
+  .sentence { padding: 112px 0 64px; }
+  .swipe, .plain { padding-top: 64px; } .swipe { padding-bottom: 64px; }
+  .try { margin: 0 -8px; } .try .typed { font-size: 19px; padding: 16px 18px; min-height: 9.2em; }
+  /* The engine table stacks: one block per engine. */
+  .engines thead { display: none; }
+  .engines, .engines tbody, .engines tr, .engines th, .engines td { display: block; width: 100% !important; }
+  .engines th, .engines td { border: 0; padding: 0; }
+  .engines tr { border-top: 1px solid var(--border); padding: 18px 0; }
+  .engines .group th { padding-top: 10px; }
+  .engines td:nth-child(2)::before { content: "Text goes to: "; font-weight: 400; color: var(--muted); }
+}
+.phone-crop { margin: 0; }
+.phone-crop figcaption { margin-top: 12px; }

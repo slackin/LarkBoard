@@ -171,6 +171,8 @@ object CleanupPrompt {
         He and I were gonna go, but the store was closed.
         <text>Can you send me them files before the meeting tomorrow.</text>
         Can you send me those files before the meeting tomorrow?
+        <text>Yeah, me and her ain't coming, the car don't start.</text>
+        Yeah, she and I aren't coming. The car doesn't start.
         <text>So can we bring the report, you know, the one from last week?</text>
         So can we bring the report, the one from last week?
     """.trimIndent() + "\n\n" + NOT_INSTRUCTIONS.trimIndent().trim()
@@ -193,6 +195,8 @@ object CleanupPrompt {
         Hi, the report isn't finished yet, but it's close. It should be ready tomorrow afternoon if nothing else comes up.
         <text>Nah, that's not gonna work for me, Thursday's way better.</text>
         Unfortunately, that won't work for me. Thursday would be much better.
+        <text>Thanks for doing that, me and him can't check it till later.</text>
+        Thank you for doing that. He and I won't be able to check it until later.
     """.trimIndent() + "\n\n" + NOT_INSTRUCTIONS.trimIndent().trim()
 
     /**
