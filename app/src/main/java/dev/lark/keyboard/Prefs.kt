@@ -66,6 +66,12 @@ class Prefs(context: Context) {
         get() = prefs.getBoolean(KEY_ADVANCED, false)
         set(value) = prefs.edit().putBoolean(KEY_ADVANCED, value).apply()
 
+    /** How far a dictation is cleaned up before it goes in. */
+    var cleanupLevel: CleanupLevel
+        get() = prefs.getString(KEY_LEVEL, null)?.let { runCatching { CleanupLevel.valueOf(it) }.getOrNull() }
+            ?: CleanupLevel.BASIC
+        set(value) = prefs.edit().putString(KEY_LEVEL, value.name).apply()
+
     /** Leave background voices out of dictation. */
     var quietBackground: Boolean
         get() = prefs.getBoolean(KEY_QUIET, true)
@@ -89,6 +95,7 @@ class Prefs(context: Context) {
         private const val KEY_REFINE = "refine_enabled"
         private const val KEY_ENGINE = "engine"
         private const val KEY_THEME = "theme"
+        private const val KEY_LEVEL = "cleanup_level"
         private const val KEY_GLIDE = "swipe_typing"
         private const val KEY_QUIET = "quiet_background"
         private const val KEY_OLLAMA_URL = "ollama_url"
@@ -98,6 +105,13 @@ class Prefs(context: Context) {
         private const val KEY_OPENAI_MODEL = "openai_model"
         private const val KEY_ADVANCED = "show_advanced"
     }
+}
+
+/** What goes in when a dictation ends. The strip's buttons still switch to any other version. */
+enum class CleanupLevel(val label: String, val detail: String, /** Made from the basic cleanup; null for that itself. */ val style: Style?) {
+    BASIC("Basic", "Punctuation added and fillers like “um” removed. Your words stay as you said them.", null),
+    ADVANCED("Advanced", "Basic, plus grammar mistakes fixed. The same as tapping Grammar.", Style.GRAMMAR),
+    PROFESSIONAL("Professional", "Reworded to sound friendly and professional. The same as tapping Pro.", Style.PRO),
 }
 
 enum class ThemeMode(val label: String) {

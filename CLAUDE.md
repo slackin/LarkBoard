@@ -95,6 +95,10 @@ prompt. If the AI step fails, the raw transcript is inserted and the error is sh
   larger. Check gestures and three buttons, light and dark, after touching it.
 - The screen is kept on while dictating (`LarkImeService.stayAwake`): with a short screen timeout the phone
   slept mid-sentence, which closes the keyboard and ends the dictation. Released after 60 s without words.
+- What a dictation goes in as (`Prefs.cleanupLevel`, in the AI cleanup card): Basic, Advanced (= the Grammar
+  style) or Professional (= Pro). Every level runs Basic first, then the style on its result
+  (`furtherCleaned`), exactly as tapping the button would; if that step fails, Basic goes in.
+- `SpokenFixes` also removes "um"/"uh" before the AI and a comma-ed "you know" after it: Qwen leaves them in.
 - Quiet background voices (`VoiceGate.kt`, `Prefs.quietBackground`, on by default, Android 13+): records
   with the phone's call processing (`VOICE_COMMUNICATION` + `NoiseSuppressor`) and mutes sound well below
   the speaker's own loudness. Plain noise suppression keeps other people's voices, so it isn't enough.

@@ -22,6 +22,20 @@ class SpokenFixesTest {
         )) assertEquals(text, SpokenFixes.apply(text))
     }
 
+    @Test fun umsAndUhsGo() {
+        assertEquals("so can we bring the report", SpokenFixes.apply("um so can we uh bring the umm report"))
+        assertEquals("so, at 4", SpokenFixes.apply("Um, so, at 3 no uh 4"))
+        for (text in listOf("uh huh", "uh oh that's bad", "uh-huh sure", "the umbrella", "she went to UM", "um"))
+            assertEquals(text, SpokenFixes.apply(text))
+    }
+
+    @Test fun aLeftoverYouKnowGoes() {
+        assertEquals("Bring the report, the one from last week.", SpokenFixes.after("Bring the report, you know, the one from last week."))
+        assertEquals("Bring the report? The one from last week.", SpokenFixes.after("Bring the report? You know, the one from last week."))
+        for (text in listOf("You know the owner.", "Do you know, by any chance?", "I know you know, and that's fine."))
+            assertEquals(text, SpokenFixes.after(text))
+    }
+
     @Test fun numbersInsideWordsDontCount() {
         assertEquals("route66 no 7 is closed", SpokenFixes.apply("route66 no 7 is closed"))
     }

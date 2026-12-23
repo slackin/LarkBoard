@@ -420,6 +420,7 @@ class SettingsActivity : ComponentActivity() {
         }
     }
 
+    @OptIn(ExperimentalMaterial3Api::class)
     @Composable
     private fun CleanupSwitchCard() {
         Card(Modifier.fillMaxWidth()) {
@@ -438,6 +439,25 @@ class SettingsActivity : ComponentActivity() {
                 }
                 Spacer(Modifier.width(12.dp))
                 Switch(checked = refineEnabled, onCheckedChange = { refineEnabled = it; prefs.refineEnabled = it })
+            }
+            if (refineEnabled) {
+                var level by remember { mutableStateOf(prefs.cleanupLevel) }
+                Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
+                    Text("What goes in when you stop talking", style = MaterialTheme.typography.labelLarge)
+                    Spacer(Modifier.height(8.dp))
+                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                        CleanupLevel.entries.forEachIndexed { i, option ->
+                            SegmentedButton(
+                                selected = level == option,
+                                onClick = { level = option; prefs.cleanupLevel = option },
+                                shape = SegmentedButtonDefaults.itemShape(i, CleanupLevel.entries.size),
+                                icon = {}, // leaves room for the longest name
+                            ) { Text(option.label, maxLines = 1) }
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text(level.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
     }

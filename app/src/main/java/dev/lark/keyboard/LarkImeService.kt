@@ -62,10 +62,12 @@ class LarkImeService : InputMethodService() {
         val text: String, val raw: String, val field: String?, val status: String, val offerOriginal: Boolean,
         /** The cleanup failed and [text] is the raw transcript: show [status] before the buttons. */
         val failed: Boolean = false,
+        /** The version [text] is, and the basic cleanup it was made from. */
+        val version: Version = Version.BASIC, val basic: String = text,
     )
     private var pendingInsert: PendingInsert? = null
 
-    /** The versions of a dictation the strip's buttons switch between. BASIC is what goes in first. */
+    /** The versions of a dictation the strip's buttons switch between. [Prefs.cleanupLevel] says which goes in first. */
     private enum class Version(val style: Style?) {
         ORIGINAL(null), BASIC(Style.BASIC), GRAMMAR(Style.GRAMMAR), PRO(Style.PRO),
         REDNECK(Style.REDNECK), VICTORIAN(Style.VICTORIAN), PIRATE(Style.PIRATE),
@@ -82,7 +84,7 @@ class LarkImeService : InputMethodService() {
      */
     private class Inserted(
         val field: String?, var before: String, var after: String, val space: String,
-        val versions: MutableMap<Version, String>, var showing: Version = Version.BASIC,
+        val versions: MutableMap<Version, String>, var showing: Version,
     ) {
         /** What Grammar and Pro start from: the basic cleanup, or the user's own edit of the text. */
         var source: String = versions.getValue(Version.BASIC)
@@ -408,12 +410,12 @@ class LarkImeService : InputMethodService() {
             val result = try {
                 val started = android.os.SystemClock.elapsedRealtime()
                 // Number self-corrections ("at 3 no 4") are fixed by rule first; the model fumbles them.
-                val refined = dictionary.applyTo(refiners.current().refine(SpokenFixes.apply(raw), dictionary.words()))
+                val refined = dictionary.applyTo(SpokenFixes.after(refiners.current().refine(SpokenFixes.apply(raw), dictionary.words())))
                 // Never log what the user said: only the built-in sample's output is shown.
                 val ms = android.os.SystemClock.elapsedRealtime() - started
                 android.util.Log.i("LarkIme", "${prefs.engine} cleanup took $ms ms (${raw.length} → ${refined.length} chars)" +
                     if (heard == SAMPLE_TRANSCRIPT) ": $refined" else "")
-                PendingInsert(refined, raw, field, "Inserted. Review it, then send.", offerOriginal = true)
+                furtherCleaned(refined, raw, field)
             } catch (e: CancellationException) {
                 // Only the user's cancel cancels this job; a timeout inside the engine is just a failure.
                 if (!isActive) throw e
@@ -434,12 +436,32 @@ class LarkImeService : InputMethodService() {
         }
     }
 
+    /**
+     * Takes a basic cleanup on to the level the user wants inserted. If that step fails, the basic
+     * cleanup goes in, with a note.
+     */
+    private suspend fun furtherCleaned(basic: String, raw: String, field: String?): PendingInsert {
+        val version = Version.entries.first { it.style == (prefs.cleanupLevel.style ?: Style.BASIC) }
+        if (version == Version.BASIC) return PendingInsert(basic, raw, field, "Inserted. Review it, then send.", offerOriginal = true)
+        return try {
+            val started = android.os.SystemClock.elapsedRealtime()
+            val text = dictionary.applyTo(SpokenFixes.after(refiners.current().refine(basic, dictionary.words(), version.style!!)))
+            android.util.Log.i("LarkIme", "${prefs.engine} ${version.style} took ${android.os.SystemClock.elapsedRealtime() - started} ms before inserting")
+            PendingInsert(text, raw, field, "Inserted. Review it, then send.", offerOriginal = true, version = version, basic = basic)
+        } catch (e: Exception) {
+            // The user's own cancel stops everything; anything else still leaves a good basic cleanup.
+            if (e is CancellationException && !kotlin.coroutines.coroutineContext.isActive) throw e
+            android.util.Log.w("LarkIme", "${version.style} before inserting failed", e)
+            PendingInsert(basic, raw, field, "Couldn't do ${version.label}. Inserted the basic cleanup.", offerOriginal = true, failed = true)
+        }
+    }
+
     /** Inserts [p] if the user is still in the field it belongs to; otherwise holds it for them. */
     private fun deliver(p: PendingInsert) {
         val here = p.field == activeField && currentInputConnection != null
         android.util.Log.d("LarkIme", "deliver: ${if (here) "insert" else "hold"} (field match=${p.field == activeField}, ic=${currentInputConnection != null})")
         // A connection the app no longer serves refuses the text; hold it rather than lose it.
-        val done = if (here) insert(p.text, p.raw) else null
+        val done = if (here) insert(p) else null
         if (here && done == null) android.util.Log.w("LarkIme", "deliver: the field refused the text; holding it")
         // Apps hide the keyboard when they lose focus (e.g. to Nano's foreground screen); bring it
         // back so the user sees the result and its actions.
@@ -461,7 +483,7 @@ class LarkImeService : InputMethodService() {
     /** Puts held text into the field the user is in now, whichever it is: they asked for it. */
     private fun deliverPending() {
         val p = pendingInsert ?: return
-        deliver(PendingInsert(p.text, p.raw, activeField, p.status, p.offerOriginal, p.failed))
+        deliver(PendingInsert(p.text, p.raw, activeField, p.status, p.offerOriginal, p.failed, p.version, p.basic))
     }
 
     private fun showPending() {
@@ -476,17 +498,18 @@ class LarkImeService : InputMethodService() {
     }
 
     /**
-     * Types [text] at the cursor. Returns what's needed to swap it later, or null when the field
+     * Types [p]'s text at the cursor. Returns what's needed to swap it later, or null when the field
      * refused it (its connection is no longer live).
      */
-    private fun insert(text: String, raw: String): Inserted? {
+    private fun insert(p: PendingInsert): Inserted? {
         val ic = currentInputConnection ?: return null
         val before = ic.getTextBeforeCursor(FIELD_CHARS, 0)?.toString().orEmpty()
         val after = ic.getTextAfterCursor(FIELD_CHARS, 0)?.toString().orEmpty()
         val needsSpace = before.isNotEmpty() && !before.last().isWhitespace()
         val space = if (needsSpace) " " else ""
-        if (!ic.commitText(space + text, 1)) return null
-        return Inserted(activeField, before, after, space, mutableMapOf(Version.ORIGINAL to raw, Version.BASIC to text))
+        if (!ic.commitText(space + p.text, 1)) return null
+        val versions = mutableMapOf(Version.ORIGINAL to p.raw, Version.BASIC to p.basic, p.version to p.text)
+        return Inserted(activeField, before, after, space, versions, showing = p.version)
     }
 
     /** The field's whole text, or null when it can't be read in full (very long, or the app won't say). */

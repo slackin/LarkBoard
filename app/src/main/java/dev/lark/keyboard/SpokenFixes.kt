@@ -2,7 +2,8 @@ package dev.lark.keyboard
 
 /**
  * Fixes made by rule before the basic cleanup, where a small model is unreliable. Gemma turns
- * "meet at 3 no 4" into "meet at 3 or 4" even with that exact case as an example in its prompt.
+ * "meet at 3 no 4" into "meet at 3 or 4" even with that exact case as an example in its prompt, and Qwen
+ * leaves in the "um"s.
  * The Original button still shows exactly what was said.
  */
 internal object SpokenFixes {
@@ -16,5 +17,20 @@ internal object SpokenFixes {
         RegexOption.IGNORE_CASE,
     )
 
-    fun apply(transcript: String): String = transcript.replace(NUMBER_CORRECTION, "")
+    /** "um" and "uh", which are never words of the message; but "uh-huh" and "uh oh" are, and "UM" can be. */
+    private val FILLER = Regex("""(?<![\p{L}\p{N}'’-])(?:[Uu]m+|[Uu]h+|[Uu]hm+|[Ee]rm+)(?![\p{L}\p{N}'’-])(?!\s+(?:huh|oh)(?!\p{L}))\s*,?\s*""")
+
+    /** "You know" between commas, or opening a sentence before one, is never more than filler. */
+    private val YOU_KNOW_INSIDE = Regex(""",\s+you know,""", RegexOption.IGNORE_CASE)
+    private val YOU_KNOW_FIRST = Regex("""(^|[.!?]\s+|\n)You know,\s+(\p{L})""")
+
+    /** Run on what the AI returns: takes out a "you know" that it punctuated but left in. */
+    fun after(cleaned: String): String = cleaned.replace(YOU_KNOW_INSIDE, ",")
+        .replace(YOU_KNOW_FIRST) { it.groupValues[1] + it.groupValues[2].uppercase() }
+
+    fun apply(transcript: String): String {
+        val spoken = transcript.replace(FILLER, "").trim()
+        // Nothing but "um": leave it, rather than insert nothing.
+        return spoken.ifEmpty { transcript }.replace(NUMBER_CORRECTION, "")
+    }
 }

@@ -139,6 +139,8 @@ object CleanupPrompt {
         The meeting is at 2:30 in the big room. Bring your laptop.
         <text>uh me and him was gonna go but um the the store were closed</text>
         Me and him was gonna go, but the store were closed.
+        <text>it was you know really good and i know you know the owner</text>
+        It was really good, and I know you know the owner.
         <text>honestly i dont think thats gonna work because like the budget is way too tight</text>
         Honestly, I don't think that's gonna work because the budget is way too tight.
         <text>whats the weather going to be like this weekend</text>
@@ -151,17 +153,20 @@ object CleanupPrompt {
 
         Fix grammar, spelling and punctuation mistakes: subject-verb agreement, tense,
         pronouns ("me and him went" -> "he and I went"), articles, plurals, missing or doubled
-        words, and run-on sentences.
+        words, and run-on sentences. Take out any filler left over from speaking: "um", and
+        "you know", "I mean" or "like" where they add nothing.
 
         Keep everything that isn't a mistake: the user's words, word order, tone and slang
         ("gonna" is fine). A correct sentence stays exactly as it is. Don't reword for style,
-        and don't add or drop anything.
+        and don't add or drop anything else.
 
         Examples:
         <text>Me and him was gonna go, but the store were closed.</text>
         He and I were gonna go, but the store was closed.
         <text>Can you send me them files before the meeting tomorrow.</text>
         Can you send me those files before the meeting tomorrow?
+        <text>So can we bring the report, you know, the one from last week?</text>
+        So can we bring the report, the one from last week?
     """.trimIndent() + "\n\n" + NOT_INSTRUCTIONS.trimIndent().trim()
 
     /** The "Pro" button: reworded to sound friendly and professional. */
@@ -169,7 +174,7 @@ object CleanupPrompt {
         You polish a message the user dictated on their phone. It is inside <text> tags.
 
         Reword it to sound friendly and professional: clear, warm and polite, with correct
-        grammar. Turn slang and swearing into neutral words, but keep the meaning of short
+        grammar and no filler ("um", "you know", "I mean"). Turn slang and swearing into neutral words, but keep the meaning of short
         forms ("ref" is a referee, "the game" is a game). If you aren't sure what a word
         means, keep it as it is.
 
