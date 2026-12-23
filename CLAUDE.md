@@ -112,6 +112,8 @@ prompt. If the AI step fails, the raw transcript is inserted and the error is sh
   characters) the paragraph (`typedText`). Nothing typed is sent before that tap; the privacy policy says so.
 - Number pads (`padHere`/`padRows`): number, phone, date/time and PIN fields (by input type) get a pad with four
   rows like the letters; ABC on it shows the letters until the next field (`padOff`).
+- Terminal keys (`toolRows`, `Prefs.toolKeys`, off by default): a page behind >_ on the symbols pages. Keys are
+  sent as real `KeyEvent`s; Ctrl/Alt are held (`held`) for one key, tapped on the letters, then it returns.
 - Autocorrect (`Autocorrect.kt`, `Prefs.autocorrect`, on by default): on space or punctuation, a word just
   tapped out (`tapped`) that isn't in the word list becomes the likeliest one, by slip (neighboring keys,
   swaps) and frequency. Cautious on purpose: known words, capitals mid-sentence, slang (`CASUAL`) and the

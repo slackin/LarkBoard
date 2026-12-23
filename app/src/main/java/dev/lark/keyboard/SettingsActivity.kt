@@ -309,6 +309,7 @@ class SettingsActivity : ComponentActivity() {
                 item { SectionTitle("Typing") }
                 item { AutocorrectCard() }
                 item { SwipeTypingCard() }
+                item { ToolKeysCard() }
                 item { SectionTitle("Appearance") }
                 item { AppearanceCard() }
                 item { SectionTitle("About") }
@@ -490,6 +491,13 @@ class SettingsActivity : ComponentActivity() {
             "English; works entirely on your phone.",
         prefs.glide,
     ) { prefs.glide = it }
+
+    @Composable
+    private fun ToolKeysCard() = SwitchCard(
+        "Terminal and coding keys",
+        "Adds a page with Esc, Tab, Ctrl, Alt, arrows and shell shortcuts. To open it, tap ?123, then >_.",
+        prefs.toolKeys,
+    ) { prefs.toolKeys = it }
 
     /** A setting that's on or off, with what it does. */
     @Composable

@@ -121,6 +121,11 @@ class LarkImeService : InputMethodService() {
     private var symbols = false
     /** The second page of them. */
     private var moreSymbols = false
+    /** The page of terminal keys, if it's switched on ([Prefs.toolKeys]). */
+    private var tools = false
+    private var toolsOn = false
+    /** Ctrl and Alt, held for the next key (KeyEvent meta state). */
+    private var held = 0
 
     /** The pad a number-only field gets in place of the letters. */
     private enum class Pad { NUMBER, PHONE, DATE, PIN }
@@ -306,6 +311,7 @@ class LarkImeService : InputMethodService() {
         val field = fieldKey(info)
         val sameField = field != null && field == currentField
         prepareGlide()
+        toolsOn = prefs.toolKeys
         if (!restarting && !sameField) { endSwiped(); tapped.clear(); padOff = false }
         currentField = field
         if (!restarting && !sameField) {
@@ -375,6 +381,8 @@ class LarkImeService : InputMethodService() {
         // Next time it opens on the letters (or the field's number pad), whatever page it was left on.
         symbols = false
         moreSymbols = false
+        tools = false
+        held = 0
         padOff = false
         // The keyboard closing (shade pulled down, app switched, rotation) ends the dictation
         // but keeps what was heard. It's delivered to the field it started in, or held if that's gone.
@@ -1107,7 +1115,9 @@ class LarkImeService : InputMethodService() {
             return
         }
         val rows = mutableListOf<KeyboardView.Row>()
-        (if (!symbols) LETTER_ROWS else if (moreSymbols) MORE_SYMBOL_ROWS else SYMBOL_ROWS).forEachIndexed { i, chars ->
+        val showTools = symbols && tools && toolsOn
+        if (showTools) rows += toolRows()
+        else (if (!symbols) LETTER_ROWS else if (moreSymbols) MORE_SYMBOL_ROWS else SYMBOL_ROWS).forEachIndexed { i, chars ->
             val keys = mutableListOf<KeyboardView.Key>()
             if (i == 2 && !symbols) keys += KeyboardView.Key(
                 icon = shiftIcon(), weight = 1.5f, description = "Shift",
@@ -1134,19 +1144,91 @@ class LarkImeService : InputMethodService() {
             KeyboardView.Key(label = if (symbols) "ABC" else "?123", weight = 1.5f, small = true,
                 background = palette.keySpecial, foreground = palette.text) {
                 // In a number field, back to its pad.
-                if (padHere() != null) padOff = false else { symbols = !symbols; moreSymbols = false }
+                if (held != 0) { held = 0; tools = true; symbols = true } // changed their mind about Ctrl
+                else if (padHere() != null) padOff = false
+                else { symbols = !symbols; moreSymbols = false; tools = false }
                 renderKeys()
             },
-            KeyboardView.Key(icon = R.drawable.ic_globe, description = "Switch keyboard",
+            if (symbols && toolsOn) KeyboardView.Key(label = ">_", small = true, description = "Terminal keys",
+                background = if (showTools) palette.accentContainer else palette.keySpecial, foreground = palette.text) { tools = !tools; renderKeys() }
+            else KeyboardView.Key(icon = R.drawable.ic_globe, description = "Switch keyboard",
                 background = palette.keySpecial, foreground = palette.text) { switchKeyboard() },
-            charKey(","),
-            KeyboardView.Key(label = "LarkBoard", weight = 4f, small = true, description = "Space",
-                background = palette.key, foreground = palette.textDim) { space() },
-            charKey("."),
+            charKey(if (showTools) "/" else ","),
+            KeyboardView.Key(
+                label = when (held) {
+                    0 -> "LarkBoard"
+                    KeyEvent.META_CTRL_ON -> "Ctrl + …"
+                    KeyEvent.META_ALT_ON -> "Alt + …"
+                    else -> "Ctrl + Alt + …"
+                },
+                weight = 4f, small = true, description = "Space",
+                background = if (held != 0) palette.accentContainer else palette.key, foreground = if (held != 0) palette.text else palette.textDim,
+            ) { if (held != 0) sendKey(KeyEvent.KEYCODE_SPACE) else space() },
+            charKey(if (showTools) "-" else "."),
             enterKey(),
         ))
         keyboard.setRows(rows)
         updateGlide()
+    }
+
+    /** Terminal keys: real key presses, which terminals and editors understand, and shell shortcuts. */
+    private fun toolRows(): List<KeyboardView.Row> {
+        fun press(label: String, code: Int, description: String = label, repeats: Boolean = false) = KeyboardView.Key(
+            label = label, small = label.length > 1, description = description, repeats = repeats,
+            background = palette.keySpecial, foreground = palette.text,
+        ) { sendKey(code) }
+        fun hold(label: String, meta: Int) = KeyboardView.Key(
+            label = label, small = true, background = if (held and meta != 0) palette.accentContainer else palette.keySpecial, foreground = palette.text,
+        ) {
+            // On to the letters, for the key that goes with it; afterwards back here (sendKey).
+            held = held xor meta
+            if (held != 0) symbols = false
+            renderKeys()
+        }
+        fun text(s: String) = KeyboardView.Key(label = s, small = s.length > 2, background = palette.key, foreground = palette.text) {
+            if (held != 0 && s.length == 1) sendChar(s[0]) else { commit(s); tapped.clear() }
+        }
+        return listOf(
+            KeyboardView.Row(listOf(press("Esc", KeyEvent.KEYCODE_ESCAPE, "Escape"), press("Tab", KeyEvent.KEYCODE_TAB),
+                hold("Ctrl", KeyEvent.META_CTRL_ON), hold("Alt", KeyEvent.META_ALT_ON),
+                press("Home", KeyEvent.KEYCODE_MOVE_HOME), press("↑", KeyEvent.KEYCODE_DPAD_UP, "Up", repeats = true),
+                press("End", KeyEvent.KEYCODE_MOVE_END), press("PgUp", KeyEvent.KEYCODE_PAGE_UP, "Page up", repeats = true))),
+            KeyboardView.Row(listOf(text("~"), text("|"), text("$"), text("_"),
+                press("←", KeyEvent.KEYCODE_DPAD_LEFT, "Left", repeats = true), press("↓", KeyEvent.KEYCODE_DPAD_DOWN, "Down", repeats = true),
+                press("→", KeyEvent.KEYCODE_DPAD_RIGHT, "Right", repeats = true), press("PgDn", KeyEvent.KEYCODE_PAGE_DOWN, "Page down", repeats = true))),
+            KeyboardView.Row(listOf(
+                KeyboardView.Key(label = "?123", weight = 1.5f, small = true, description = "Symbols",
+                    background = palette.keySpecial, foreground = palette.text) { tools = false; renderKeys() },
+                text("&&"), text("||"), text(">>"), text("./"), text("../"), text("--"),
+                KeyboardView.Key(icon = R.drawable.ic_backspace, weight = 1.5f, description = "Delete",
+                    background = palette.keySpecial, foreground = palette.text, repeats = true, onPress = ::backspace))),
+        )
+    }
+
+    /** Presses a key as a real keyboard would, with Ctrl or Alt if they're held, and lets go of those. */
+    private fun sendKey(code: Int, extraMeta: Int = 0) {
+        endSwiped()
+        tapped.clear()
+        lastSpace = 0
+        val now = android.os.SystemClock.uptimeMillis()
+        var meta = held or extraMeta
+        if (meta and KeyEvent.META_CTRL_ON != 0) meta = meta or KeyEvent.META_CTRL_LEFT_ON
+        if (meta and KeyEvent.META_ALT_ON != 0) meta = meta or KeyEvent.META_ALT_LEFT_ON
+        val flags = KeyEvent.FLAG_SOFT_KEYBOARD or KeyEvent.FLAG_KEEP_TOUCH_MODE
+        currentInputConnection?.let { ic ->
+            for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
+                ic.sendKeyEvent(KeyEvent(now, now, action, code, 0, meta, android.view.KeyCharacterMap.VIRTUAL_KEYBOARD, 0, flags))
+            }
+        }
+        if (held != 0) { held = 0; symbols = true; tools = true; renderKeys() }
+    }
+
+    /** Ctrl or Alt with [c], as in Ctrl+C. */
+    private fun sendChar(c: Char) {
+        val down = android.view.KeyCharacterMap.load(android.view.KeyCharacterMap.VIRTUAL_KEYBOARD).getEvents(charArrayOf(c.lowercaseChar()))
+            ?.lastOrNull { it.action == KeyEvent.ACTION_DOWN && !KeyEvent.isModifierKey(it.keyCode) }
+        val shifted = if (c.isLetter() && shift != Shift.OFF && !autoShift) KeyEvent.META_SHIFT_ON else 0
+        if (down != null) sendKey(down.keyCode, down.metaState or shifted) else { held = 0; commit(c.toString()); renderKeys() }
     }
 
     private enum class Shift { OFF, ONCE, LOCKED }
@@ -1231,6 +1313,7 @@ class LarkImeService : InputMethodService() {
         label = label, background = palette.key, foreground = palette.text,
         letter = label.singleOrNull()?.lowercaseChar()?.takeIf { it in 'a'..'z' },
     ) {
+        if (held != 0) { sendChar(label[0]); return@Key }
         // A letter typed after a swiped word starts the next word.
         val c = label[0]
         if (c.isLetterOrDigit() && spacesWords() && swiped?.tail == "" && swipedStillThere()) commit(" ")
@@ -1275,7 +1358,7 @@ class LarkImeService : InputMethodService() {
     /** Swiping works on the letters, in ordinary fields; never in passwords or while spelling a dictionary word. */
     private fun updateGlide() {
         if (!::keyboard.isInitialized) return
-        keyboard.onGlide = if (glide != null && !symbols && !passwordField && wordEdit == null) ::onGlide else null
+        keyboard.onGlide = if (glide != null && !symbols && held == 0 && !passwordField && wordEdit == null) ::onGlide else null
     }
 
     private fun onGlide(xs: FloatArray, ys: FloatArray, layout: GlideLayout) {

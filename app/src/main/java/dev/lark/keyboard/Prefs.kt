@@ -77,6 +77,11 @@ class Prefs(context: Context) {
         get() = prefs.getBoolean(KEY_QUIET, true)
         set(value) = prefs.edit().putBoolean(KEY_QUIET, value).apply()
 
+    /** A third symbols page with terminal keys (Esc, Tab, Ctrl, arrows) and shell shortcuts. */
+    var toolKeys: Boolean
+        get() = prefs.getBoolean(KEY_TOOLS, false)
+        set(value) = prefs.edit().putBoolean(KEY_TOOLS, value).apply()
+
     /** Fix typos in tapped words. */
     var autocorrect: Boolean
         get() = prefs.getBoolean(KEY_AUTOCORRECT, true)
@@ -102,6 +107,7 @@ class Prefs(context: Context) {
         private const val KEY_THEME = "theme"
         private const val KEY_LEVEL = "cleanup_level"
         private const val KEY_GLIDE = "swipe_typing"
+        private const val KEY_TOOLS = "tool_keys"
         private const val KEY_AUTOCORRECT = "autocorrect"
         private const val KEY_QUIET = "quiet_background"
         private const val KEY_OLLAMA_URL = "ollama_url"
