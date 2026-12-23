@@ -370,6 +370,9 @@ class LarkImeService : InputMethodService() {
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
+        // Next time it opens on the letters (or the field's number pad), whatever page it was left on.
+        symbols = false
+        padOff = false
         // The keyboard closing (shade pulled down, app switched, rotation) ends the dictation
         // but keeps what was heard. It's delivered to the field it started in, or held if that's gone.
         if (state == State.LISTENING) {
