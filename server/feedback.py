@@ -5,17 +5,24 @@ review page (/admin/, reachable only from the home network and WireGuard; Apache
 lists reports with Approve, Reject and Delete. Approving files a GitHub issue on the public repo,
 without the reporter's email: through the API when a token is in TOKEN_FILE, otherwise by opening GitHub's new-issue form already filled in.
 
+Each new report is also emailed to MAIL_TO, our own mailbox, by our own mail server (over WireGuard),
+with the reporter's address, if they gave one, to reply to.
+
 Nothing here logs a report's text. Standard library only.
 """
 import html
 import json
 import os
 import re
+import smtplib
 import sqlite3
+import ssl
 import threading
 import time
 import urllib.parse
 import urllib.request
+from email.message import EmailMessage
+from email.utils import formatdate, make_msgid
 
 DB_PATH = os.environ.get("LARK_FEEDBACK_DB", "/var/lib/larkboard-cloud/feedback.sqlite")
 GITHUB_REPO = os.environ.get("LARK_GITHUB_REPO", "slackin/LarkBoard")
@@ -31,6 +38,10 @@ def github_token():
     except OSError:
         return ""
 PUBLIC_ORIGIN = os.environ.get("LARK_PUBLIC_ORIGIN", "https://larkboard.slack.pugbot.net")
+
+# Where new reports are announced, and the mail server that takes them (empty: no emails).
+MAIL_TO = os.environ.get("LARK_FEEDBACK_MAIL", "larkboard@halcyon.tel")
+MAIL_SERVER = os.environ.get("LARK_MAIL_SERVER", "10.10.0.4")
 
 KINDS = {"bug": "Bug", "idea": "Idea", "other": "Other"}
 LABELS = {"bug": ["feedback", "bug"], "idea": ["feedback", "enhancement"], "other": ["feedback"]}
@@ -105,7 +116,40 @@ def submit(req):
             (time.strftime("%Y-%m-%d %H:%M"), kind, message, email or None,
              _field(req, "app_version"), _field(req, "android"), _field(req, "device"), _field(req, "engine")))
         db().commit()
+    # The report is safe already; the app doesn't wait for the email.
+    threading.Thread(target=announce, args=(cur.lastrowid,), daemon=True).start()
     return 200, {"ok": True, "id": cur.lastrowid}
+
+
+def announce(id_):
+    """Emails report [id_] to MAIL_TO. A failure is logged, without the text; the report stays in the queue."""
+    r = _row(id_)
+    if r is None or not MAIL_TO or not MAIL_SERVER:
+        return
+    details = "\n".join(f"{name}: {r[key]}" for name, key in
+                        (("LarkBoard", "app_version"), ("Android", "android"), ("Phone", "device"), ("Engine", "engine")) if r[key])
+    m = EmailMessage()
+    # One line, and no control characters: it's what someone typed.
+    first = " ".join("".join(c if c.isprintable() else " " for c in r["message"]).split())
+    m["Subject"] = f"LarkBoard {KINDS[r['kind']].lower()} #{id_}: " + (first if len(first) <= 70 else first[:69].rstrip() + "…")
+    m["From"] = f"LarkBoard feedback <{MAIL_TO}>"
+    m["To"] = MAIL_TO
+    m["Date"] = formatdate(localtime=True)
+    m["Message-ID"] = make_msgid(domain=MAIL_TO.split("@")[1])
+    m["Auto-Submitted"] = "auto-generated"
+    if r["email"]:
+        m["Reply-To"] = r["email"]
+    m.set_content(f"{r['message']}\n\n--\n{details}\n"
+                  + (f"From: {r['email']} (reply to this email to answer them)\n" if r["email"] else "They left no email address.\n")
+                  + f"\nReview it (home network or WireGuard): {PUBLIC_ORIGIN}/admin/\n")
+    try:
+        with smtplib.SMTP(MAIL_SERVER, 25, timeout=20) as s:
+            # Reached by its WireGuard address, which no certificate names; the tunnel vouches for it.
+            s.starttls(context=ssl._create_unverified_context())
+            s.send_message(m)
+        print(time.strftime("%Y-%m-%dT%H:%M:%S ") + f"feedback_mail={id_} result=ok", flush=True)
+    except (OSError, smtplib.SMTPException, ValueError) as e:
+        print(time.strftime("%Y-%m-%dT%H:%M:%S ") + f"feedback_mail={id_} result={type(e).__name__}", flush=True)
 
 
 def _row(id_):

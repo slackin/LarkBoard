@@ -271,7 +271,8 @@ class SettingsActivity : ComponentActivity() {
                                 { LinkRow(R.drawable.ic_keyboard, "Typing", typingSummary()) { page = Page.TYPING } },
                                 { LinkRow(R.drawable.ic_book, "My words", wordsSummary()) { page = Page.WORDS } },
                                 { LinkRow(R.drawable.ic_palette, "Appearance", if (theme == ThemeMode.SYSTEM) "Light or dark, like your phone" else theme.label) { page = Page.APPEARANCE } },
-                                { LinkRow(R.drawable.ic_help, "Help and about", "Feedback, privacy, version") { page = Page.ABOUT } },
+                                { LinkRow(R.drawable.ic_send, "Send feedback", "Report a bug or suggest an idea") { feedbackOpen = true } },
+                                { LinkRow(R.drawable.ic_help, "Help and about", "Help, privacy, version") { page = Page.ABOUT } },
                             )
                         }
                     }
@@ -1149,7 +1150,6 @@ class SettingsActivity : ComponentActivity() {
     private fun AboutCard() {
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(vertical = 8.dp)) {
-                AboutRow(R.drawable.ic_send, "Send feedback", "Report a bug or suggest an idea", external = false) { feedbackOpen = true }
                 AboutRow(R.drawable.ic_help, "Help", "Setting up, engines, problems") { openUrl(SITE + "support/") }
                 AboutRow(R.drawable.ic_shield, "Privacy policy", "What stays on your phone, and what doesn't") { openUrl(SITE + "privacy/") }
                 AboutRow(R.drawable.ic_article, "Terms of use", null) { openUrl(SITE + "terms/") }
@@ -1166,7 +1166,7 @@ class SettingsActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun AboutRow(@DrawableRes icon: Int, title: String, detail: String?, external: Boolean = true, onClick: () -> Unit) {
+    private fun AboutRow(@DrawableRes icon: Int, title: String, detail: String?, onClick: () -> Unit) {
         Row(
             Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -1179,7 +1179,7 @@ class SettingsActivity : ComponentActivity() {
                     Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            if (external) Icon(painterResource(R.drawable.ic_open), "Opens in your browser", tint = MaterialTheme.colorScheme.outline, modifier = Modifier.size(18.dp))
+            Icon(painterResource(R.drawable.ic_open), "Opens in your browser", tint = MaterialTheme.colorScheme.outline, modifier = Modifier.size(18.dp))
         }
     }
 

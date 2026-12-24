@@ -85,11 +85,12 @@ prompt. If the AI step fails, the raw transcript is inserted and the error is sh
 - Backup on the phone (`FallbackRefiner.kt`, `Prefs.localFallback`, off by default): when a remote engine fails or
   exceeds 8 s + 12 ms a letter, Gemma (if downloaded) or Nano does the job, and keeps it for 2 minutes. The switch
   works only while one of those is ready, and that is checked again on each use.
-- In-app feedback (`Feedback.kt`, settings → Help and about → Send feedback): kind, message, optional email, and
+- In-app feedback (`Feedback.kt`, settings → Send feedback): kind, message, optional email, and
   device details shown before sending, POSTed to the gateway's `/v1/feedback` (address also in
   `site/cloud.json`). `server/feedback.py` keeps them in SQLite on the router
   (/var/lib/larkboard-cloud/feedback.sqlite) for review at https://larkboard.slack.pugbot.net/admin/
-  (home network and WireGuard only, Apache `Require ip`). Approve files a public GitHub issue without the
+  (home network and WireGuard only, Apache `Require ip`), and emails each new one to larkboard@halcyon.tel (`announce`,
+  through 10.10.0.4 over WireGuard; that mailbox forwards to Justin's). Reply-To is the reporter, if they gave an email. Approve files a public GitHub issue without the
   email: via the API if /etc/larkboard-cloud/github-token holds a token, else GitHub's prefilled form.
 - Bottom padding (`LarkImeService.padForNavBar`): with gesture navigation Android draws its own hide and
   switch-keyboard buttons over the bottom of the keyboard's window, in a 48dp strip reported as
@@ -155,7 +156,7 @@ prompt. If the AI step fails, the raw transcript is inserted and the error is sh
   `<vocabulary>` block in the cleanup prompt's user message.
 - Settings: `EncryptedSharedPreferences` (`Prefs.kt`), edited in `SettingsActivity`: a short home page of rows (`Page`,
   `LinkRow`) that each show what's set, in red when it needs the user, and open their own page. Keep the home page to
-  these five rows and the Try it box (setup steps show only until done): a new setting goes on a sub-page, as a `SwitchRow`
+  these six rows and the Try it box (setup steps show only until done): a new setting goes on a sub-page, as a `SwitchRow`
   in a `Group`, with one short line of explanation.
 
 ## Build & test
