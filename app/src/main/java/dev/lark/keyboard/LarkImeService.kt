@@ -1373,6 +1373,8 @@ class LarkImeService : InputMethodService() {
         // Never log the word: only how long finding it took.
         android.util.Log.d("LarkIme", "swipe: ${matches.size} choices in ${(android.os.SystemClock.elapsedRealtimeNanos() - started) / 1000} µs")
         if (matches.isEmpty()) return
+        // A word tapped out just before is finished now: fix it as a space would.
+        if (tapped.isNotEmpty() && spacesWords() && needsSpaceBefore(ic)) typeAfterWord(" ")
         if (spacesWords() && needsSpaceBefore(ic)) ic.commitText(" ", 1)
         // Capitals: as Shift says, or by itself where a sentence starts.
         val sentenceStart = shift == Shift.OFF && !autoShiftOff && ic.getCursorCapsMode(currentInputEditorInfo?.inputType ?: 0) != 0
@@ -1518,7 +1520,9 @@ class LarkImeService : InputMethodService() {
         tapped.clear()
         val ic = currentInputConnection
         val auto = autocorrect
-        if (ic == null || auto == null || typed.isEmpty() || !correctsHere() || typed.lowercase() in leaveAlone) { commit(end); return }
+        // "I" is a capital wherever sentences are, autocorrect or not.
+        val lonelyI = typed in I_WORDS && capitalizesHere()
+        if (ic == null || typed.isEmpty() || !(lonelyI || auto != null && correctsHere()) || typed.lowercase() in leaveAlone) { commit(end); return }
         // Only when it's exactly the word just tapped, standing on its own.
         val before = ic.getTextBeforeCursor(typed.length + 3, 0)?.toString().orEmpty()
         val ahead = before.removeSuffix(typed)
@@ -1527,7 +1531,7 @@ class LarkImeService : InputMethodService() {
         ) { commit(end); return }
         val sentenceStart = ahead.isBlank() || ahead.trimEnd().last() in ".!?" || '\n' in ahead
         val started = android.os.SystemClock.elapsedRealtimeNanos()
-        val fixes = auto.fix(typed, ownWords, sentenceStart)
+        val fixes = if (lonelyI) listOf(typed.replaceFirstChar { it.uppercase() }) else auto!!.fix(typed, ownWords, sentenceStart)
         // Never log the word: only how long it took.
         android.util.Log.d("LarkIme", "autocorrect: ${fixes.size} in ${(android.os.SystemClock.elapsedRealtimeNanos() - started) / 1000} µs")
         if (fixes.isEmpty()) { commit(end); return }
@@ -1536,7 +1540,14 @@ class LarkImeService : InputMethodService() {
         commit(fixes[0] + end)
         ic.endBatchEdit()
         swiped = Swiped(fixes[0], listOf(fixes[0], typed) + fixes.drop(1), typed = typed, tail = end)
-        showChoices()
+        if (!lonelyI) showChoices() // too common to announce; backspace still undoes it
+    }
+
+    /** Whether the app wants sentences here to start with capitals. */
+    private fun capitalizesHere(): Boolean {
+        val type = currentInputEditorInfo?.inputType ?: return false
+        val caps = android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS
+        return !passwordField && wordEdit == null && spacesWords() && padHere() == null && type and caps != 0
     }
 
     /** Ordinary text only: not passwords, addresses, names, or fields that ask for no suggestions. */
@@ -1648,6 +1659,7 @@ class LarkImeService : InputMethodService() {
         private const val SETTLE_MS = 300L
         /** What ends a word, besides space, and so has autocorrect look at it. */
         private val ENDS_WORD = setOf(".", ",", "!", "?", ";", ":", ")")
+        private val I_WORDS = setOf("i", "i'm", "i'll", "i've", "i'd")
         private val WARM_UP = listOf("tommorow", "definately", "teh", "peoole", "mornimg", "appoinment")
         /** Two spaces this close together end the sentence. */
         private const val DOUBLE_SPACE_MS = 600L
