@@ -12,9 +12,9 @@ class ServerEnginesTest {
         assertEquals("system", chat.first().first)
         assertFalse("examples left in the system prompt", "Examples:" in chat.first().second)
         assertTrue("the instructions stay", "Make only these changes" in chat.first().second)
-        // Six examples, as user/assistant pairs, then the request.
+        // Eight examples, as user/assistant pairs, then the request.
         val turns = chat.drop(1).dropLast(1)
-        assertEquals(12, turns.size)
+        assertEquals(16, turns.size)
         assertEquals(listOf("user", "assistant"), turns.take(2).map { it.first })
         assertEquals("<text>\num so can we meet at 3 no 4 tomorrow\n</text>", turns[0].second)
         assertEquals("Can we meet at 4 tomorrow?", turns[1].second)
