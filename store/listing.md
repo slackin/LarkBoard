@@ -54,7 +54,7 @@ LEARNS YOUR WORDS
 If it keeps getting a name wrong, select it and tap "Add to dictionary". From then on, LarkBoard spells it your way.
 
 A REAL KEYBOARD TOO
-Swipe or type when you'd rather not talk. Slide over a word's letters to type it, all worked out on your phone. Fast typing doesn't drop letters.
+Swipe or type when you'd rather not talk. Slide over a word's letters to type it. Suggestions finish your words and offer the next one, and typos get fixed, all worked out on your phone. Emoji with search, accents and signs by holding a key, and keys that split on unfolded phones and tablets.
 
 FREE AND OPEN SOURCE
 No ads, no accounts, no tracking. The code is on GitHub under the Apache 2.0 license: https://github.com/slackin/LarkBoard

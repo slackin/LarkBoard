@@ -31,8 +31,10 @@ class Autocorrect(words: List<GlideLexicon.Word>) {
     /**
      * What [typed] should have been, best guess first; empty when it's fine or unclear.
      * [own] are the user's dictionary words; [sentenceStart] says a capital first letter means nothing.
+     * [likely] is how much the words before speak for a word (see [NextWords.bonus]): it chooses among
+     * the words a typo could be, but doesn't make a typo of anything.
      */
-    fun fix(typed: String, own: Collection<String> = emptyList(), sentenceStart: Boolean = false): List<String> {
+    fun fix(typed: String, own: Collection<String> = emptyList(), sentenceStart: Boolean = false, likely: ((String, Int) -> Float)? = null): List<String> {
         if (typed.isEmpty() || typed.length > MAX_LENGTH || typed.any { !(it in 'a'..'z' || it in 'A'..'Z' || it == '\'') }) return emptyList()
         if (own.any { it.equals(typed, ignoreCase = true) }) return emptyList()
         // Capitals inside a word, or starting one mid-sentence, were put there on purpose.
@@ -54,10 +56,31 @@ class Autocorrect(words: List<GlideLexicon.Word>) {
         if (letters.length < 3) return emptyList()
 
         val allowed = when (letters.length) { 3 -> 5.5f; 4 -> 7.5f; in 5..7 -> 11f; else -> 14f }
+        val guesses = guess(letters, own, allowed, UNKNOWN, likely)
+        // Two words about as likely as each other: a guess would be wrong half the time.
+        if (guesses.size > 1 && letters.length <= 4 && guesses[1].second - guesses[0].second < 0.7f) return emptyList()
+        return guesses.take(OFFERED).map { cased(it.first) }
+    }
+
+    /**
+     * The word [typed] was probably meant to be when it's a word itself but the ones before call for a
+     * similar one, as in "a message form you". Only a suggestion: it may well be right as it is.
+     */
+    fun meant(typed: String, likely: (String, Int) -> Float): String? {
+        val lower = typed.lowercase()
+        val word = known[lower]?.firstOrNull() ?: return null
+        if (lower.length !in 2..MAX_LENGTH || lower.any { it !in 'a'..'z' }) return null
+        val asIs = (255 - word.freq) * LOG_STEP - likely(word.text, word.freq)
+        return guess(lower, emptyList(), 5.5f, Float.MAX_VALUE, likely).firstOrNull { it.first.lowercase() != lower }
+            ?.takeIf { it.second < asIs - 1f }?.first
+    }
+
+    /** The words [letters] could be a slip for, with how unlikely each is (slip, rarity, and what comes before), likeliest first. */
+    private fun guess(letters: String, own: Collection<String>, allowed: Float, unknown: Float, likely: ((String, Int) -> Float)?): List<Pair<String, Float>> {
         val row = Array(3) { FloatArray(MAX_LENGTH + 3) }
         val best = ArrayList<Pair<String, Float>>()
         fun consider(word: String, wordLetters: String, rarity: Float) {
-            val worst = if (best.size < GUESSES) UNKNOWN else best.last().second
+            val worst = if (best.size < GUESSES) unknown else best.last().second
             if (rarity >= worst) return
             val slip = slip(letters, wordLetters, min(allowed, worst - rarity), row)
             if (slip > allowed || slip + rarity >= worst || best.any { it.first.equals(word, ignoreCase = true) }) return
@@ -69,16 +92,15 @@ class Autocorrect(words: List<GlideLexicon.Word>) {
             val l = w.lowercase().filter { it != '\'' }
             if (l.all { it in 'a'..'z' } && abs(l.length - letters.length) <= 1) consider(w, l, OWN_RARITY)
         }
-        for (n in (letters.length - 1).coerceAtLeast(2)..(letters.length + 1)) for (e in byLength[n]) {
+        for (n in (letters.length - 1).coerceIn(2, MAX_LENGTH + 1)..(letters.length + 1)) for (e in byLength[n]) {
             if (!e.word.offensive) consider(e.word.text, e.letters, (255 - e.word.freq) * LOG_STEP)
         }
-        // Two words about as likely as each other: a guess would be wrong half the time.
-        if (best.size > 1 && letters.length <= 4 && best[1].second - best[0].second < 0.7f) return emptyList()
-        return best.map { cased(it.first) }
+        if (likely == null) return best
+        return best.map { (word, cost) -> word to cost - CONTEXT_SAYS * likely(word, known[word.lowercase()]?.firstOrNull()?.freq ?: OWN_FREQ) }.sortedBy { it.second }
     }
 
     /** How unlikely it is to type [t] for [w]: the cheapest way there in slips, or over [limit]. */
-    private fun slip(t: String, w: String, limit: Float, rows: Array<FloatArray>): Float {
+    internal fun slip(t: String, w: String, limit: Float, rows: Array<FloatArray> = Array(3) { FloatArray(MAX_LENGTH + 3) }): Float {
         var before = rows[0]; var last = rows[1]; var now = rows[2]
         last[0] = 0f
         for (j in 1..w.length) last[j] = last[j - 1] + missing(w, j - 1)
@@ -116,7 +138,12 @@ class Autocorrect(words: List<GlideLexicon.Word>) {
 
     companion object {
         private const val MAX_LENGTH = 24
-        private const val GUESSES = 3
+        /** How many words are weighed against what comes before, and how many are offered. */
+        private const val GUESSES = 6
+        private const val OFFERED = 3
+        /** What the words before are worth next to the slip itself. */
+        private const val CONTEXT_SAYS = 0.7f
+        private const val OWN_FREQ = 150
         private const val LOG_STEP = 0.1398f
         /** Slip and rarity together must come in under this: how unlikely a word we don't know is on purpose. */
         private const val UNKNOWN = 28.5f

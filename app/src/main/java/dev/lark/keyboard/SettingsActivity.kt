@@ -308,8 +308,10 @@ class SettingsActivity : ComponentActivity() {
                 item { SectionTitle("Dictation") }
                 item { QuietBackgroundCard() }
                 item { SectionTitle("Typing") }
+                item { SuggestionsCard() }
                 item { AutocorrectCard() }
                 item { SwipeTypingCard() }
+                item { SplitCard() }
                 item { ToolKeysCard() }
                 item { SectionTitle("Appearance") }
                 item { AppearanceCard() }
@@ -484,6 +486,21 @@ class SettingsActivity : ComponentActivity() {
             "English; works entirely on your phone.",
         prefs.autocorrect,
     ) { prefs.autocorrect = it }
+
+    @Composable
+    private fun SuggestionsCard() = SwitchCard(
+        "Suggestions",
+        "Shows words above the keys as you type, and what could come next. Tap ✦ beside them for Grammar, Pro and the styles. " +
+            "English; works entirely on your phone, and doesn't learn or keep what you type.",
+        prefs.suggestions,
+    ) { prefs.suggestions = it }
+
+    @Composable
+    private fun SplitCard() = SwitchCard(
+        "Split keys on wide screens",
+        "On an unfolded phone, a tablet or a phone held sideways, puts half of the keys at each side, in reach of your thumbs.",
+        prefs.splitWide,
+    ) { prefs.splitWide = it }
 
     @Composable
     private fun SwipeTypingCard() = SwitchCard(

@@ -1,0 +1,4 @@
+emoji.txt, the emoji with their order, names and keywords, is made with tools/make_emoji.py from Unicode's
+emoji-test.txt and CLDR annotations.
+
+Copyright © 1991-2025 Unicode, Inc. Licensed under the Unicode License V3: https://www.unicode.org/license.txt

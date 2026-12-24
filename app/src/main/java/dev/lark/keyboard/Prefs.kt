@@ -97,6 +97,16 @@ class Prefs(context: Context) {
         get() = prefs.getBoolean(KEY_GLIDE, true)
         set(value) = prefs.edit().putBoolean(KEY_GLIDE, value).apply()
 
+    /** Words offered above the keys while typing. */
+    var suggestions: Boolean
+        get() = prefs.getBoolean(KEY_SUGGEST, true)
+        set(value) = prefs.edit().putBoolean(KEY_SUGGEST, value).apply()
+
+    /** On a wide screen (unfolded, sideways, a tablet), half of the keys at each edge. */
+    var splitWide: Boolean
+        get() = prefs.getBoolean(KEY_SPLIT, true)
+        set(value) = prefs.edit().putBoolean(KEY_SPLIT, value).apply()
+
     /** Light or dark for the keyboard and this app; SYSTEM follows the phone. */
     var theme: ThemeMode
         get() = prefs.getString(KEY_THEME, null)?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() }
@@ -115,6 +125,8 @@ class Prefs(context: Context) {
         private const val KEY_FALLBACK = "local_fallback"
         private const val KEY_TOOLS = "tool_keys"
         private const val KEY_AUTOCORRECT = "autocorrect"
+        private const val KEY_SUGGEST = "suggestions"
+        private const val KEY_SPLIT = "split_wide"
         private const val KEY_QUIET = "quiet_background"
         private const val KEY_OLLAMA_URL = "ollama_url"
         private const val KEY_OLLAMA_MODEL = "ollama_model"

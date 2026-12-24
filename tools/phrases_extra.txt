@@ -1,0 +1,180 @@
+# Everyday texting phrases the source sentences have too few of. One a line; "\" is where a sentence starts.
+\ on my way
+\ i'm on my way
+\ i'm on my way home
+i'm almost there
+\ be there soon
+\ be there in a few
+\ be there in a minute
+\ be right there
+\ be right back
+\ running late
+\ i'm running late
+\ i'm running a few minutes late
+\ sounds good
+\ that sounds good
+\ sounds good to me
+\ sounds like a plan
+\ sounds great
+\ looks good
+\ looks good to me
+\ let me know
+\ let me know if you need anything
+\ let me know when you're ready
+\ let me know when you get there
+\ let me know when you get home
+\ let me know what you think
+\ let me know if you have any questions
+\ let me check
+\ let me call you back
+\ see you soon
+\ see you then
+\ see you there
+\ see you tomorrow
+\ see you later
+\ see you tonight
+\ talk to you later
+\ talk to you soon
+\ talk to you tomorrow
+\ have a good day
+\ have a great day
+\ have a good night
+\ have a great weekend
+\ have a good one
+\ good morning
+\ good night
+\ good luck
+\ happy birthday
+\ happy new year
+\ merry christmas
+\ no problem
+\ no worries
+\ no rush
+\ you're welcome
+\ thank you
+\ thank you so much
+\ thank you very much
+\ thank you for your help
+\ thanks for letting me know
+\ thanks for the update
+\ thanks for your help
+\ thanks again
+\ thanks so much
+\ i love you
+\ i love you too
+\ i miss you
+\ miss you too
+\ love you too
+\ i'll be there
+\ i'll be there soon
+\ i'll be home soon
+\ i'll let you know
+\ i'll call you later
+\ i'll call you back
+\ i'll text you
+\ i'll check
+\ i'll take care of it
+\ i'm good
+\ i'm so sorry
+\ i'm at work
+\ i'm at home
+\ i'm at the store
+\ i'm here
+\ i'm outside
+\ i can't wait
+\ i can't wait to see you
+\ i don't know
+\ i don't think so
+\ i hope you feel better
+\ i hope so
+\ i was wondering if you
+\ i just wanted to let you know
+\ i just wanted to check in
+\ just wanted to say hi
+\ just checking in
+\ just got home
+\ just left
+\ just let me know
+\ just a heads up
+\ just in case
+\ just a second
+\ are you home
+\ are you free tomorrow
+\ are you free tonight
+\ are you there
+\ are you coming
+\ are you okay
+\ are you ready
+\ are we still on for tomorrow
+\ can you call me
+\ can you call me when you get a chance
+\ can you pick up
+\ can you send me the
+\ can i call you
+\ can i call you later
+\ could you please
+\ do you want to
+\ do you need anything
+\ do you need anything from the store
+\ did you get my message
+\ did you get it
+\ how are you
+\ how are you doing
+\ how's it going
+\ how was your day
+\ how about tomorrow
+\ how much is it
+\ what time
+\ what time works for you
+\ what are you doing
+\ what are you up to
+\ what do you think
+\ what do you want for dinner
+\ what's up
+\ what's going on
+\ where are you
+\ when are you coming
+\ when you get a chance
+\ hope you're doing well
+\ hope this helps
+\ hey are you
+\ hey how are you
+\ hey what's up
+\ hi how are you
+\ yes please
+\ yes i can
+\ yeah that works
+\ that works for me
+\ that works
+\ that would be great
+\ that's great
+\ that's fine
+\ that's awesome
+\ of course
+\ all good
+\ me too
+\ not sure yet
+\ not yet
+\ no thank you
+\ okay thank you
+\ ok thanks
+\ ok sounds good
+\ got it
+\ got it thanks
+\ please let me know
+\ please call me
+\ give me a call
+\ give me a minute
+\ pick you up
+\ call me when you can
+\ call me when you get this
+\ as soon as possible
+\ as soon as i can
+\ at the end of the day
+\ feel free to
+\ feel better soon
+\ take your time
+\ take care
+\ congratulations
+\ looking forward to it
+\ looking forward to seeing you

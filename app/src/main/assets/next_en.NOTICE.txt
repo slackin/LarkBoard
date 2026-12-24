@@ -1,0 +1,10 @@
+next_en.bin, which words tend to follow which, holds counts made with tools/make_nextwords.py from:
+
+- English sentences from Tatoeba, https://tatoeba.org, by its contributors, licensed CC BY 2.0 FR
+  (https://creativecommons.org/licenses/by/2.0/fr/).
+- Taskmaster-1, https://github.com/google-research-datasets/Taskmaster, by Bill Byrne, Karthik
+  Krishnamoorthi, Chinnadhurai Sankar, Arvind Neelakantan, Amit Dubey, Kyu-Young Kim and Andy
+  Cedilnik of Google LLC, licensed CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+
+Changed: only counts of word pairs and triples are kept, without names, and a list of everyday phrases
+of our own was added. The sources' authors don't endorse LarkBoard.

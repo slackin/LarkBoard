@@ -132,6 +132,22 @@ prompt. If the AI step fails, the raw transcript is inserted and the error is sh
   with `tools/fit_glide.py` on the public FUTO swipe dataset (MIT, not in the repo; see
   `GlideAccuracyTest`): on held-out real swipes the first guess is right ~88-90%, top four ~96%. Speed on
   a phone: `DebugRefineReceiver --es text x --ez glide true`.
+- Suggestions (`Suggest.kt`, `Prefs.suggestions`, on by default): `NextWords` holds which words follow which (word
+  pairs and triples, `assets/next_en.bin`, built by `tools/make_nextwords.py` from Tatoeba, Taskmaster-1 and
+  `tools/phrases_extra.txt`; credits in `next_en.NOTICE.txt`). `Suggester` finishes the word being typed, shows what
+  autocorrect will do (colored; the typed word in quotes keeps it), and offers the next word. The same counts rank
+  swiped words ("me too" / "want to") and typo fixes. A real word is never replaced, only suggested over ("form" →
+  "from"). While `typing`, the strip shows these; the ✦ button there brings Grammar / Pro / styles, and a dictation
+  shows them by itself. Works off the main thread (`refreshSuggestions`). Learns and stores nothing.
+- Emoji (`EmojiPanel.kt`): a page in place of the keys, from `assets/emoji.txt` (`tools/make_emoji.py`, Unicode data),
+  less what the phone can't draw. Search types into the strip (`emojiSearch`, like `wordEdit`; both are `spelling`).
+  The last ones used and the skin tone are kept on the phone (`EmojiMemory`), not from incognito fields.
+- Holding a key (`Key.alternates`, `ALTERNATES`): the sign in its corner, then accents, in a row above the key that can
+  reach over the strip (so the root doesn't clip its children). Holding the globe opens the keyboard picker.
+- Wide and low screens (`wide` ≥ 600 dp, `low` < 480 dp high, set in `onCreateInputView`, which Android calls again on
+  every rotation or unfolding): split keys (`Prefs.splitWide`, on by default, `Row.left`), number pads kept narrow,
+  shorter keys sideways, and never Android's full-screen text box. Emulate a Fold with `adb shell wm size 1856x2160`
+  + `wm density 420` (then `reset` both); force-stopping LarkBoard makes Android switch to another keyboard.
 - Personal dictionary (`Dictionary.kt`): words spelled the user's way plus the mishearings
   seen for each. Added by selecting text in any field and tapping "Add to dictionary" on the
   keyboard (the keys then type into the word, not the field), or in settings. Used three ways:

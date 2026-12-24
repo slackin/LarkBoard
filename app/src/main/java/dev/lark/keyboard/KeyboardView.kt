@@ -25,8 +25,11 @@ import androidx.annotation.DrawableRes
  * - With [onGlide] set, a finger that sets off from one letter and clearly travels to others is
  *   swiping a word: its whole path is reported on lifting, and no key types. A tap that slid a
  *   little is still a tap.
+ * - Holding a key with [Key.alternates] shows them in a row above it; slide to one and lift.
+ * - With [split] set, wide keyboards put half of each row at each edge, in reach of the thumbs. The
+ *   space between belongs to the nearest key too.
  */
-class KeyboardView(context: Context, private val palette: KeyboardPalette) : View(context) {
+class KeyboardView(context: Context, private val palette: KeyboardPalette, rowDp: Int = 54, private val split: Boolean = false) : View(context) {
 
     class Key(
         val label: String? = null,
@@ -45,16 +48,29 @@ class KeyboardView(context: Context, private val palette: KeyboardPalette) : Vie
         val sub: String? = null,
         /** A number pad's digit: larger. */
         val big: Boolean = false,
+        /** What holding the key offers, the likeliest first; [onAlternate] gets the one picked. */
+        val alternates: List<String> = emptyList(),
+        val onAlternate: ((String) -> Unit)? = null,
+        /** Drawn small in the key's corner: what holding it types. */
+        val hint: String? = null,
+        /** Holding the key does this instead of pressing it. */
+        val onHold: (() -> Unit)? = null,
         val onPress: () -> Unit,
     )
 
     /** A row of keys; [indentStart]/[indentEnd] are empty space, in key widths, that still belongs to the nearest key. */
-    class Row(val keys: List<Key>, val indentStart: Float = 0f, val indentEnd: Float = 0f)
+    class Row(
+        val keys: List<Key>, val indentStart: Float = 0f, val indentEnd: Float = 0f,
+        /** When the keyboard is split: how many of the keys go left. 0 keeps the row whole. */
+        val left: Int = 0,
+        /** Not stretched over a wide screen, but kept together in the middle (number pads). */
+        val compact: Boolean = false,
+    )
 
     private val dp = resources.displayMetrics.density
-    private val rowHeight = 54 * dp
+    private val rowHeight = rowDp * dp
     private val gapX = 3 * dp
-    private val gapY = 4 * dp
+    private val gapY = (if (rowDp < 48) 2.5f else 4f) * dp
     private val radius = 10 * dp
 
     /** Swipe typing: gets a finished swipe's path and the letters' places, in key widths. Null turns it off. */
@@ -82,10 +98,17 @@ class KeyboardView(context: Context, private val palette: KeyboardPalette) : Vie
     private fun layoutCells() {
         val width = (this.width - paddingLeft - paddingRight).toFloat()
         cells = rows.mapIndexed { r, row ->
-            val unit = width / (row.keys.sumOf { it.weight.toDouble() }.toFloat() + row.indentStart + row.indentEnd)
-            var x = paddingLeft + row.indentStart * unit
+            val halves = split && row.left > 0
+            val wide = if (row.compact) minOf(width, COMPACT_WIDTH * dp) else width
+            // Split keys are the size they are on a phone, and leave some space between the halves.
+            val unit = if (halves) minOf(width / 10, SPLIT_KEY * dp, (width - SPLIT_GAP * dp) / 11)
+            else wide / (row.keys.sumOf { it.weight.toDouble() }.toFloat() + row.indentStart + row.indentEnd)
+            var x = paddingLeft + (width - wide) / 2 + row.indentStart * unit
             val top = paddingTop + r * rowHeight
-            row.keys.map { key -> RectF(x, top, x + key.weight * unit, top + rowHeight).also { x = it.right } }
+            row.keys.mapIndexed { k, key ->
+                if (halves && k == row.left) x = paddingLeft + width - unit * (row.keys.drop(k).sumOf { it.weight.toDouble() }.toFloat() + row.indentEnd)
+                RectF(x, top, x + key.weight * unit, top + rowHeight).also { x = it.right }
+            }
         }
     }
 
@@ -113,6 +136,12 @@ class KeyboardView(context: Context, private val palette: KeyboardPalette) : Vie
         /** Where the finger has been, in pixels, while it may be (or is) swiping a word. */
         var path: Path? = null
         var gliding = false
+        /** The row of alternates showing above the key, and the one under the finger (-1: none, slid away). */
+        var popup: RectF? = null
+        var picked = 0
+        /** The first alternate is the rightmost. */
+        var fromRight = false
+        val alternates = key.alternates.take(MAX_ALTERNATES)
     }
     private class Path {
         val x = ArrayList<Float>()
@@ -129,6 +158,39 @@ class KeyboardView(context: Context, private val palette: KeyboardPalette) : Vie
             repeating?.onPress() ?: return
             handler.postDelayed(this, REPEAT_EVERY_MS)
         }
+    }
+
+    /** The latest key touched, until it has been held long enough to offer its alternates. */
+    private var holding: Touch? = null
+    private val holdUp = Runnable {
+        val touch = holding ?: return@Runnable
+        holding = null
+        if (touch.typed || touch.gliding) return@Runnable
+        performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        if (touch.alternates.isNotEmpty()) openPopup(touch)
+        else { touch.typed = true; release(touch.key); touch.key.onHold?.invoke() }
+    }
+
+    /** Puts the alternates over the key, the first right above the finger, the rest towards the middle of the screen. */
+    private fun openPopup(touch: Touch) {
+        val cell = rows.indices.firstNotNullOfOrNull { r -> cells[r].getOrNull(rows[r].keys.indexOf(touch.key)) } ?: return
+        val w = popupCell(touch)
+        val total = w * touch.alternates.size
+        touch.fromRight = cell.centerX() > width / 2f && touch.alternates.size > 1
+        val left = (if (touch.fromRight) cell.centerX() + w / 2 - total else cell.centerX() - w / 2).coerceIn(gapX, maxOf(gapX, width - gapX - total))
+        touch.popup = RectF(left, cell.top - rowHeight, left + total, cell.top)
+        touch.picked = 0
+        invalidate()
+    }
+
+    private fun popupCell(touch: Touch) = minOf(maxOf(keyWidth(), 34 * dp).coerceAtMost(48 * dp), (width - 2 * gapX) / touch.alternates.size)
+
+    /** Which alternate a finger at ([x], [y]) is on: only sideways counts, until it goes well below the key. */
+    private fun pickAt(touch: Touch, x: Float, y: Float): Int {
+        val popup = touch.popup ?: return -1
+        if (y > popup.bottom + 2 * rowHeight) return -1
+        val i = ((x - popup.left) / popupCell(touch)).toInt().coerceIn(0, touch.alternates.size - 1)
+        return if (touch.fromRight) touch.alternates.size - 1 - i else i
     }
 
     /** Keys to draw pressed: held now, or just released (so a quick tap still shows). */
@@ -155,6 +217,9 @@ class KeyboardView(context: Context, private val palette: KeyboardPalette) : Vie
                     handler.removeCallbacks(repeater)
                     handler.postDelayed(repeater, REPEAT_AFTER_MS)
                 }
+                handler.removeCallbacks(holdUp)
+                holding = touch.takeIf { key.alternates.isNotEmpty() || key.onHold != null }
+                if (holding != null) handler.postDelayed(holdUp, HOLD_MS)
                 invalidate()
             }
             MotionEvent.ACTION_MOVE -> for (i in 0 until e.pointerCount) follow(e, i)
@@ -163,12 +228,14 @@ class KeyboardView(context: Context, private val palette: KeyboardPalette) : Vie
                 val touch = touches.remove(e.getPointerId(e.actionIndex)) ?: return true
                 if (touch.key.repeats) stopRepeating()
                 else if (!touch.typed) finish(touch)
+                if (holding === touch) holding = null
                 if (touch.gliding) invalidate() else release(touch.key)
             }
             MotionEvent.ACTION_CANCEL -> {
                 // The system took the gesture (e.g. a system swipe): type nothing that wasn't already.
                 touches.values.forEach { release(it.key) }
                 touches.clear()
+                holding = null
                 stopRepeating()
             }
         }
@@ -178,6 +245,11 @@ class KeyboardView(context: Context, private val palette: KeyboardPalette) : Vie
     /** Adds finger [i]'s latest movement to its path, and decides whether it's swiping a word. */
     private fun follow(e: MotionEvent, i: Int) {
         val touch = touches[e.getPointerId(i)] ?: return
+        if (touch.popup != null) {
+            val picked = pickAt(touch, e.getX(i), e.getY(i))
+            if (picked != touch.picked) { touch.picked = picked; invalidate() }
+            return
+        }
         val path = touch.path ?: return
         if (touch.typed) return
         for (h in 0 until e.historySize) path.add(e.getHistoricalX(i, h), e.getHistoricalY(i, h), e.getHistoricalEventTime(h))
@@ -188,6 +260,7 @@ class KeyboardView(context: Context, private val palette: KeyboardPalette) : Vie
             val far = (if (e.eventTime - lastTapped < TYPING_MS) GLIDE_FAR_TYPING else GLIDE_FAR) * keyWidth()
             if (kotlin.math.hypot(path.x.last() - path.x[0], path.y.last() - path.y[0]) < far || keyAt(path.x.last(), path.y.last()) === touch.key) return
             touch.gliding = true
+            if (holding === touch) holding = null
             lit.remove(touch.key)
         }
         invalidate()
@@ -195,6 +268,12 @@ class KeyboardView(context: Context, private val palette: KeyboardPalette) : Vie
 
     /** A finger is done: type its key, or report the word it swiped. */
     private fun finish(touch: Touch) {
+        if (touch.popup != null) {
+            touch.popup = null
+            invalidate()
+            touch.alternates.getOrNull(touch.picked)?.let { touch.key.onAlternate?.invoke(it) }
+            return
+        }
         val path = touch.path
         val glide = onGlide
         if (!touch.gliding || path == null || glide == null) {
@@ -229,6 +308,7 @@ class KeyboardView(context: Context, private val palette: KeyboardPalette) : Vie
 
     override fun onDetachedFromWindow() {
         stopRepeating()
+        holding = null
         touches.clear()
         super.onDetachedFromWindow()
     }
@@ -283,10 +363,16 @@ class KeyboardView(context: Context, private val palette: KeyboardPalette) : Vie
                     icon.draw(canvas)
                 } else if (key.label != null) {
                     text.color = key.foreground
-                    text.textSize = sp(if (key.small) 14f else if (key.big) 25f else 21f)
+                    text.textSize = minOf(sp(if (key.small) 14f else if (key.big) 25f else 21f), rowHeight * 0.5f)
                     text.typeface = if (key.small) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
                     val baseline = shape.centerY() - (text.descent() + text.ascent()) / 2 - if (key.sub != null) 6 * dp else 0f
                     canvas.drawText(key.label, shape.centerX(), baseline, text)
+                    if (key.hint != null) {
+                        text.textSize = minOf(sp(10.5f), rowHeight * 0.24f)
+                        text.typeface = Typeface.DEFAULT
+                        text.color = palette.textDim
+                        canvas.drawText(key.hint, shape.right - 8 * dp, shape.top + 2.5f * dp - text.ascent(), text)
+                    }
                     if (!key.sub.isNullOrEmpty()) {
                         text.textSize = sp(10.5f)
                         text.typeface = Typeface.DEFAULT_BOLD
@@ -297,10 +383,39 @@ class KeyboardView(context: Context, private val palette: KeyboardPalette) : Vie
                 }
             }
         }
-        touches.values.forEach { t -> if (t.gliding && !t.typed) t.path?.let { drawTrail(canvas, it, now) } }
+        touches.values.forEach { t ->
+            if (t.gliding && !t.typed) t.path?.let { drawTrail(canvas, it, now) }
+            if (!t.typed) t.popup?.let { drawPopup(canvas, t, it) }
+        }
+    }
+
+    /** The alternates. For the top row this is over the strip, outside this view: its parent mustn't clip it. */
+    private fun drawPopup(canvas: Canvas, touch: Touch, popup: RectF) {
+        fill.color = palette.keySpecial
+        fill.setShadowLayer(6 * dp, 0f, 2 * dp, 0x55000000)
+        canvas.drawRoundRect(popup, radius, radius, fill)
+        fill.clearShadowLayer()
+        val w = popupCell(touch)
+        touch.alternates.forEachIndexed { i, s ->
+            val left = popup.left + w * if (touch.fromRight) touch.alternates.size - 1 - i else i
+            shape.set(left + 2 * dp, popup.top + 3 * dp, left + w - 2 * dp, popup.bottom - 3 * dp)
+            val on = i == touch.picked
+            if (on) { fill.color = palette.accent; canvas.drawRoundRect(shape, radius, radius, fill) }
+            text.color = if (on) palette.onAccent else palette.text
+            text.textSize = minOf(sp(21f), rowHeight * 0.5f)
+            text.typeface = Typeface.DEFAULT
+            canvas.drawText(s, shape.centerX(), shape.centerY() - (text.descent() + text.ascent()) / 2, text)
+        }
     }
 
     companion object {
+        /** How long a key is held before it offers its alternates. */
+        private const val HOLD_MS = 350L
+        private const val MAX_ALTERNATES = 9
+        /** Widths in dp: a number pad at its widest, a key of a split keyboard, and the least space between its halves. */
+        private const val COMPACT_WIDTH = 440
+        private const val SPLIT_KEY = 56
+        private const val SPLIT_GAP = 40
         private const val REPEAT_AFTER_MS = 400L
         private const val REPEAT_EVERY_MS = 60L
         private const val PRESS_FLASH_MS = 80L
