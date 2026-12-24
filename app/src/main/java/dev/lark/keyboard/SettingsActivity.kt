@@ -45,6 +45,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -58,7 +59,6 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -70,8 +70,8 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -85,7 +85,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -105,9 +104,12 @@ private const val SITE = "https://halcyon.tel/larkboard/"
 private const val SOURCE_URL = "https://github.com/slackin/LarkBoard"
 private const val CONSOLE_URL = "https://console.anthropic.com/settings/keys"
 
-/** The engine cards' order on the settings screen, and the list position of the first one. */
-private val ORDER = listOf(Engine.CLOUD, Engine.GEMMA, Engine.NANO, Engine.CLAUDE)
-private const val ENGINE_ITEM = 5
+/** The settings' pages, and where Back goes from each. */
+private enum class Page(val title: String, val parent: Page? = null) {
+    HOME("LarkBoard"),
+    DICTATION("Dictation", HOME), ENGINE("AI engine", DICTATION), ADVANCED("Advanced engines", ENGINE), STYLES("Fun styles", DICTATION),
+    TYPING("Typing", HOME), WORDS("My words", HOME), APPEARANCE("Appearance", HOME), ABOUT("Help and about", HOME),
+}
 
 /** Setup and settings, in Material 3 with the phone's own colors. */
 class SettingsActivity : ComponentActivity() {
@@ -132,8 +134,6 @@ class SettingsActivity : ComponentActivity() {
     private var gemmaProgress by mutableStateOf<Pair<Long, Long>?>(null)
     private var words by mutableStateOf<List<Dictionary.Entry>>(emptyList())
     private var theme by mutableStateOf(ThemeMode.SYSTEM)
-    /** Claude and the user's own servers are shown with this on, or while one of them is selected. */
-    private var showAdvanced by mutableStateOf(false)
     /** The fun styles the keyboard offers, picked on their own page. */
     private var funStyles by mutableStateOf<Set<Style>>(emptySet())
     /** The Send feedback dialog. */
@@ -159,7 +159,6 @@ class SettingsActivity : ComponentActivity() {
         refineEnabled = prefs.refineEnabled
         funStyles = prefs.funStyles
         theme = prefs.theme
-        showAdvanced = prefs.showAdvanced
         choosingEngine = !prefs.engineChosen
         setContent {
             val dark = theme.isDark(isSystemInDarkTheme())
@@ -232,10 +231,11 @@ class SettingsActivity : ComponentActivity() {
 
     // ---- UI -------------------------------------------------------------------------
 
-    @OptIn(ExperimentalMaterial3Api::class)
+    /** A short home page of rows, each showing what's set and opening its own page. */
     @Composable
     private fun SettingsScreen() {
-        val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+        var page by rememberSaveable { mutableStateOf(Page.HOME) }
+        val states = rememberSaveableStateHolder() // where each page was scrolled to
         // While a Gemma download runs, poll its progress.
         LaunchedEffect(gemmaProgress != null) {
             while (gemmaProgress != null) {
@@ -243,13 +243,6 @@ class SettingsActivity : ComponentActivity() {
                 gemmaProgress = gemma.progress()
                 gemmaReady = gemma.isReady
             }
-        }
-        val list = rememberLazyListState()
-        val scope = rememberCoroutineScope()
-        var stylesOpen by rememberSaveable { mutableStateOf(false) }
-        if (stylesOpen) {
-            FunStylesPage { stylesOpen = false }
-            return
         }
         if (feedbackOpen) FeedbackDialog { feedbackOpen = false }
         if (choosingEngine) {
@@ -263,107 +256,171 @@ class SettingsActivity : ComponentActivity() {
                     Engine.NANO -> if (nanoStatus == FeatureStatus.DOWNLOADABLE) downloadNano()
                     else -> Unit
                 }
-                // Show the chosen engine's card: its download, or Claude's key field.
-                scope.launch { list.animateScrollToItem(ENGINE_ITEM + ORDER.indexOf(choice)) }
             }
         }
+        BackHandler(enabled = page != Page.HOME) { page = page.parent ?: Page.HOME }
+        states.SaveableStateProvider(page.name) {
+            PageFrame(page, back = { page = page.parent ?: Page.HOME }) {
+                when (page) {
+                    Page.HOME -> {
+                        if (!(micGranted && imeEnabled && imeSelected)) item { SetupCard() }
+                        item { TryItCard() }
+                        item {
+                            Group(
+                                { LinkRow(R.drawable.ic_mic, "Dictation", dictationSummary(), alert = needsUser()) { page = Page.DICTATION } },
+                                { LinkRow(R.drawable.ic_keyboard, "Typing", typingSummary()) { page = Page.TYPING } },
+                                { LinkRow(R.drawable.ic_book, "My words", wordsSummary()) { page = Page.WORDS } },
+                                { LinkRow(R.drawable.ic_palette, "Appearance", if (theme == ThemeMode.SYSTEM) "Light or dark, like your phone" else theme.label) { page = Page.APPEARANCE } },
+                                { LinkRow(R.drawable.ic_help, "Help and about", "Feedback, privacy, version") { page = Page.ABOUT } },
+                            )
+                        }
+                    }
+                    Page.DICTATION -> {
+                        item { CleanupCard() }
+                        if (refineEnabled) item {
+                            Group(
+                                { LinkRow(R.drawable.ic_phone_ai, "AI engine", engineProblem() ?: engine.label.removeSuffix(" (cloud)"), alert = needsUser()) { page = Page.ENGINE } },
+                                { LinkRow(R.drawable.ic_emoji, "Fun styles", stylesSummary()) { page = Page.STYLES } },
+                            )
+                        }
+                        item { Group({ QuietBackgroundRow() }) }
+                    }
+                    Page.ENGINE -> {
+                        item { Intro("The AI that cleans up what you say.") }
+                        item { CloudCard() }
+                        item { GemmaCard() }
+                        item { NanoCard() }
+                        item {
+                            Group({
+                                LinkRow(R.drawable.ic_server, "Advanced engines",
+                                    if (engine.isAdvanced) "Using ${engine.label.removeSuffix(" (cloud)")}" else "Claude, or your own server") { page = Page.ADVANCED }
+                            })
+                        }
+                        if (engine.isRemote) item { Group({ FallbackRow() }) }
+                    }
+                    Page.ADVANCED -> {
+                        item { ClaudeCard() }
+                        item { OllamaCard() }
+                        item { OpenAiCard() }
+                    }
+                    Page.STYLES -> item { FunStyles() }
+                    Page.TYPING -> item { TypingSwitches() }
+                    Page.WORDS -> item { DictionaryCard() }
+                    Page.APPEARANCE -> {
+                        item { AppearanceCard() }
+                        item {
+                            Group({
+                                SwitchRow("Split keys on wide screens", "For your thumbs, on an unfolded phone, a tablet or a phone held sideways.", prefs.splitWide) { prefs.splitWide = it }
+                            })
+                        }
+                    }
+                    Page.ABOUT -> item { AboutCard() }
+                }
+            }
+        }
+    }
+
+    /** One page: its title, the way back, and its cards. */
+    @OptIn(ExperimentalMaterial3Api::class)
+    @Composable
+    private fun PageFrame(page: Page, back: () -> Unit, content: LazyListScope.() -> Unit) {
         Scaffold(
-            modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
             topBar = {
-                LargeTopAppBar(
-                    title = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Image(painterResource(R.drawable.ic_logo), null, Modifier.size(40.dp))
-                            Spacer(Modifier.width(12.dp))
-                            Text("LarkBoard")
+                TopAppBar(
+                    title = { Text(page.title) },
+                    navigationIcon = {
+                        if (page.parent != null) IconButton(onClick = back) { Icon(painterResource(R.drawable.ic_back), "Back") }
+                        else Image(painterResource(R.drawable.ic_logo), null, Modifier.padding(horizontal = 12.dp).size(36.dp))
+                    },
+                    actions = {
+                        if (page == Page.STYLES) {
+                            val all = funStyles.size == Style.dialects.size
+                            TextButton(onClick = { saveStyles(if (all) emptySet() else Style.dialects.toSet()) }) { Text(if (all) "None" else "All") }
                         }
                     },
-                    scrollBehavior = scrollBehavior,
                 )
             },
         ) { padding ->
             LazyColumn(
-                state = list,
+                state = rememberLazyListState(),
                 contentPadding = PaddingValues(
-                    start = 16.dp, end = 16.dp,
-                    top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 24.dp,
+                    start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 4.dp, bottom = padding.calculateBottomPadding() + 24.dp,
                 ),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                item {
-                    Text(
-                        "Say it, and LarkBoard types it: punctuation added, fillers taken out, your words kept. " +
-                            "Then pick Grammar, Pro or a fun style.",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 4.dp),
-                    )
-                }
-                item { SetupCard() }
-                item { TryItCard() }
-                item { SectionTitle("Cleanup") }
-                item { CleanupSwitchCard { stylesOpen = true } }
-                // ORDER, starting at item ENGINE_ITEM.
-                item { CloudCard() }
-                item { GemmaCard() }
-                item { NanoCard() }
-                if (engine.isRemote) item { FallbackCard() }
-                item { AdvancedSwitchCard() }
-                if (showAdvanced || engine.isAdvanced) {
-                    item { ClaudeCard() }
-                    item { OllamaCard() }
-                    item { OpenAiCard() }
-                }
-                item { SectionTitle("Personal dictionary") }
-                item { DictionaryCard() }
-                item { SectionTitle("Dictation") }
-                item { QuietBackgroundCard() }
-                item { SectionTitle("Typing") }
-                item { SuggestionsCard() }
-                item { AutocorrectCard() }
-                item { SwipeTypingCard() }
-                item { SplitCard() }
-                item { ToolKeysCard() }
-                item { SectionTitle("Appearance") }
-                item { AppearanceCard() }
-                item { SectionTitle("About") }
-                item { AboutCard() }
+                content = content,
+            )
+        }
+    }
+
+    // What the rows say is set.
+
+    /** What the chosen engine still needs before it can work, if anything. */
+    private fun engineProblem(): String? = when {
+        !refineEnabled -> null
+        engine == Engine.GEMMA -> gemmaProgress?.let { "Gemma is downloading, ${it.first * 100 / it.second.coerceAtLeast(1)}%" } ?: if (gemmaReady) null else "Gemma needs its download"
+        engine == Engine.NANO -> nanoProgress ?: if (nanoStatus == FeatureStatus.DOWNLOADABLE) "Gemini Nano needs its download" else null
+        engine == Engine.CLAUDE && prefs.apiKey.isBlank() -> "Claude needs your API key"
+        engine == Engine.OLLAMA && prefs.ollamaModel.isBlank() || engine == Engine.OPENAI && prefs.openaiModel.isBlank() -> "Your server isn't set up yet"
+        else -> null
+    }
+
+    /** Something for the user to do, not just a download to wait for. */
+    private fun needsUser() = engineProblem() != null && !(engine == Engine.GEMMA && gemmaProgress != null) && !(engine == Engine.NANO && nanoProgress != null)
+
+    private fun dictationSummary() = if (!refineEnabled) "AI cleanup is off"
+        else engineProblem() ?: "${prefs.cleanupLevel.label} cleanup, ${engine.label.removeSuffix(" (cloud)")}"
+
+    private fun typingSummary() = listOfNotNull(
+        "suggestions".takeIf { prefs.suggestions }, "autocorrect".takeIf { prefs.autocorrect },
+        "swiping".takeIf { prefs.glide }, "terminal keys".takeIf { prefs.toolKeys },
+    ).joinToString().replaceFirstChar { it.uppercase() }.ifEmpty { "Everything is off" }
+
+    private fun wordsSummary() = when (words.size) {
+        0 -> "Names it should spell your way"
+        1 -> words[0].word
+        else -> "${words.size} words"
+    }
+
+    private fun stylesSummary() = if (funStyles.isEmpty()) "None; the ⋯ button is hidden" else "${funStyles.size} of ${Style.dialects.size} on"
+
+    // Building blocks.
+
+    /** Rows in one card, with lines between them. */
+    @Composable
+    private fun Group(vararg rows: @Composable () -> Unit) {
+        Card(Modifier.fillMaxWidth()) {
+            rows.forEachIndexed { i, row ->
+                if (i > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                row()
             }
         }
     }
 
+    /** Opens a page, and says what's set there; [alert] when it needs the user. */
     @Composable
-    private fun SectionTitle(text: String) {
-        Text(
-            text,
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(top = 16.dp, start = 4.dp),
-        )
+    private fun LinkRow(@DrawableRes icon: Int, title: String, value: String, alert: Boolean = false, open: () -> Unit) {
+        Row(Modifier.fillMaxWidth().clickable(onClick = open).padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(painterResource(icon), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
+            Spacer(Modifier.width(16.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                Text(
+                    value, style = MaterialTheme.typography.bodyMedium,
+                    color = if (alert) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Icon(painterResource(R.drawable.ic_chevron), null, tint = MaterialTheme.colorScheme.outline)
+        }
     }
+
+    @Composable
+    private fun Intro(text: String) = Text(
+        text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 4.dp),
+    )
 
     @Composable
     private fun SetupCard() {
-        if (micGranted && imeEnabled && imeSelected) {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
-            ) {
-                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    StepBadge(done = true, number = 0)
-                    Spacer(Modifier.width(12.dp))
-                    Column {
-                        Text("LarkBoard is ready", style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            "Tap the mic on the keyboard in any app.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                        )
-                    }
-                }
-            }
-            return
-        }
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Text("Finish setting up", style = MaterialTheme.typography.titleMedium)
@@ -409,7 +466,7 @@ class SettingsActivity : ComponentActivity() {
 
     @Composable
     private fun TryItCard() {
-        var text by remember { mutableStateOf("") }
+        var text by rememberSaveable { mutableStateOf("") }
         val field = remember { FocusRequester() }
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp)) {
@@ -427,7 +484,7 @@ class SettingsActivity : ComponentActivity() {
                     onValueChange = { text = it },
                     placeholder = { Text("Tap here, then tap the mic on the keyboard") },
                     supportingText = { Text("Try: “um so can we meet at 3, no, 4 tomorrow”") },
-                    minLines = 3,
+                    minLines = 2,
                     // Like a messaging app: sentences start with a capital.
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     modifier = Modifier.fillMaxWidth().focusRequester(field),
@@ -438,7 +495,7 @@ class SettingsActivity : ComponentActivity() {
 
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable
-    private fun CleanupSwitchCard(openStyles: () -> Unit) {
+    private fun CleanupCard() {
         Card(Modifier.fillMaxWidth()) {
             Row(
                 Modifier.clickable { refineEnabled = !refineEnabled; prefs.refineEnabled = refineEnabled }.padding(16.dp),
@@ -474,141 +531,74 @@ class SettingsActivity : ComponentActivity() {
                     Spacer(Modifier.height(8.dp))
                     Text(level.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                Row(Modifier.clickable(onClick = openStyles).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Fun styles", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-                        Text(
-                            if (funStyles.isEmpty()) "None. The ⋯ button is hidden."
-                            else "${funStyles.size} of ${Style.dialects.size} on, like ${Style.dialects.filter { it in funStyles }.take(3).joinToString { it.label }}",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Icon(painterResource(R.drawable.ic_chevron), null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
             }
         }
     }
+
+    private fun saveStyles(picked: Set<Style>) { funStyles = picked; prefs.funStyles = picked }
 
     /** Which fun styles the keyboard's "⋯" offers, each with what it sounds like. */
-    @OptIn(ExperimentalMaterial3Api::class)
     @Composable
-    private fun FunStylesPage(back: () -> Unit) {
-        BackHandler(onBack = back)
-        fun save(picked: Set<Style>) { funStyles = picked; prefs.funStyles = picked }
-        Scaffold(
-            topBar = {
-                TopAppBar(
-                    title = { Text("Fun styles") },
-                    navigationIcon = { IconButton(onClick = back) { Icon(painterResource(R.drawable.ic_back), "Back") } },
-                    actions = {
-                        val all = funStyles.size == Style.dialects.size
-                        TextButton(onClick = { save(if (all) emptySet() else Style.dialects.toSet()) }) { Text(if (all) "None" else "All") }
-                    },
-                )
-            },
-        ) { padding ->
-            LazyColumn(
-                contentPadding = PaddingValues(
-                    start = 16.dp, end = 16.dp, top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 24.dp,
-                ),
-            ) {
-                item {
-                    Text(
-                        "Choose what the keyboard shows under ⋯, after you dictate or type. Here's how each one says " +
-                            "“${Style.SHARED_EXAMPLE}”",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 12.dp),
-                    )
-                }
-                items(Style.dialects.size) { i ->
-                    val style = Style.dialects[i]
-                    val on = style in funStyles
-                    fun flip() = save(if (on) funStyles - style else funStyles + style)
-                    Row(Modifier.fillMaxWidth().clickable { flip() }.padding(horizontal = 4.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(style.label, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-                            Text(style.example, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        Spacer(Modifier.width(12.dp))
-                        Switch(checked = on, onCheckedChange = { flip() })
+    private fun FunStyles() {
+        Column {
+            Intro("Choose what the keyboard shows under ⋯, after you dictate or type. Here's how each one says “${Style.SHARED_EXAMPLE}”")
+            Spacer(Modifier.height(8.dp))
+            Style.dialects.forEachIndexed { i, style ->
+                val on = style in funStyles
+                fun flip() = saveStyles(if (on) funStyles - style else funStyles + style)
+                if (i > 0) HorizontalDivider()
+                Row(Modifier.fillMaxWidth().clickable { flip() }.padding(horizontal = 4.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(style.label, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                        Text(style.example, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    if (i < Style.dialects.size - 1) HorizontalDivider()
+                    Spacer(Modifier.width(12.dp))
+                    Switch(checked = on, onCheckedChange = { flip() })
                 }
             }
         }
     }
 
     @Composable
-    private fun QuietBackgroundCard() {
+    private fun QuietBackgroundRow() {
         // Before Android 13 the phone's speech service uses the microphone itself; we can't filter that.
         val works = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU
-        SwitchCard(
+        SwitchRow(
             "Quiet background voices",
-            if (works) "Leaves out other people talking around you. Hold the phone close; switch it off if it misses your own words."
+            if (works) "Leaves out people talking around you. Switch it off if it misses your own words."
             else "Needs Android 13 or newer.",
             prefs.quietBackground && works, works,
         ) { prefs.quietBackground = it }
     }
 
     @Composable
-    private fun AutocorrectCard() = SwitchCard(
-        "Autocorrect",
-        "Fixes typos when you tap space or punctuation. Backspace right after puts your word back. " +
-            "English; works entirely on your phone.",
-        prefs.autocorrect,
-    ) { prefs.autocorrect = it }
-
-    @Composable
-    private fun SuggestionsCard() = SwitchCard(
-        "Suggestions",
-        "Shows words above the keys as you type, and what could come next. Tap ✦ beside them for Grammar, Pro and the styles. " +
-            "English; works entirely on your phone, and doesn't learn or keep what you type.",
-        prefs.suggestions,
-    ) { prefs.suggestions = it }
-
-    @Composable
-    private fun SplitCard() = SwitchCard(
-        "Split keys on wide screens",
-        "On an unfolded phone, a tablet or a phone held sideways, puts half of the keys at each side, in reach of your thumbs.",
-        prefs.splitWide,
-    ) { prefs.splitWide = it }
-
-    @Composable
-    private fun SwipeTypingCard() = SwitchCard(
-        "Swipe typing",
-        "Slide over a word's letters without lifting to type it. Other guesses appear above the keys. " +
-            "English; works entirely on your phone.",
-        prefs.glide,
-    ) { prefs.glide = it }
-
-    @Composable
-    private fun ToolKeysCard() = SwitchCard(
-        "Terminal and coding keys",
-        "Adds a page with Esc, Tab, Ctrl, Alt, arrows and shell shortcuts. To open it, tap ?123, then >_.",
-        prefs.toolKeys,
-    ) { prefs.toolKeys = it }
+    private fun TypingSwitches() {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Group(
+                { SwitchRow("Suggestions", "Words above the keys as you type. Tap ✦ there for Grammar, Pro and the styles.", prefs.suggestions) { prefs.suggestions = it } },
+                { SwitchRow("Autocorrect", "Fixes typos when you tap space. Backspace right after puts your word back.", prefs.autocorrect) { prefs.autocorrect = it } },
+                { SwitchRow("Swipe typing", "Slide over a word's letters to type it.", prefs.glide) { prefs.glide = it } },
+                { SwitchRow("Terminal and coding keys", "Esc, Tab, Ctrl, arrows and more. Tap ?123, then >_.", prefs.toolKeys) { prefs.toolKeys = it } },
+            )
+            Intro("In English, and worked out entirely on your phone. Nothing you type is learned or kept.")
+        }
+    }
 
     /** A setting that's on or off, with what it does. */
     @Composable
-    private fun SwitchCard(title: String, detail: String, initial: Boolean, enabled: Boolean = true, save: (Boolean) -> Unit) {
+    private fun SwitchRow(title: String, detail: String, initial: Boolean, enabled: Boolean = true, save: (Boolean) -> Unit) {
         var on by remember { mutableStateOf(initial) }
         fun set(value: Boolean) { on = value; save(value) }
-        Card(Modifier.fillMaxWidth().alpha(if (enabled) 1f else 0.5f)) {
-            Row(Modifier.clickable(enabled = enabled) { set(!on) }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-                    Text(
-                        detail,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Spacer(Modifier.width(12.dp))
-                Switch(checked = on, enabled = enabled, onCheckedChange = { set(it) })
+        Row(
+            Modifier.fillMaxWidth().alpha(if (enabled) 1f else 0.5f).clickable(enabled = enabled) { set(!on) }.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            Spacer(Modifier.width(12.dp))
+            Switch(checked = on, enabled = enabled, onCheckedChange = { set(it) })
         }
     }
 
@@ -756,47 +746,18 @@ class SettingsActivity : ComponentActivity() {
 
     /** Only usable once the phone has an engine of its own ready. */
     @Composable
-    private fun FallbackCard() {
+    private fun FallbackRow() {
         val nanoReady = nanoStatus == FeatureStatus.AVAILABLE
         val ready = gemmaReady || nanoReady
         val by = if (gemmaReady) "Gemma" else "Gemini Nano"
         androidx.compose.runtime.key(ready) {
-            SwitchCard(
+            SwitchRow(
                 "Use this phone as a backup",
                 if (ready) "If ${engine.label.removeSuffix(" (cloud)")} fails or takes too long, $by cleans up on your phone instead. The first time can take a few seconds."
                 else if (nanoStatus == FeatureStatus.DOWNLOADABLE) "Needs an engine on your phone first: download Gemma or Gemini Nano above."
                 else "Needs an engine on your phone first: download Gemma above.",
                 prefs.localFallback && ready, ready,
             ) { prefs.localFallback = it }
-        }
-    }
-
-    @Composable
-    private fun AdvancedSwitchCard() {
-        val shown = showAdvanced || engine.isAdvanced
-        // While Claude or a server of the user's is in use, its card stays: switching off would hide the selection.
-        val locked = engine.isAdvanced
-        fun toggle(on: Boolean) {
-            if (locked) return
-            showAdvanced = on; prefs.showAdvanced = on
-        }
-        Card(Modifier.fillMaxWidth()) {
-            Row(
-                Modifier.clickable(enabled = !locked) { toggle(!shown) }.padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text("Advanced engines", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-                    Text(
-                        if (locked) "Claude, or your own Ollama or OpenAI-compatible server. Pick another engine above to hide these."
-                        else "Claude, or your own Ollama or OpenAI-compatible server.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Spacer(Modifier.width(12.dp))
-                Switch(checked = shown, enabled = !locked, onCheckedChange = { toggle(it) })
-            }
         }
     }
 
@@ -1005,7 +966,7 @@ class SettingsActivity : ComponentActivity() {
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp)) {
                 Text(
-                    "Names and words LarkBoard should spell your way. Quickest way to add one: select a misheard word in any app and tap “Add to dictionary” on the keyboard.",
+                    "Spelled your way from now on. Or add one from any app: select a misheard word, then tap “Add to dictionary” on the keyboard.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -1013,7 +974,7 @@ class SettingsActivity : ComponentActivity() {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(
                         value = newWord, onValueChange = { newWord = it },
-                        placeholder = { Text("Add a word, e.g. Qwen") },
+                        placeholder = { Text("Add a name or word") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = { add() }),
@@ -1090,7 +1051,7 @@ class SettingsActivity : ComponentActivity() {
                     ) { choice = Engine.NANO }
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        "Want Claude, or your own Ollama or OpenAI-compatible server? Turn on Advanced engines in settings.",
+                        "Want Claude, or your own Ollama or OpenAI-compatible server? Those are in settings, under Dictation, then AI engine.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

@@ -163,7 +163,7 @@ enum class Engine(val label: String) {
     /** Works over the network, so it can fail when an engine on the phone wouldn't. */
     val isRemote: Boolean get() = this != GEMMA && this != NANO
 
-    /** Shown in settings only with "Advanced engines" on. */
+    /** On the "Advanced engines" page of settings. */
     val isAdvanced: Boolean get() = this == CLAUDE || this == OLLAMA || this == OPENAI
 }
 

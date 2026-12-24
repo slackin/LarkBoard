@@ -78,15 +78,14 @@ prompt. If the AI step fails, the raw transcript is inserted and the error is sh
     `CleanupPrompt.chat` (examples as chat turns, like the Cloud gateway), temperature 0, Ollama with
     `think: false`. Cleartext http is allowed app-wide for home servers (`network_security_config.xml`);
     settings warns for http outside private ranges. Test against Blue AI with the Cloud model (`gemma4:e4b-32k`) only: another large model can evict it.
-  - Settings shows Cloud, Gemma and Nano; Claude and the two server engines appear under the
-    "Advanced engines" switch (`Prefs.showAdvanced`, forced on while one is selected). The first-run
-    chooser offers only the three.
+  - Settings' AI engine page shows Cloud, Gemma and Nano; Claude and the two server engines are one page further,
+    "Advanced engines". The first-run chooser offers only the three.
   - **Claude** (`ClaudeRefiner.kt`): Anthropic Java SDK, beta messages endpoint, model
     `claude-opus-5-5` at effort LOW, server-side refusal fallbacks on. Needs the user's API key.
 - Backup on the phone (`FallbackRefiner.kt`, `Prefs.localFallback`, off by default): when a remote engine fails or
   exceeds 8 s + 12 ms a letter, Gemma (if downloaded) or Nano does the job, and keeps it for 2 minutes. The switch
   works only while one of those is ready, and that is checked again on each use.
-- In-app feedback (`Feedback.kt`, settings → About → Send feedback): kind, message, optional email, and
+- In-app feedback (`Feedback.kt`, settings → Help and about → Send feedback): kind, message, optional email, and
   device details shown before sending, POSTed to the gateway's `/v1/feedback` (address also in
   `site/cloud.json`). `server/feedback.py` keeps them in SQLite on the router
   (/var/lib/larkboard-cloud/feedback.sqlite) for review at https://larkboard.slack.pugbot.net/admin/
@@ -154,7 +153,10 @@ prompt. If the AI step fails, the raw transcript is inserted and the error is sh
   speech recognizer hints (`EXTRA_BIASING_STRINGS`, dropped automatically if the recognizer
   rejects them), whole-word replacement of known mishearings before and after cleanup, and a
   `<vocabulary>` block in the cleanup prompt's user message.
-- Settings: `EncryptedSharedPreferences` (`Prefs.kt`), edited in `SettingsActivity`.
+- Settings: `EncryptedSharedPreferences` (`Prefs.kt`), edited in `SettingsActivity`: a short home page of rows (`Page`,
+  `LinkRow`) that each show what's set, in red when it needs the user, and open their own page. Keep the home page to
+  these five rows and the Try it box (setup steps show only until done): a new setting goes on a sub-page, as a `SwitchRow`
+  in a `Group`, with one short line of explanation.
 
 ## Build & test
 
@@ -164,7 +166,7 @@ prompt. If the AI step fails, the raw transcript is inserted and the error is sh
   Halcyon's docroot on halcyon.tel; the vhost is Virtualmin-managed, don't edit it). The server's CSP
   allows no inline styles, and CSS/SVG/PNG are cached for a week: rename a changed asset
   (`larkboard-N.css, now 4`). The app's settings link to these pages.
-- Home page recordings (`site/assets/demo-*.mp4`, `levels-1.jpg`): filmed on the emulator in Google
+- Home page recordings (`site/assets/demo-*.mp4`, `levels-2.jpg`): filmed on the emulator in Google
   Messages with LarkBoard Cloud, real speed. The sentences on the page and in the button strip are the
   engine's real output for them; refilm and update both together if they change. In debug builds a
   long-press on the mic plays the sample dictation word by word.

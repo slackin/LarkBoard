@@ -61,11 +61,6 @@ class Prefs(context: Context) {
         get() = prefs.getString(KEY_OPENAI_MODEL, "") ?: ""
         set(value) = prefs.edit().putString(KEY_OPENAI_MODEL, value).apply()
 
-    /** Settings shows Claude and the user's own servers only with this on (or while one is selected). */
-    var showAdvanced: Boolean
-        get() = prefs.getBoolean(KEY_ADVANCED, false)
-        set(value) = prefs.edit().putBoolean(KEY_ADVANCED, value).apply()
-
     /** How far a dictation is cleaned up before it goes in. */
     var cleanupLevel: CleanupLevel
         get() = prefs.getString(KEY_LEVEL, null)?.let { runCatching { CleanupLevel.valueOf(it) }.getOrNull() }
@@ -140,7 +135,6 @@ class Prefs(context: Context) {
         private const val KEY_OPENAI_URL = "openai_url"
         private const val KEY_OPENAI_KEY = "openai_key"
         private const val KEY_OPENAI_MODEL = "openai_model"
-        private const val KEY_ADVANCED = "show_advanced"
     }
 }
 
