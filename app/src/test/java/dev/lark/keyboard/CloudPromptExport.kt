@@ -10,7 +10,7 @@ import java.io.File
 class CloudPromptExport {
     @Test
     fun export() {
-        val styles = Style.entries.joinToString(",\n") { "  ${json(it.name)}: ${json(CleanupPrompt.system(it))}" }
+        val styles = Style.entries.filter { !it.byRule }.joinToString(",\n") { "  ${json(it.name)}: ${json(CleanupPrompt.system(it))}" }
         val out = File("build/cloud/prompts.json")
         out.parentFile.mkdirs()
         out.writeText("{\n$styles\n}\n")

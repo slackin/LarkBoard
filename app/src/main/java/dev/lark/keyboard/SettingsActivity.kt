@@ -24,6 +24,7 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.Image
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.annotation.DrawableRes
@@ -68,7 +69,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -131,6 +134,8 @@ class SettingsActivity : ComponentActivity() {
     private var theme by mutableStateOf(ThemeMode.SYSTEM)
     /** Claude and the user's own servers are shown with this on, or while one of them is selected. */
     private var showAdvanced by mutableStateOf(false)
+    /** The fun styles the keyboard offers, picked on their own page. */
+    private var funStyles by mutableStateOf<Set<Style>>(emptySet())
     /** The Send feedback dialog. */
     private var feedbackOpen by mutableStateOf(false)
     /** First run: the engine chooser is open until the user picks one. */
@@ -152,6 +157,7 @@ class SettingsActivity : ComponentActivity() {
         dictionary = Dictionary(this)
         engine = prefs.engine
         refineEnabled = prefs.refineEnabled
+        funStyles = prefs.funStyles
         theme = prefs.theme
         showAdvanced = prefs.showAdvanced
         choosingEngine = !prefs.engineChosen
@@ -240,6 +246,11 @@ class SettingsActivity : ComponentActivity() {
         }
         val list = rememberLazyListState()
         val scope = rememberCoroutineScope()
+        var stylesOpen by rememberSaveable { mutableStateOf(false) }
+        if (stylesOpen) {
+            FunStylesPage { stylesOpen = false }
+            return
+        }
         if (feedbackOpen) FeedbackDialog { feedbackOpen = false }
         if (choosingEngine) {
             EngineChooser { choice ->
@@ -291,7 +302,7 @@ class SettingsActivity : ComponentActivity() {
                 item { SetupCard() }
                 item { TryItCard() }
                 item { SectionTitle("Cleanup") }
-                item { CleanupSwitchCard() }
+                item { CleanupSwitchCard { stylesOpen = true } }
                 // ORDER, starting at item ENGINE_ITEM.
                 item { CloudCard() }
                 item { GemmaCard() }
@@ -427,7 +438,7 @@ class SettingsActivity : ComponentActivity() {
 
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable
-    private fun CleanupSwitchCard() {
+    private fun CleanupSwitchCard(openStyles: () -> Unit) {
         Card(Modifier.fillMaxWidth()) {
             Row(
                 Modifier.clickable { refineEnabled = !refineEnabled; prefs.refineEnabled = refineEnabled }.padding(16.dp),
@@ -462,6 +473,69 @@ class SettingsActivity : ComponentActivity() {
                     }
                     Spacer(Modifier.height(8.dp))
                     Text(level.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                Row(Modifier.clickable(onClick = openStyles).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Fun styles", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                        Text(
+                            if (funStyles.isEmpty()) "None. The ⋯ button is hidden."
+                            else "${funStyles.size} of ${Style.dialects.size} on, like ${Style.dialects.filter { it in funStyles }.take(3).joinToString { it.label }}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Icon(painterResource(R.drawable.ic_chevron), null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+    }
+
+    /** Which fun styles the keyboard's "⋯" offers, each with what it sounds like. */
+    @OptIn(ExperimentalMaterial3Api::class)
+    @Composable
+    private fun FunStylesPage(back: () -> Unit) {
+        BackHandler(onBack = back)
+        fun save(picked: Set<Style>) { funStyles = picked; prefs.funStyles = picked }
+        Scaffold(
+            topBar = {
+                TopAppBar(
+                    title = { Text("Fun styles") },
+                    navigationIcon = { IconButton(onClick = back) { Icon(painterResource(R.drawable.ic_back), "Back") } },
+                    actions = {
+                        val all = funStyles.size == Style.dialects.size
+                        TextButton(onClick = { save(if (all) emptySet() else Style.dialects.toSet()) }) { Text(if (all) "None" else "All") }
+                    },
+                )
+            },
+        ) { padding ->
+            LazyColumn(
+                contentPadding = PaddingValues(
+                    start = 16.dp, end = 16.dp, top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 24.dp,
+                ),
+            ) {
+                item {
+                    Text(
+                        "Choose what the keyboard shows under ⋯, after you dictate or type. Here's how each one says " +
+                            "“${Style.SHARED_EXAMPLE}”",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 12.dp),
+                    )
+                }
+                items(Style.dialects.size) { i ->
+                    val style = Style.dialects[i]
+                    val on = style in funStyles
+                    fun flip() = save(if (on) funStyles - style else funStyles + style)
+                    Row(Modifier.fillMaxWidth().clickable { flip() }.padding(horizontal = 4.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(style.label, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                            Text(style.example, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Switch(checked = on, onCheckedChange = { flip() })
+                    }
+                    if (i < Style.dialects.size - 1) HorizontalDivider()
                 }
             }
         }

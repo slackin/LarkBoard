@@ -68,13 +68,18 @@ class LarkImeService : InputMethodService() {
     private var pendingInsert: PendingInsert? = null
 
     /** The versions of a dictation the strip's buttons switch between. [Prefs.cleanupLevel] says which goes in first. */
-    private enum class Version(val style: Style?) {
-        ORIGINAL(null), BASIC(Style.BASIC), GRAMMAR(Style.GRAMMAR), PRO(Style.PRO),
-        REDNECK(Style.REDNECK), VICTORIAN(Style.VICTORIAN), PIRATE(Style.PIRATE),
-        SHAKESPEARE(Style.SHAKESPEARE), GEN_Z(Style.GEN_Z);
-
+    private class Version private constructor(val style: Style?) {
         val label: String get() = style?.label ?: "Original"
         val isDialect: Boolean get() = style?.isDialect == true
+
+        companion object {
+            private val made = Style.entries.associateWith { Version(it) }
+            fun of(style: Style) = made.getValue(style)
+            val ORIGINAL = Version(null)
+            val BASIC = of(Style.BASIC)
+            val GRAMMAR = of(Style.GRAMMAR)
+            val PRO = of(Style.PRO)
+        }
     }
 
     /**
@@ -112,6 +117,8 @@ class LarkImeService : InputMethodService() {
     private lateinit var dialectBar: android.widget.HorizontalScrollView
     private lateinit var moreChip: TextView
     private var showingDialects = false
+    /** The ones the user picked in settings. */
+    private var funStyles: Set<Style> = emptySet()
 
     /** While set, the keys type into this word instead of the app's field. */
     private class WordEdit(val heard: String, val text: StringBuilder)
@@ -362,6 +369,7 @@ class LarkImeService : InputMethodService() {
         val field = fieldKey(info)
         val sameField = field != null && field == currentField
         suggestions = prefs.suggestions
+        funStyles = prefs.funStyles
         prepareGlide()
         toolsOn = prefs.toolKeys
         if (!restarting && !sameField) { typing = false; suggestJob?.cancel(); endSwiped(); tapped.clear(); padOff = false }
@@ -546,7 +554,7 @@ class LarkImeService : InputMethodService() {
      * cleanup goes in, with a note.
      */
     private suspend fun furtherCleaned(basic: String, raw: String, field: String?): PendingInsert {
-        val version = Version.entries.first { it.style == (prefs.cleanupLevel.style ?: Style.BASIC) }
+        val version = Version.of(prefs.cleanupLevel.style ?: Style.BASIC)
         if (version == Version.BASIC) return PendingInsert(basic, raw, field, "Inserted. Review it, then send.", offerOriginal = true)
         return try {
             val started = android.os.SystemClock.elapsedRealtime()
@@ -695,12 +703,15 @@ class LarkImeService : InputMethodService() {
         actionButton.visibility = View.GONE
         secondaryButton.visibility = View.GONE
         statusScroll.visibility = View.GONE
+        if (funStyles.isEmpty()) showingDialects = false
+        moreChip.visibility = if (funStyles.isEmpty()) View.GONE else View.VISIBLE
         versionBar.visibility = if (showingDialects) View.GONE else View.VISIBLE
         dialectBar.visibility = if (showingDialects) View.VISIBLE else View.GONE
         actionIsSwap = true
         for ((version, chip) in versionChips) {
             chip.text = if (version == making) "${version.label}…" else version.label
             styleChip(chip, selected = version == ins?.showing)
+            if (version.isDialect) chip.visibility = if (version.style in funStyles) View.VISIBLE else View.GONE
         }
         // "⋯" is lit while a dialect is showing (or being made), so it's clear where it came from.
         styleChip(moreChip, selected = ins?.showing?.isDialect == true || making?.isDialect == true)
@@ -746,6 +757,13 @@ class LarkImeService : InputMethodService() {
         making = version
         showSwapAction()
         val source = ins.source
+        if (style.byRule) {
+            making = null
+            val made = PigLatin.of(source)
+            ins.versions[version] = made
+            replaceSpan(ins, made, version)
+            return
+        }
         versionJob = scope.launch {
             try {
                 val started = android.os.SystemClock.elapsedRealtime()
@@ -895,7 +913,7 @@ class LarkImeService : InputMethodService() {
             contentDescription = "Back to Original, Grammar and Pro"
             setOnClickListener { haptic(it); showingDialects = false; showSwapAction() }
         }, LinearLayout.LayoutParams(dp(40), dp(36)).apply { marginStart = dp(4) })
-        for (version in Version.entries.filter { it.isDialect }) {
+        for (version in Style.dialects.map { Version.of(it) }) {
             dialectRow.addView(
                 versionChip(version, "${version.label}: reword it in that voice, for fun"),
                 LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(36)).apply { marginStart = dp(4) },

@@ -23,7 +23,7 @@ class ServerEnginesTest {
 
     @Test
     fun everyStyleHasExampleTurns() {
-        for (style in Style.entries) {
+        for (style in Style.entries.filter { !it.byRule }) {
             val chat = CleanupPrompt.chat(style, "x")
             assertTrue("$style has no example turns", chat.size >= 4)
             assertTrue(chat.drop(1).dropLast(1).chunked(2).all { it[0].first == "user" && it[1].first == "assistant" })

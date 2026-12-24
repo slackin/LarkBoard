@@ -72,6 +72,12 @@ class Prefs(context: Context) {
             ?: CleanupLevel.BASIC
         set(value) = prefs.edit().putString(KEY_LEVEL, value.name).apply()
 
+    /** The fun styles the keyboard's "⋯" offers. */
+    var funStyles: Set<Style>
+        get() = prefs.getString(KEY_FUN, null)?.let { saved -> saved.split(',').let { names -> Style.dialects.filter { it.name in names } } }?.toSet()
+            ?: Style.dialects.filter { it.standard }.toSet()
+        set(value) = prefs.edit().putString(KEY_FUN, value.joinToString(",") { it.name }).apply()
+
     /** When an engine elsewhere fails, have one on the phone do the job. Only matters while the phone has one ready. */
     var localFallback: Boolean
         get() = prefs.getBoolean(KEY_FALLBACK, false)
@@ -125,6 +131,7 @@ class Prefs(context: Context) {
         private const val KEY_FALLBACK = "local_fallback"
         private const val KEY_TOOLS = "tool_keys"
         private const val KEY_AUTOCORRECT = "autocorrect"
+        private const val KEY_FUN = "fun_styles"
         private const val KEY_SUGGEST = "suggestions"
         private const val KEY_SPLIT = "split_wide"
         private const val KEY_QUIET = "quiet_background"

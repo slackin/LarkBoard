@@ -37,7 +37,7 @@ After you dictate, three buttons appear above the keys:
 • Grammar fixes grammar mistakes and keeps your wording.
 • Pro rewords it to sound friendly and professional.
 • Original puts back exactly what the speech recognizer heard.
-They keep working even after you edit the text. And just for fun, the ⋯ button turns it into Redneck, Victorian, Pirate, Shakespeare or Gen Z.
+They keep working even after you edit the text. And just for fun, the ⋯ button turns it into Pirate, Shakespeare, Australian, Pig Latin and more: pick your favorites from 19 styles.
 
 TALK NATURALLY
 Pause to think. Correct yourself ("let's meet at 3, no, 4") and LarkBoard keeps the correction. It keeps listening until you tap stop.

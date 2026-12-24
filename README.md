@@ -9,7 +9,7 @@ pick how you want it:
 - **Original**: exactly what the speech recognizer heard.
 - **Grammar**: grammar and spelling fixed, your wording kept.
 - **Pro**: reworded to sound friendly and professional.
-- **⋯**: for fun, reword it as Redneck, Victorian, Pirate, Shakespeare or Gen Z.
+- **⋯**: for fun, reword it as Redneck, Pirate, Shakespeare, Australian, Pig Latin and more. Pick which in settings.
 
 The buttons keep working after you edit the text. It's a regular keyboard too.
 
