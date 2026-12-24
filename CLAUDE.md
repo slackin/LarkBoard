@@ -44,11 +44,10 @@ prompt. If the AI step fails, the raw transcript is inserted and the error is sh
   its model is downloaded, so nothing goes to the cloud without a choice. Nano is greyed out where it
   doesn't run.
   - **LarkBoard Cloud** (`CloudRefiner.kt`): our hosted engine, free during the beta (may become a
-    paid "LarkBoard Pro" later). Qwen 3 8B (`qwen3:8b-32k`, a tag made with num_ctx 32768; kept loaded
-    forever with `LARK_KEEP_ALIVE=-1`, sent on every request; chosen 2026-12-22 over Gemma 4 12B as
-    ~2.5x faster: it reuses the cached prompt, which Gemma's sliding-window attention can't; the
-    Colonial Pool portal and the router's home dashboard use the same tag, and it's the only text model
-    on Blue AI) on Ollama on Blue AI (blueai.house.pugbot.net,
+    paid "LarkBoard Pro" later). Gemma 4 E4B (`gemma4:e4b-32k`, a tag made with num_ctx 32768; kept loaded
+    forever with `LARK_KEEP_ALIVE=-1`, sent on every request; chosen 2026-12-24 over Qwen 3 8B for better
+    results, and it's faster too: ~0.3 s a sentence. Blue AI is LarkBoard's alone except for Honcho's small embedder;
+    the portal and home dashboard use qwen3.8:27b-32k on 10.42.1.40) on Ollama on Blue AI (blueai.house.pugbot.net,
     10.42.1.53, LAN only). The app POSTs `{style, text, vocabulary}` to
     `https://larkboard.slack.pugbot.net/v1/cleanup` (built in; `site/cloud.json` can move it or pause the
     service, checked at most daily when the keyboard opens). The gateway (`server/gateway.py`, on the
@@ -59,7 +58,7 @@ prompt. If the AI step fails, the raw transcript is inserted and the error is sh
     `server/deploy.sh`, which also re-exports the prompts; re-run it whenever `CleanupPrompt` changes.
     The model and Ollama host are settings on the router, `/etc/conf.d/larkboard-cloud` (`LARK_MODEL`,
     `LARK_OLLAMA`; deploy.sh installs it only once), then `rc-service larkboard-cloud restart`: phones
-    need no update. The privacy policy and home page name the model (Qwen 3); update them too.
+    need no update. The privacy policy and home page name the model (Gemma 4); update them too.
     DNS: CNAME to slack.pugbot.net (follows the home IP) in the pugbot.net zone on 10.10.0.4.
   - **Gemini Nano** (`NanoRefiner.kt`): ML Kit Prompt API (`genai-prompt`) on Android AICore.
     Free, on-device, no key; only on supported phones (Galaxy S25, recent Pixels).
@@ -77,7 +76,7 @@ prompt. If the AI step fails, the raw transcript is inserted and the error is sh
     picks from the server's model list (`/api/tags`, `/models`; embedders etc. left out). Requests use
     `CleanupPrompt.chat` (examples as chat turns, like the Cloud gateway), temperature 0, Ollama with
     `think: false`. Cleartext http is allowed app-wide for home servers (`network_security_config.xml`);
-    settings warns for http outside private ranges. Test against Blue AI with the Cloud model (`qwen3:8b-32k`) only: another model evicts it.
+    settings warns for http outside private ranges. Test against Blue AI with the Cloud model (`gemma4:e4b-32k`) only: another large model can evict it.
   - Settings shows Cloud, Gemma and Nano; Claude and the two server engines appear under the
     "Advanced engines" switch (`Prefs.showAdvanced`, forced on while one is selected). The first-run
     chooser offers only the three.
@@ -103,7 +102,7 @@ prompt. If the AI step fails, the raw transcript is inserted and the error is sh
 - What a dictation goes in as (`Prefs.cleanupLevel`, in the AI cleanup card): Basic, Advanced (= the Grammar
   style) or Professional (= Pro). Every level runs Basic first, then the style on its result
   (`furtherCleaned`), exactly as tapping the button would; if that step fails, Basic goes in.
-- `SpokenFixes` also removes "um"/"uh" before the AI and a comma-ed "you know" after it: Qwen leaves them in.
+- `SpokenFixes` also removes "um"/"uh" before the AI and a comma-ed "you know" after it: some models leave them in.
 - Quiet background voices (`VoiceGate.kt`, `Prefs.quietBackground`, on by default, Android 13+): records
   with the phone's call processing (`VOICE_COMMUNICATION` + `NoiseSuppressor`) and mutes sound well below
   the speaker's own loudness. Plain noise suppression keeps other people's voices, so it isn't enough.

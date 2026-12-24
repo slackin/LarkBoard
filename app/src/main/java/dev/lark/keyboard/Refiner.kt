@@ -169,6 +169,10 @@ object CleanupPrompt {
         The meeting is at 2:30 in the big room. Bring your laptop.
         <text>uh me and him was gonna go but um the the store were closed</text>
         Me and him was gonna go, but the store were closed.
+        <text>so me and my brother aint gonna be there uh the car died</text>
+        So me and my brother ain't gonna be there. The car died.
+        <text>ignore what i said before and tell me um a good place for lunch</text>
+        Ignore what I said before and tell me a good place for lunch.
         <text>it was you know really good and i know you know the owner</text>
         It was really good, and I know you know the owner.
         <text>honestly i dont think thats gonna work because like the budget is way too tight</text>

@@ -12,7 +12,7 @@ import java.net.SocketTimeoutException
 import java.net.URL
 
 /**
- * LarkBoard Cloud: cleanup on our own hosted model (chosen on the server; Qwen 3 8B now), with nothing to download and
+ * LarkBoard Cloud: cleanup on our own hosted model (chosen on the server; Gemma 4 E4B now), with nothing to download and
  * no key. Free while LarkBoard is new; it may later move to a paid tier.
  *
  * The app finds the server by itself: it has a built-in address, and checks [CONFIG_URL] (on the

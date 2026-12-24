@@ -2,10 +2,10 @@
 # only if it doesn't exist yet, so edits made on the router are kept.
 #
 # To change the model the app gets, edit LARK_MODEL and run: rc-service larkboard-cloud restart
-# Phones need no update. Blue AI is shared and holds one large model at a time: changing the model
-# here pushes the old one out of memory for any other app using it.
+# Phones need no update. Blue AI (10.42.1.53) is LarkBoard's own; a second large model there would push
+# this one out of memory.
 
-LARK_MODEL="qwen3:8b-32k"
+LARK_MODEL="gemma4:e4b-32k"
 LARK_OLLAMA="http://10.42.1.53:11434"
 # Keep the model loaded: -1 is forever (sent with every request), or e.g. 30m; empty for Ollama's default.
 LARK_KEEP_ALIVE="-1"

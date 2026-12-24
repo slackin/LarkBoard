@@ -3,7 +3,7 @@
 
 Apache (on the home router) terminates TLS for the public name and proxies /v1/ here. This turns a
 cleanup request (a style, the dictated text and the user's dictionary words) into a chat request for
-the model set in /etc/conf.d/larkboard-cloud (Qwen 3 8B, 32k context) on Ollama, and returns the cleaned text.
+the model set in /etc/conf.d/larkboard-cloud (Gemma 4 E4B, 32k context) on Ollama, and returns the cleaned text.
 
 It exists so the model itself is never exposed: only these cleanup requests get through, always on
 one model and context size (another tag would make Ollama reload and slow down its other users), with
@@ -31,7 +31,7 @@ sys.path.insert(0, HERE)
 import feedback  # noqa: E402  (in-app feedback queue and its review page)
 LISTEN = os.environ.get("LARK_LISTEN", "127.0.0.1:8795")
 OLLAMA = os.environ.get("LARK_OLLAMA", "http://10.42.1.53:11434")
-MODEL = os.environ.get("LARK_MODEL", "qwen3:8b-32k")
+MODEL = os.environ.get("LARK_MODEL", "gemma4:e4b-32k")
 # How long Ollama keeps the model loaded after each request: "-1" (forever), "30m", or unset for the
 # server's default. Sent with every request, since each one resets the model's timer.
 _ka = os.environ.get("LARK_KEEP_ALIVE", "").strip()

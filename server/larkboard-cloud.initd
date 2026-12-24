@@ -14,7 +14,7 @@ respawn_delay=5
 respawn_period=600
 respawn_max=20
 # The model and Ollama server come from /etc/conf.d/larkboard-cloud (LARK_MODEL, LARK_OLLAMA).
-supervise_daemon_args="--env LARK_MODEL=${LARK_MODEL:-qwen3:8b-32k} --env LARK_OLLAMA=${LARK_OLLAMA:-http://10.42.1.53:11434} --env LARK_KEEP_ALIVE=${LARK_KEEP_ALIVE:-}"
+supervise_daemon_args="--env LARK_MODEL=${LARK_MODEL:-gemma4:e4b-32k} --env LARK_OLLAMA=${LARK_OLLAMA:-http://10.42.1.53:11434} --env LARK_KEEP_ALIVE=${LARK_KEEP_ALIVE:-}"
 
 depend() {
 	need net
