@@ -168,7 +168,7 @@ internal object PortuguesePrompts {
         Obrigado por ter feito isso. Ele e eu só conseguiremos ver mais tarde.
     """.trimIndent() + "\n\n" + NOT_INSTRUCTIONS
 
-    private const val SHARED_EXAMPLE = "Oi, você pode pegar leite no caminho de casa? Volto por volta das 6."
+    const val SHARED_EXAMPLE = "Oi, você pode pegar leite no caminho de casa? Volto por volta das 6."
     private const val SECOND_EXAMPLE = "Desculpa, a gente não pode ir. O carro não liga. Pode ser na sexta?"
 
     private fun dialect(v: Voice) = """

@@ -5,11 +5,14 @@
 LarkBoard in Brazilian Portuguese, for a tester: its own app ("LarkBoard BR", `tel.halcyon.larkboard.br`), next to the Play one.
 - `main` stays English. Bring its changes over with `git merge main`; never merge this branch into `main` as it is (app ID, name).
 - `Portuguese.kt` holds the language: prompts, spoken fixes, fun styles, word lists' exceptions, accents. `Lang.portuguese` switches it.
-  Shared files only have small hooks, to keep merges easy. The app's own screens and messages are still in English.
+  Shared files only have small hooks, to keep merges easy.
+- The app's own texts: `tr("English text {0}", value)` where they're used, their Portuguese in `PortugueseText.kt`, found by the English.
+  After merging `main`, wrap its new texts in `tr` and add their Portuguese; `PortugueseTest` fails for a `tr` without one.
+- Emoji search: `assets/emoji_pt.txt` (`tools/make_emoji.py --pt`).
+- The plan: both languages in the one Play app, chosen by the phone's language, once this is tested.
 - Words: `tools/make_wordlist_pt.py`, then `tools/make_nextwords.py --pt` (sources in their headers).
-- Cloud: asks for styles named `PT_BASIC` and so on, exported beside the English ones. A server without them answers 400;
-  then Basic and Grammar use the English instructions, and the rest say they aren't there. `server/deploy.sh` run from `main`
-  exports English only, which takes the Portuguese ones away.
+- Cloud: asks for styles named `PT_BASIC` and so on. The unit test `CloudPromptExport` writes them to `server/prompts-pt.json`, and
+  `server/deploy.sh` adds them to the English ones. `main` has a copy of that file: when it changes, commit it there too.
 - Release: bump `versionCode` and `versionName` (0.21.2-br.N), write `deploy/notes-br.md` (in Portuguese), commit, push, then
   `deploy/release_br.sh`: a GitHub pre-release with the APK. Signed with this machine's `~/.android/debug.keystore`; another key
   can't update it.

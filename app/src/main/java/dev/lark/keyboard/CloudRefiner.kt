@@ -73,7 +73,7 @@ class CloudRefiner(context: Context) : Refiner {
         else try {
             ask(text, vocabulary, style, "PT_" + style.name)
         } catch (e: UnknownStyle) {
-            if (style != Style.BASIC && style != Style.GRAMMAR) throw RefineException("${style.label} isn't on LarkBoard Cloud in Portuguese yet.", e)
+            if (style != Style.BASIC && style != Style.GRAMMAR) throw RefineException(tr("{0} isn't on LarkBoard Cloud in Portuguese yet.", style.label), e)
             ask(text, vocabulary, style, style.name)
         }
 
@@ -99,30 +99,30 @@ class CloudRefiner(context: Context) : Refiner {
                 outputStream.use { it.write(body) }
             }
         } catch (e: IOException) {
-            throw RefineException("Couldn't reach LarkBoard Cloud. Check your connection.", e)
+            throw RefineException(tr("Couldn't reach LarkBoard Cloud. Check your connection."), e)
         }
         try {
             val code = try {
                 conn.responseCode
             } catch (e: SocketTimeoutException) {
-                throw RefineException("LarkBoard Cloud took too long to answer.", e)
+                throw RefineException(tr("LarkBoard Cloud took too long to answer."), e)
             } catch (e: IOException) {
-                throw RefineException("Couldn't reach LarkBoard Cloud. Check your connection.", e)
+                throw RefineException(tr("Couldn't reach LarkBoard Cloud. Check your connection."), e)
             }
             when (code) {
                 200 -> {
                     val out = CleanupPrompt.tidy(JSONObject(conn.inputStream.bufferedReader().readText()).optString("text"))
-                    if (out.isEmpty()) throw RefineException("LarkBoard Cloud returned no text.")
+                    if (out.isEmpty()) throw RefineException(tr("LarkBoard Cloud returned no text."))
                     out
                 }
-                400 -> throw if (name != style.name) UnknownStyle() else RefineException("LarkBoard Cloud isn't available right now (400).")
-                429 -> throw RefineException("LarkBoard Cloud's limit is reached. Try again in a minute.")
-                503 -> throw RefineException("LarkBoard Cloud is busy. Try again in a moment.")
-                413 -> throw RefineException("Too long for LarkBoard Cloud.")
+                400 -> throw if (name != style.name) UnknownStyle() else RefineException(tr("LarkBoard Cloud isn't available right now (400)."))
+                429 -> throw RefineException(tr("LarkBoard Cloud's limit is reached. Try again in a minute."))
+                503 -> throw RefineException(tr("LarkBoard Cloud is busy. Try again in a moment."))
+                413 -> throw RefineException(tr("Too long for LarkBoard Cloud."))
                 else -> {
                     // A new server address may be out; check sooner than tomorrow.
                     store.edit().remove(KEY_CHECKED).apply()
-                    throw RefineException("LarkBoard Cloud isn't available right now ($code).")
+                    throw RefineException(tr("LarkBoard Cloud isn't available right now ({0}).", code))
                 }
             }
         } finally {

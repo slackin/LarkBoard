@@ -70,7 +70,7 @@ class VoiceCapture(
 
     fun start() {
         if (!SpeechRecognizer.isRecognitionAvailable(context)) {
-            onError("No speech recognition service on this device.")
+            onError(tr("No speech recognition service on this device."))
             return
         }
         segments.clear()
@@ -270,7 +270,7 @@ class VoiceCapture(
         if (!isListening) return
         val text = transcript()
         cancel()
-        if (text.isBlank()) onError("Didn't catch anything. Tap the mic and try again.")
+        if (text.isBlank()) onError(tr("Didn't catch anything. Tap the mic and try again."))
         else onFinished(text)
     }
 
@@ -308,7 +308,7 @@ class VoiceCapture(
             Log.d(TAG, "recognizer error $error (stopping=$stopping, streaming=$streaming)")
             if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
                 cancel()
-                onError("Microphone permission needed. Open LarkBoard settings to grant it.")
+                onError(tr("Microphone permission needed. Open LarkBoard settings to grant it."))
                 return
             }
             if (stopping) { finish(); return }
@@ -340,7 +340,7 @@ class VoiceCapture(
                         val text = transcript()
                         cancel()
                         if (text.isNotBlank()) onFinished(text)
-                        else onError("Speech recognition keeps failing (error $error).")
+                        else onError(tr("Speech recognition keeps failing (error {0}).", error))
                     } else {
                         restart(delayMs = 150L * failuresInARow, fresh = true)
                     }

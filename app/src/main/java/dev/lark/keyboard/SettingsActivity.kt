@@ -209,17 +209,17 @@ class SettingsActivity : ComponentActivity() {
                 var total = 0L
                 nano.download().collect { s ->
                     when (s) {
-                        is DownloadStatus.DownloadStarted -> { total = s.bytesToDownload; nanoProgress = "Starting download…" }
+                        is DownloadStatus.DownloadStarted -> { total = s.bytesToDownload; nanoProgress = tr("Starting download…") }
                         is DownloadStatus.DownloadProgress -> nanoProgress =
-                            if (total > 0) "Downloading… ${s.totalBytesDownloaded * 100 / total}%"
-                            else "Downloading… ${s.totalBytesDownloaded / 1_000_000} MB"
+                            if (total > 0) tr("Downloading… {0}%", s.totalBytesDownloaded * 100 / total)
+                            else tr("Downloading… {0} MB", s.totalBytesDownloaded / 1_000_000)
                         is DownloadStatus.DownloadCompleted -> { nanoProgress = null; nanoStatus = FeatureStatus.AVAILABLE }
-                        is DownloadStatus.DownloadFailed -> nanoProgress = "Download failed: ${s.e.message}"
+                        is DownloadStatus.DownloadFailed -> nanoProgress = tr("Download failed: {0}", s.e.message)
                         else -> Unit
                     }
                 }
             } catch (e: Exception) {
-                nanoProgress = "Download failed: ${e.message}"
+                nanoProgress = tr("Download failed: {0}", e.message)
             }
         }
     }
@@ -267,12 +267,12 @@ class SettingsActivity : ComponentActivity() {
                         item { TryItCard() }
                         item {
                             Group(
-                                { LinkRow(R.drawable.ic_mic, "Dictation", dictationSummary(), alert = needsUser()) { page = Page.DICTATION } },
-                                { LinkRow(R.drawable.ic_keyboard, "Typing", typingSummary()) { page = Page.TYPING } },
-                                { LinkRow(R.drawable.ic_book, "My words", wordsSummary()) { page = Page.WORDS } },
-                                { LinkRow(R.drawable.ic_palette, "Appearance", if (theme == ThemeMode.SYSTEM) "Light or dark, like your phone" else theme.label) { page = Page.APPEARANCE } },
-                                { LinkRow(R.drawable.ic_send, "Send feedback", "Report a bug or suggest an idea") { feedbackOpen = true } },
-                                { LinkRow(R.drawable.ic_help, "Help and about", "Help, privacy, version") { page = Page.ABOUT } },
+                                { LinkRow(R.drawable.ic_mic, tr("Dictation"), dictationSummary(), alert = needsUser()) { page = Page.DICTATION } },
+                                { LinkRow(R.drawable.ic_keyboard, tr("Typing"), typingSummary()) { page = Page.TYPING } },
+                                { LinkRow(R.drawable.ic_book, tr("My words"), wordsSummary()) { page = Page.WORDS } },
+                                { LinkRow(R.drawable.ic_palette, tr("Appearance"), if (theme == ThemeMode.SYSTEM) tr("Light or dark, like your phone") else theme.label) { page = Page.APPEARANCE } },
+                                { LinkRow(R.drawable.ic_send, tr("Send feedback"), tr("Report a bug or suggest an idea")) { feedbackOpen = true } },
+                                { LinkRow(R.drawable.ic_help, tr("Help and about"), tr("Help, privacy, version")) { page = Page.ABOUT } },
                             )
                         }
                     }
@@ -280,21 +280,21 @@ class SettingsActivity : ComponentActivity() {
                         item { CleanupCard() }
                         if (refineEnabled) item {
                             Group(
-                                { LinkRow(R.drawable.ic_phone_ai, "AI engine", engineProblem() ?: engine.label.removeSuffix(" (cloud)"), alert = needsUser()) { page = Page.ENGINE } },
-                                { LinkRow(R.drawable.ic_emoji, "Fun styles", stylesSummary()) { page = Page.STYLES } },
+                                { LinkRow(R.drawable.ic_phone_ai, tr("AI engine"), engineProblem() ?: engine.plain, alert = needsUser()) { page = Page.ENGINE } },
+                                { LinkRow(R.drawable.ic_emoji, tr("Fun styles"), stylesSummary()) { page = Page.STYLES } },
                             )
                         }
                         item { Group({ QuietBackgroundRow() }) }
                     }
                     Page.ENGINE -> {
-                        item { Intro("The AI that cleans up what you say.") }
+                        item { Intro(tr("The AI that cleans up what you say.")) }
                         item { CloudCard() }
                         item { GemmaCard() }
                         item { NanoCard() }
                         item {
                             Group({
-                                LinkRow(R.drawable.ic_server, "Advanced engines",
-                                    if (engine.isAdvanced) "Using ${engine.label.removeSuffix(" (cloud)")}" else "Claude, or your own server") { page = Page.ADVANCED }
+                                LinkRow(R.drawable.ic_server, tr("Advanced engines"),
+                                    if (engine.isAdvanced) tr("Using {0}", engine.plain) else tr("Claude, or your own server")) { page = Page.ADVANCED }
                             })
                         }
                         if (engine.isRemote) item { Group({ FallbackRow() }) }
@@ -311,7 +311,7 @@ class SettingsActivity : ComponentActivity() {
                         item { AppearanceCard() }
                         item {
                             Group({
-                                SwitchRow("Split keys on wide screens", "For your thumbs, on an unfolded phone, a tablet or a phone held sideways.", prefs.splitWide) { prefs.splitWide = it }
+                                SwitchRow(tr("Split keys on wide screens"), tr("For your thumbs, on an unfolded phone, a tablet or a phone held sideways."), prefs.splitWide) { prefs.splitWide = it }
                             })
                         }
                     }
@@ -328,15 +328,15 @@ class SettingsActivity : ComponentActivity() {
         Scaffold(
             topBar = {
                 TopAppBar(
-                    title = { Text(page.title) },
+                    title = { Text(tr(page.title)) },
                     navigationIcon = {
-                        if (page.parent != null) IconButton(onClick = back) { Icon(painterResource(R.drawable.ic_back), "Back") }
+                        if (page.parent != null) IconButton(onClick = back) { Icon(painterResource(R.drawable.ic_back), tr("Back")) }
                         else Image(painterResource(R.drawable.ic_logo), null, Modifier.padding(horizontal = 12.dp).size(36.dp))
                     },
                     actions = {
                         if (page == Page.STYLES) {
                             val all = funStyles.size == Style.dialects.size
-                            TextButton(onClick = { saveStyles(if (all) emptySet() else Style.dialects.toSet()) }) { Text(if (all) "None" else "All") }
+                            TextButton(onClick = { saveStyles(if (all) emptySet() else Style.dialects.toSet()) }) { Text(if (all) tr("None") else tr("All")) }
                         }
                     },
                 )
@@ -358,31 +358,31 @@ class SettingsActivity : ComponentActivity() {
     /** What the chosen engine still needs before it can work, if anything. */
     private fun engineProblem(): String? = when {
         !refineEnabled -> null
-        engine == Engine.GEMMA -> gemmaProgress?.let { "Gemma is downloading, ${it.first * 100 / it.second.coerceAtLeast(1)}%" } ?: if (gemmaReady) null else "Gemma needs its download"
-        engine == Engine.NANO -> nanoProgress ?: if (nanoStatus == FeatureStatus.DOWNLOADABLE) "Gemini Nano needs its download" else null
-        engine == Engine.CLAUDE && prefs.apiKey.isBlank() -> "Claude needs your API key"
-        engine == Engine.OLLAMA && prefs.ollamaModel.isBlank() || engine == Engine.OPENAI && prefs.openaiModel.isBlank() -> "Your server isn't set up yet"
+        engine == Engine.GEMMA -> gemmaProgress?.let { tr("Gemma is downloading, {0}%", it.first * 100 / it.second.coerceAtLeast(1)) } ?: if (gemmaReady) null else tr("Gemma needs its download")
+        engine == Engine.NANO -> nanoProgress ?: if (nanoStatus == FeatureStatus.DOWNLOADABLE) tr("Gemini Nano needs its download") else null
+        engine == Engine.CLAUDE && prefs.apiKey.isBlank() -> tr("Claude needs your API key")
+        engine == Engine.OLLAMA && prefs.ollamaModel.isBlank() || engine == Engine.OPENAI && prefs.openaiModel.isBlank() -> tr("Your server isn't set up yet")
         else -> null
     }
 
     /** Something for the user to do, not just a download to wait for. */
     private fun needsUser() = engineProblem() != null && !(engine == Engine.GEMMA && gemmaProgress != null) && !(engine == Engine.NANO && nanoProgress != null)
 
-    private fun dictationSummary() = if (!refineEnabled) "AI cleanup is off"
-        else engineProblem() ?: "${prefs.cleanupLevel.label} cleanup, ${engine.label.removeSuffix(" (cloud)")}"
+    private fun dictationSummary() = if (!refineEnabled) tr("AI cleanup is off")
+        else engineProblem() ?: tr("{0} cleanup, {1}", prefs.cleanupLevel.label, engine.plain)
 
     private fun typingSummary() = listOfNotNull(
-        "suggestions".takeIf { prefs.suggestions }, "autocorrect".takeIf { prefs.autocorrect },
-        "swiping".takeIf { prefs.glide }, "terminal keys".takeIf { prefs.toolKeys },
-    ).joinToString().replaceFirstChar { it.uppercase() }.ifEmpty { "Everything is off" }
+        tr("suggestions").takeIf { prefs.suggestions }, tr("autocorrect").takeIf { prefs.autocorrect },
+        tr("swiping").takeIf { prefs.glide }, tr("terminal keys").takeIf { prefs.toolKeys },
+    ).joinToString().replaceFirstChar { it.uppercase() }.ifEmpty { tr("Everything is off") }
 
     private fun wordsSummary() = when (words.size) {
-        0 -> "Names it should spell your way"
+        0 -> tr("Names it should spell your way")
         1 -> words[0].word
-        else -> "${words.size} words"
+        else -> tr("{0} words", words.size)
     }
 
-    private fun stylesSummary() = if (funStyles.isEmpty()) "None; the ⋯ button is hidden" else "${funStyles.size} of ${Style.dialects.size} on"
+    private fun stylesSummary() = if (funStyles.isEmpty()) tr("None; the ⋯ button is hidden") else tr("{0} of {1} on", funStyles.size, Style.dialects.size)
 
     // Building blocks.
 
@@ -424,14 +424,14 @@ class SettingsActivity : ComponentActivity() {
     private fun SetupCard() {
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Text("Finish setting up", style = MaterialTheme.typography.titleMedium)
-                SetupStep(1, micGranted, "Allow the microphone", "So LarkBoard can hear your dictation.", "Allow") {
+                Text(tr("Finish setting up"), style = MaterialTheme.typography.titleMedium)
+                SetupStep(1, micGranted, tr("Allow the microphone"), tr("So LarkBoard can hear your dictation."), tr("Allow")) {
                     micPermission.launch(Manifest.permission.RECORD_AUDIO)
                 }
-                SetupStep(2, imeEnabled, "Turn on LarkBoard", "Switch LarkBoard on in the system keyboard list.", "Open") {
+                SetupStep(2, imeEnabled, tr("Turn on LarkBoard"), tr("Switch LarkBoard on in the system keyboard list."), tr("Open")) {
                     startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
                 }
-                SetupStep(3, imeSelected, "Make LarkBoard your keyboard", "Pick LarkBoard from the keyboard chooser.", "Choose") {
+                SetupStep(3, imeSelected, tr("Make LarkBoard your keyboard"), tr("Pick LarkBoard from the keyboard chooser."), tr("Choose")) {
                     getSystemService(InputMethodManager::class.java).showInputMethodPicker()
                 }
             }
@@ -472,19 +472,19 @@ class SettingsActivity : ComponentActivity() {
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Try it", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                    Text(tr("Try it"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                     if (text.isNotEmpty()) TextButton(onClick = {
                         // Keep the cursor in the box (the button would take it), so the keyboard sees it emptied.
                         text = ""
                         field.requestFocus()
-                    }) { Text("Clear") }
+                    }) { Text(tr("Clear")) }
                 }
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
                     value = text,
                     onValueChange = { text = it },
-                    placeholder = { Text("Tap here, then tap the mic on the keyboard") },
-                    supportingText = { Text(if (Lang.portuguese) "Diga: “hã, a gente pode se encontrar às 3, não, às 4 amanhã?”" else "Try: “um so can we meet at 3, no, 4 tomorrow”") },
+                    placeholder = { Text(tr("Tap here, then tap the mic on the keyboard")) },
+                    supportingText = { Text(tr("Try: “um so can we meet at 3, no, 4 tomorrow”")) },
                     minLines = 2,
                     // Like a messaging app: sentences start with a capital.
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
@@ -503,10 +503,10 @@ class SettingsActivity : ComponentActivity() {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text("AI cleanup", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                    Text(tr("AI cleanup"), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
                     Text(
-                        if (refineEnabled) "Adds punctuation and removes fillers before inserting. Grammar and Pro are one tap away."
-                        else "Off: inserts exactly what you said.",
+                        if (refineEnabled) tr("Adds punctuation and removes fillers before inserting. Grammar and Pro are one tap away.")
+                        else tr("Off: inserts exactly what you said."),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -517,7 +517,7 @@ class SettingsActivity : ComponentActivity() {
             if (refineEnabled) {
                 var level by remember { mutableStateOf(prefs.cleanupLevel) }
                 Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
-                    Text("What goes in when you stop talking", style = MaterialTheme.typography.labelLarge)
+                    Text(tr("What goes in when you stop talking"), style = MaterialTheme.typography.labelLarge)
                     Spacer(Modifier.height(8.dp))
                     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                         CleanupLevel.entries.forEachIndexed { i, option ->
@@ -542,7 +542,7 @@ class SettingsActivity : ComponentActivity() {
     @Composable
     private fun FunStyles() {
         Column {
-            Intro("Choose what the keyboard shows under ⋯, after you dictate or type. Here's how each one says “${Style.SHARED_EXAMPLE}”")
+            Intro(tr("Choose what the keyboard shows under ⋯, after you dictate or type. Here's how each one says “{0}”", Style.sharedExample))
             Spacer(Modifier.height(8.dp))
             Style.dialects.forEachIndexed { i, style ->
                 val on = style in funStyles
@@ -565,9 +565,9 @@ class SettingsActivity : ComponentActivity() {
         // Before Android 13 the phone's speech service uses the microphone itself; we can't filter that.
         val works = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU
         SwitchRow(
-            "Quiet background voices",
-            if (works) "Leaves out people talking around you. Switch it off if it misses your own words."
-            else "Needs Android 13 or newer.",
+            tr("Quiet background voices"),
+            if (works) tr("Leaves out people talking around you. Switch it off if it misses your own words.")
+            else tr("Needs Android 13 or newer."),
             prefs.quietBackground && works, works,
         ) { prefs.quietBackground = it }
     }
@@ -576,12 +576,12 @@ class SettingsActivity : ComponentActivity() {
     private fun TypingSwitches() {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Group(
-                { SwitchRow("Suggestions", "Words above the keys as you type. Tap ✦ there for Grammar, Pro and the styles.", prefs.suggestions) { prefs.suggestions = it } },
-                { SwitchRow("Autocorrect", "Fixes typos when you tap space. Backspace right after puts your word back.", prefs.autocorrect) { prefs.autocorrect = it } },
-                { SwitchRow("Swipe typing", "Slide over a word's letters to type it.", prefs.glide) { prefs.glide = it } },
-                { SwitchRow("Terminal and coding keys", "Esc, Tab, Ctrl, arrows and more. Tap ?123, then >_.", prefs.toolKeys) { prefs.toolKeys = it } },
+                { SwitchRow(tr("Suggestions"), tr("Words above the keys as you type. Tap ✦ there for Grammar, Pro and the styles."), prefs.suggestions) { prefs.suggestions = it } },
+                { SwitchRow(tr("Autocorrect"), tr("Fixes typos when you tap space. Backspace right after puts your word back."), prefs.autocorrect) { prefs.autocorrect = it } },
+                { SwitchRow(tr("Swipe typing"), tr("Slide over a word's letters to type it."), prefs.glide) { prefs.glide = it } },
+                { SwitchRow(tr("Terminal and coding keys"), tr("Esc, Tab, Ctrl, arrows and more. Tap ?123, then >_."), prefs.toolKeys) { prefs.toolKeys = it } },
             )
-            Intro("In ${if (Lang.portuguese) "Portuguese" else "English"}, and worked out entirely on your phone. Nothing you type is learned or kept.")
+            Intro(tr("In English, and worked out entirely on your phone. Nothing you type is learned or kept."))
         }
     }
 
@@ -666,11 +666,11 @@ class SettingsActivity : ComponentActivity() {
     private fun GemmaCard() {
         val progress = gemmaProgress
         val status = when {
-            progress != null -> "Downloading… ${progress.first / 1_000_000} of ${progress.second / 1_000_000} MB"
-            gemmaReady -> "Downloaded (${gemma.file.length() / 1_000_000} MB). Runs on this phone; nothing leaves it."
-            else -> "Needs a one-time 2.5 GB download. Best on Wi-Fi."
+            progress != null -> tr("Downloading… {0} of {1} MB", progress.first / 1_000_000, progress.second / 1_000_000)
+            gemmaReady -> tr("Downloaded ({0} MB). Runs on this phone; nothing leaves it.", gemma.file.length() / 1_000_000)
+            else -> tr("Needs a one-time 2.5 GB download. Best on Wi-Fi.")
         }
-        EngineCard(Engine.GEMMA, R.drawable.ic_phone_ai, "Gemma 4", "Free · On-device · Works on most phones", status, badge = "Most private") {
+        EngineCard(Engine.GEMMA, R.drawable.ic_phone_ai, "Gemma 4", tr("Free · On-device · Works on most phones"), status, badge = tr("Most private")) {
             Spacer(Modifier.height(8.dp))
             when {
                 progress != null -> {
@@ -678,17 +678,17 @@ class SettingsActivity : ComponentActivity() {
                         progress = { progress.first.toFloat() / progress.second.coerceAtLeast(1) },
                         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                     )
-                    TextButton(onClick = { gemma.delete(); gemmaProgress = null; gemmaReady = false }) { Text("Cancel download") }
+                    TextButton(onClick = { gemma.delete(); gemmaProgress = null; gemmaReady = false }) { Text(tr("Cancel download")) }
                 }
                 gemmaReady -> OutlinedButton(onClick = { gemma.delete(); gemmaReady = false }) {
                     Icon(painterResource(R.drawable.ic_delete), null, Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Delete model")
+                    Text(tr("Delete model"))
                 }
                 else -> FilledTonalButton(onClick = { gemma.startDownload(); gemmaProgress = gemma.progress() }) {
                     Icon(painterResource(R.drawable.ic_download), null, Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Download (2.5 GB)")
+                    Text(tr("Download (2.5 GB)"))
                 }
             }
         }
@@ -699,14 +699,14 @@ class SettingsActivity : ComponentActivity() {
         val usable = nanoStatus == FeatureStatus.AVAILABLE || nanoStatus == FeatureStatus.DOWNLOADABLE ||
             nanoStatus == FeatureStatus.DOWNLOADING
         val status = nanoProgress ?: when (nanoStatus) {
-            null -> "Checking this phone…"
-            FeatureStatus.AVAILABLE -> "Ready on this phone."
-            FeatureStatus.DOWNLOADABLE -> "Supported here; needs a one-time download."
-            FeatureStatus.DOWNLOADING -> "Downloading (Android handles this)…"
-            else -> "Not available on this phone."
+            null -> tr("Checking this phone…")
+            FeatureStatus.AVAILABLE -> tr("Ready on this phone.")
+            FeatureStatus.DOWNLOADABLE -> tr("Supported here; needs a one-time download.")
+            FeatureStatus.DOWNLOADING -> tr("Downloading (Android handles this)…")
+            else -> tr("Not available on this phone.")
         }
         EngineCard(
-            Engine.NANO, R.drawable.ic_phone_ai, "Gemini Nano", "Free · On-device · Recent Pixels and Galaxy S25", status,
+            Engine.NANO, R.drawable.ic_phone_ai, "Gemini Nano", tr("Free · On-device · Recent Pixels and Galaxy S25"), status,
             available = !nanoUnavailable,
         ) {
             if (usable) {
@@ -714,7 +714,7 @@ class SettingsActivity : ComponentActivity() {
                 // (Chrome) hide the keyboard when that happens.
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "The keyboard may briefly hide in some apps, like Chrome.",
+                    tr("The keyboard may briefly hide in some apps, like Chrome."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -724,7 +724,7 @@ class SettingsActivity : ComponentActivity() {
                 FilledTonalButton(onClick = ::downloadNano) {
                     Icon(painterResource(R.drawable.ic_download), null, Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Download")
+                    Text(tr("Download"))
                 }
             }
         }
@@ -733,12 +733,12 @@ class SettingsActivity : ComponentActivity() {
     @Composable
     private fun CloudCard() {
         EngineCard(
-            Engine.CLOUD, R.drawable.ic_cloud, "LarkBoard Cloud", "Free while in beta · Cloud · Nothing to download",
-            "Runs on LarkBoard's own server. What you dictate, or tap Grammar, Pro or a style for, is sent there and isn't kept.",
-            badge = "Easiest",
+            Engine.CLOUD, R.drawable.ic_cloud, "LarkBoard Cloud", tr("Free while in beta · Cloud · Nothing to download"),
+            tr("Runs on LarkBoard's own server. What you dictate, or tap Grammar, Pro or a style for, is sent there and isn't kept."),
+            badge = tr("Easiest"),
         ) {
             TextButton(onClick = { openUrl(SITE + "privacy/#cloud") }) {
-                Text("How your text is handled")
+                Text(tr("How your text is handled"))
                 Spacer(Modifier.width(6.dp))
                 Icon(painterResource(R.drawable.ic_open), null, Modifier.size(16.dp))
             }
@@ -753,10 +753,10 @@ class SettingsActivity : ComponentActivity() {
         val by = if (gemmaReady) "Gemma" else "Gemini Nano"
         androidx.compose.runtime.key(ready) {
             SwitchRow(
-                "Use this phone as a backup",
-                if (ready) "If ${engine.label.removeSuffix(" (cloud)")} fails or takes too long, $by cleans up on your phone instead. The first time can take a few seconds."
-                else if (nanoStatus == FeatureStatus.DOWNLOADABLE) "Needs an engine on your phone first: download Gemma or Gemini Nano above."
-                else "Needs an engine on your phone first: download Gemma above.",
+                tr("Use this phone as a backup"),
+                if (ready) tr("If {0} fails or takes too long, {1} cleans up on your phone instead. The first time can take a few seconds.", engine.plain, by)
+                else if (nanoStatus == FeatureStatus.DOWNLOADABLE) tr("Needs an engine on your phone first: download Gemma or Gemini Nano above.")
+                else tr("Needs an engine on your phone first: download Gemma above."),
                 prefs.localFallback && ready, ready,
             ) { prefs.localFallback = it }
         }
@@ -767,13 +767,13 @@ class SettingsActivity : ComponentActivity() {
         val model = remember { mutableStateOf(prefs.ollamaModel) }
         val url = remember { mutableStateOf(prefs.ollamaUrl) }
         EngineCard(
-            Engine.OLLAMA, R.drawable.ic_server, "Your Ollama server", "Your own server · Free",
-            serverStatus(model.value, url.value, "Enter your Ollama server's address, then pick a model."),
+            Engine.OLLAMA, R.drawable.ic_server, tr("Your Ollama server"), tr("Your own server · Free"),
+            serverStatus(model.value, url.value, tr("Enter your Ollama server's address, then pick a model.")),
         ) {
             AnimatedVisibility(engine == Engine.OLLAMA && refineEnabled) {
                 ServerSetup(
                     savedUrl = url.value, savedModel = model.value,
-                    placeholder = "192.168.1.20 or http://myserver:11434",
+                    placeholder = tr("192.168.1.20 or http://myserver:11434"),
                     connect = { address, _ ->
                         val base = ServerAddress.ollama(address)
                         base to OllamaRefiner.models(base)
@@ -790,13 +790,13 @@ class SettingsActivity : ComponentActivity() {
         val model = remember { mutableStateOf(prefs.openaiModel) }
         val url = remember { mutableStateOf(prefs.openaiUrl) }
         EngineCard(
-            Engine.OPENAI, R.drawable.ic_server, "OpenAI-compatible server", "OpenAI, LM Studio, vLLM, OpenRouter…",
-            serverStatus(model.value, url.value, "Enter the server's address (and its API key, if it needs one), then pick a model."),
+            Engine.OPENAI, R.drawable.ic_server, tr("OpenAI-compatible server"), "OpenAI, LM Studio, vLLM, OpenRouter…",
+            serverStatus(model.value, url.value, tr("Enter the server's address (and its API key, if it needs one), then pick a model.")),
         ) {
             AnimatedVisibility(engine == Engine.OPENAI && refineEnabled) {
                 ServerSetup(
                     savedUrl = url.value, savedModel = model.value,
-                    placeholder = "https://api.openai.com/v1 or 192.168.1.20:1234",
+                    placeholder = tr("https://api.openai.com/v1 or 192.168.1.20:1234"),
                     savedKey = prefs.openaiKey,
                     connect = { address, key -> OpenAiRefiner.models(address, key) },
                     onConnected = { base, key -> prefs.openaiUrl = base; prefs.openaiKey = key; url.value = base },
@@ -808,7 +808,7 @@ class SettingsActivity : ComponentActivity() {
 
     private fun serverStatus(model: String, url: String, unset: String): String =
         if (model.isBlank() || url.isBlank()) unset
-        else "Using $model on ${runCatching { java.net.URI(url).host }.getOrNull() ?: url}. What you dictate or clean up goes only to this server."
+        else tr("Using {0} on {1}. What you dictate or clean up goes only to this server.", model, runCatching { java.net.URI(url).host }.getOrNull() ?: url)
 
     /**
      * The address (and key) of the user's own server, a Connect button that asks it for its
@@ -841,7 +841,7 @@ class SettingsActivity : ComponentActivity() {
                     address = base
                     models = found
                     when {
-                        found.isEmpty() -> error = "Connected, but the server has no models that can write text."
+                        found.isEmpty() -> error = tr("Connected, but the server has no models that can write text.")
                         // One model, or none picked yet and the saved one is gone: nothing to choose.
                         found.size == 1 -> onModel(found.first())
                         savedModel.isNotBlank() && savedModel !in found -> { onModel(""); menuOpen = true }
@@ -859,7 +859,7 @@ class SettingsActivity : ComponentActivity() {
         Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(
                 value = address, onValueChange = { address = it; models = null; error = null },
-                label = { Text("Server address") }, placeholder = { Text(placeholder) },
+                label = { Text(tr("Server address")) }, placeholder = { Text(placeholder) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
                 keyboardActions = KeyboardActions(onGo = { doConnect() }),
@@ -868,7 +868,7 @@ class SettingsActivity : ComponentActivity() {
             if (savedKey != null) {
                 OutlinedTextField(
                     value = key, onValueChange = { key = it; models = null },
-                    label = { Text("API key (if it needs one)") },
+                    label = { Text(tr("API key (if it needs one)")) },
                     singleLine = true, visualTransformation = PasswordVisualTransformation(),
                     // A secret: no mic, no dictionary, no learning.
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -877,7 +877,7 @@ class SettingsActivity : ComponentActivity() {
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Button(onClick = { doConnect() }, enabled = address.isNotBlank() && !busy) {
-                    Text(if (busy) "Connecting…" else if (models != null) "Refresh models" else "Connect")
+                    Text(if (busy) tr("Connecting…") else if (models != null) tr("Refresh models") else tr("Connect"))
                 }
             }
             error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
@@ -885,7 +885,7 @@ class SettingsActivity : ComponentActivity() {
             if (list != null && list.isNotEmpty()) {
                 Box {
                     OutlinedButton(onClick = { menuOpen = true }, modifier = Modifier.fillMaxWidth()) {
-                        Text(savedModel.ifBlank { "Pick a model" }, modifier = Modifier.weight(1f))
+                        Text(savedModel.ifBlank { tr("Pick a model") }, modifier = Modifier.weight(1f))
                         Text("▾")
                     }
                     DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
@@ -897,7 +897,7 @@ class SettingsActivity : ComponentActivity() {
             }
             if (ServerAddress.isPlainHttpOutside(address)) {
                 Text(
-                    "This address isn't encrypted (http) and isn't on your home network, so what you dictate could be read on the way. Use https if you can.",
+                    tr("This address isn't encrypted (http) and isn't on your home network, so what you dictate could be read on the way. Use https if you can."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                 )
@@ -912,13 +912,13 @@ class SettingsActivity : ComponentActivity() {
         var savedKey by remember { mutableStateOf(prefs.apiKey) }
         var savedModel by remember { mutableStateOf(prefs.model) }
         val changed = key.trim() != savedKey || model.trim() != savedModel
-        val status = if (savedKey.isBlank()) "Needs your own Anthropic API key." else "API key saved on this phone."
-        EngineCard(Engine.CLAUDE, R.drawable.ic_cloud, "Claude", "Best wording · Cloud · Your API key", status) {
+        val status = if (savedKey.isBlank()) tr("Needs your own Anthropic API key.") else tr("API key saved on this phone.")
+        EngineCard(Engine.CLAUDE, R.drawable.ic_cloud, "Claude", tr("Best wording · Cloud · Your API key"), status) {
             AnimatedVisibility(engine == Engine.CLAUDE && refineEnabled) {
                 Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = key, onValueChange = { key = it },
-                        label = { Text("API key") }, placeholder = { Text("sk-ant-…") },
+                        label = { Text(tr("API key")) }, placeholder = { Text("sk-ant-…") },
                         singleLine = true, visualTransformation = PasswordVisualTransformation(),
                         // Tell keyboards (Lark included) it's a secret: no mic, no dictionary, no learning.
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -926,7 +926,7 @@ class SettingsActivity : ComponentActivity() {
                     )
                     OutlinedTextField(
                         value = model, onValueChange = { model = it },
-                        label = { Text("Model") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                        label = { Text(tr("Model")) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Button(
@@ -936,16 +936,16 @@ class SettingsActivity : ComponentActivity() {
                                 key = savedKey; model = savedModel
                             },
                             enabled = changed,
-                        ) { Text(if (changed || savedKey.isBlank()) "Save" else "Saved") }
+                        ) { Text(if (changed || savedKey.isBlank()) tr("Save") else tr("Saved")) }
                         Spacer(Modifier.width(8.dp))
                         TextButton(onClick = { openUrl(CONSOLE_URL) }) {
-                            Text("Get a key")
+                            Text(tr("Get a key"))
                             Spacer(Modifier.width(6.dp))
                             Icon(painterResource(R.drawable.ic_open), null, Modifier.size(16.dp))
                         }
                     }
                     Text(
-                        "Stored encrypted on this phone and only ever sent to Anthropic. Each cleanup is billed to your Anthropic account.",
+                        tr("Stored encrypted on this phone and only ever sent to Anthropic. Each cleanup is billed to your Anthropic account."),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -967,7 +967,7 @@ class SettingsActivity : ComponentActivity() {
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp)) {
                 Text(
-                    "Spelled your way from now on. Or add one from any app: select a misheard word, then tap “Add to dictionary” on the keyboard.",
+                    tr("Spelled your way from now on. Or add one from any app: select a misheard word, then tap “Add to dictionary” on the keyboard."),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -975,7 +975,7 @@ class SettingsActivity : ComponentActivity() {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(
                         value = newWord, onValueChange = { newWord = it },
-                        placeholder = { Text("Add a name or word") },
+                        placeholder = { Text(tr("Add a name or word")) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = { add() }),
@@ -983,12 +983,12 @@ class SettingsActivity : ComponentActivity() {
                     )
                     Spacer(Modifier.width(8.dp))
                     FilledTonalButton(onClick = add, enabled = newWord.isNotBlank()) {
-                        Icon(painterResource(R.drawable.ic_add), "Add", Modifier.size(18.dp))
+                        Icon(painterResource(R.drawable.ic_add), tr("Add"), Modifier.size(18.dp))
                     }
                 }
                 if (words.isEmpty()) {
                     Spacer(Modifier.height(12.dp))
-                    Text("No words yet.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.outline)
+                    Text(tr("No words yet."), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.outline)
                 }
                 words.forEachIndexed { i, e ->
                     if (i == 0) Spacer(Modifier.height(8.dp))
@@ -1000,14 +1000,14 @@ class SettingsActivity : ComponentActivity() {
                             Text(e.word, style = MaterialTheme.typography.bodyLarge)
                             if (e.heardAs.isNotEmpty()) {
                                 Text(
-                                    "Heard as: ${e.heardAs.joinToString(", ")}",
+                                    tr("Heard as: {0}", e.heardAs.joinToString(", ")),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                         }
                         IconButton(onClick = { dictionary.remove(e.word); words = dictionary.entries() }) {
-                            Icon(painterResource(R.drawable.ic_delete), "Remove ${e.word}", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Icon(painterResource(R.drawable.ic_delete), tr("Remove {0}", e.word), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -1024,35 +1024,35 @@ class SettingsActivity : ComponentActivity() {
             onDismissRequest = {},
             properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
             icon = { Image(painterResource(R.drawable.ic_logo), null, Modifier.size(48.dp)) },
-            title = { Text("Choose your engine") },
+            title = { Text(tr("Choose your engine")) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     Text(
-                        "The AI that cleans up what you say. You can change it any time in settings.",
+                        tr("The AI that cleans up what you say. You can change it any time in settings."),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     Spacer(Modifier.height(12.dp))
                     ChooserOption(
-                        choice == Engine.CLOUD, true, "LarkBoard Cloud", "Easiest",
-                        "Works right away: nothing to download, no key. Free while LarkBoard is in beta. " +
-                            "What you dictate or clean up is sent to LarkBoard's server, and isn't kept.",
+                        choice == Engine.CLOUD, true, "LarkBoard Cloud", tr("Easiest"),
+                        tr("Works right away: nothing to download, no key. Free while LarkBoard is in beta. ") +
+                            tr("What you dictate or clean up is sent to LarkBoard's server, and isn't kept."),
                     ) { choice = Engine.CLOUD }
                     ChooserOption(
-                        choice == Engine.GEMMA, true, "Gemma 4", "Most private",
-                        if (gemmaReady) "Free and private, on your phone. Already downloaded."
-                        else "Free and private, on your phone. Needs a one-time 2.5 GB download; Wi-Fi is best.",
+                        choice == Engine.GEMMA, true, "Gemma 4", tr("Most private"),
+                        if (gemmaReady) tr("Free and private, on your phone. Already downloaded.")
+                        else tr("Free and private, on your phone. Needs a one-time 2.5 GB download; Wi-Fi is best."),
                     ) { choice = Engine.GEMMA }
                     ChooserOption(
                         choice == Engine.NANO, !nanoUnavailable && nanoStatus != null, "Gemini Nano", null,
                         when {
-                            nanoStatus == null -> "Checking whether this phone has it…"
-                            nanoUnavailable -> "Not available on this phone."
-                            else -> "Free and private, built into this phone. The keyboard may briefly hide in Chrome."
+                            nanoStatus == null -> tr("Checking whether this phone has it…")
+                            nanoUnavailable -> tr("Not available on this phone.")
+                            else -> tr("Free and private, built into this phone. The keyboard may briefly hide in Chrome.")
                         },
                     ) { choice = Engine.NANO }
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        "Want Claude, or your own Ollama or OpenAI-compatible server? Those are in settings, under Dictation, then AI engine.",
+                        tr("Want Claude, or your own Ollama or OpenAI-compatible server? Those are in settings, under Dictation, then AI engine."),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -1062,10 +1062,10 @@ class SettingsActivity : ComponentActivity() {
                 Button(onClick = { onChoose(choice) }) {
                     Text(
                         when (choice) {
-                            Engine.GEMMA -> if (gemmaReady) "Use Gemma" else "Download Gemma"
-                            Engine.NANO -> if (nanoStatus == FeatureStatus.DOWNLOADABLE) "Download Nano" else "Use Gemini Nano"
-                            Engine.CLOUD -> "Use LarkBoard Cloud"
-                            else -> "Use ${choice.label}"
+                            Engine.GEMMA -> if (gemmaReady) tr("Use Gemma") else tr("Download Gemma")
+                            Engine.NANO -> if (nanoStatus == FeatureStatus.DOWNLOADABLE) tr("Download Nano") else tr("Use Gemini Nano")
+                            Engine.CLOUD -> tr("Use LarkBoard Cloud")
+                            else -> tr("Use {0}", choice.label)
                         },
                     )
                 }
@@ -1111,9 +1111,9 @@ class SettingsActivity : ComponentActivity() {
                     Icon(painterResource(R.drawable.ic_palette), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
                     Spacer(Modifier.width(12.dp))
                     Column {
-                        Text("Theme", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                        Text(tr("Theme"), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
                         Text(
-                            "For the keyboard and this screen. System follows your phone.",
+                            tr("For the keyboard and this screen. System follows your phone."),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -1150,13 +1150,13 @@ class SettingsActivity : ComponentActivity() {
     private fun AboutCard() {
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(vertical = 8.dp)) {
-                AboutRow(R.drawable.ic_help, "Help", "Setting up, engines, problems") { openUrl(SITE + "support/") }
-                AboutRow(R.drawable.ic_shield, "Privacy policy", "What stays on your phone, and what doesn't") { openUrl(SITE + "privacy/") }
-                AboutRow(R.drawable.ic_article, "Terms of use", null) { openUrl(SITE + "terms/") }
-                AboutRow(R.drawable.ic_code, "Source code", "Open source, Apache 2.0") { openUrl(SOURCE_URL) }
+                AboutRow(R.drawable.ic_help, tr("Help"), tr("Setting up, engines, problems")) { openUrl(SITE + "support/") }
+                AboutRow(R.drawable.ic_shield, tr("Privacy policy"), tr("What stays on your phone, and what doesn't")) { openUrl(SITE + "privacy/") }
+                AboutRow(R.drawable.ic_article, tr("Terms of use"), null) { openUrl(SITE + "terms/") }
+                AboutRow(R.drawable.ic_code, tr("Source code"), tr("Open source, Apache 2.0")) { openUrl(SOURCE_URL) }
                 HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
                 Text(
-                    "LarkBoard ${appVersion()} · made by Halcyon, published by Colonial Pool Company",
+                    tr("LarkBoard {0} · made by Halcyon, published by Colonial Pool Company", appVersion()),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.outline,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
@@ -1179,7 +1179,7 @@ class SettingsActivity : ComponentActivity() {
                     Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            Icon(painterResource(R.drawable.ic_open), "Opens in your browser", tint = MaterialTheme.colorScheme.outline, modifier = Modifier.size(18.dp))
+            Icon(painterResource(R.drawable.ic_open), tr("Opens in your browser"), tint = MaterialTheme.colorScheme.outline, modifier = Modifier.size(18.dp))
         }
     }
 
@@ -1199,7 +1199,7 @@ class SettingsActivity : ComponentActivity() {
         val scope = rememberCoroutineScope()
         AlertDialog(
             onDismissRequest = { if (!sending) onClose() },
-            title = { Text("Send feedback") },
+            title = { Text(tr("Send feedback")) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
@@ -1212,20 +1212,20 @@ class SettingsActivity : ComponentActivity() {
                     }
                     OutlinedTextField(
                         value = message, onValueChange = { message = it.take(4000); error = null },
-                        label = { Text(if (kind == Feedback.Kind.BUG) "What went wrong?" else "Your message") },
-                        placeholder = { Text(if (kind == Feedback.Kind.BUG) "What you did, what happened, what you expected" else "") },
+                        label = { Text(if (kind == Feedback.Kind.BUG) tr("What went wrong?") else tr("Your message")) },
+                        placeholder = { Text(if (kind == Feedback.Kind.BUG) tr("What you did, what happened, what you expected") else "") },
                         minLines = 4, modifier = Modifier.fillMaxWidth(),
                     )
                     OutlinedTextField(
                         value = email, onValueChange = { email = it; error = null },
-                        label = { Text("Your email (optional)") },
-                        supportingText = { Text("Only if you'd like a reply. Never shown publicly.") },
+                        label = { Text(tr("Your email (optional)")) },
+                        supportingText = { Text(tr("Only if you'd like a reply. Never shown publicly.")) },
                         singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Text(
-                        "Sent with it: ${Feedback.describe(details)}. Nothing you've dictated or typed elsewhere. " +
-                            "We read every report; ones we act on may become public issues on GitHub, without your email.",
+                        tr("Sent with it: {0}. Nothing you've dictated or typed elsewhere. ", Feedback.describe(details)) +
+                            tr("We read every report; ones we act on may become public issues on GitHub, without your email."),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -1240,7 +1240,7 @@ class SettingsActivity : ComponentActivity() {
                         scope.launch {
                             try {
                                 Feedback.send(this@SettingsActivity, kind, message, email, details)
-                                android.widget.Toast.makeText(this@SettingsActivity, "Thanks! Your feedback was sent.", android.widget.Toast.LENGTH_LONG).show()
+                                android.widget.Toast.makeText(this@SettingsActivity, tr("Thanks! Your feedback was sent."), android.widget.Toast.LENGTH_LONG).show()
                                 onClose()
                             } catch (e: RefineException) {
                                 error = e.message
@@ -1249,9 +1249,9 @@ class SettingsActivity : ComponentActivity() {
                             }
                         }
                     },
-                ) { Text(if (sending) "Sending…" else "Send") }
+                ) { Text(if (sending) tr("Sending…") else tr("Send")) }
             },
-            dismissButton = { TextButton(onClick = onClose, enabled = !sending) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = onClose, enabled = !sending) { Text(tr("Cancel")) } },
         )
     }
 

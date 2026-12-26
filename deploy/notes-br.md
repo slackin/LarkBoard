@@ -1,4 +1,9 @@
-Primeira versão de teste do **LarkBoard em português do Brasil**: um teclado para Android em que você fala e ele escreve, com pontuação, sem os "hã" e com as correções ("às 3, não, às 4" vira "às 4").
+**LarkBoard em português do Brasil**, versão de teste: um teclado para Android em que você fala e ele escreve, com pontuação, sem os "hã" e com as correções ("às 3, não, às 4" vira "às 4").
+
+### Novidades desta versão
+- Os menus, avisos e botões do app agora estão em português.
+- A busca de emojis entende português ("coração", "praia", "bolo").
+- No LarkBoard Cloud, o botão **Pro** e os estilos divertidos (Caipira, Pirata, Novela…) já funcionam em português.
 
 ### Como instalar
 1. No celular (Android 8 ou mais novo), baixe o arquivo **.apk** abaixo, em *Assets*, e abra.
@@ -13,8 +18,7 @@ Ele é um app separado: pode ficar instalado junto com o LarkBoard da Play Store
 - Acentos ao segurar uma tecla (segure A para ã, á, â, à; C para ç)
 
 ### O que ainda falta
-- Os menus e avisos do app ainda estão em inglês, e a busca de emojis também.
-- Com o LarkBoard Cloud, o botão **Pro** e os estilos divertidos (Caipira, Pirata, Novela…) ainda dependem de uma atualização do nosso servidor. Com o Gemma, no próprio celular, eles já usam as instruções em português.
+- As páginas de ajuda e de privacidade do site ainda estão em inglês.
 
 ### O que queremos saber
-Frases que saíram erradas, palavras que ele troca sem motivo e qualquer texto que não soe brasileiro. Escreva em **Send feedback**, no app, ou para larkboard@halcyon.tel.
+Frases que saíram erradas, palavras que ele troca sem motivo e qualquer texto que não soe brasileiro, inclusive nos menus. Escreva em **Enviar feedback**, no app, ou para larkboard@halcyon.tel.

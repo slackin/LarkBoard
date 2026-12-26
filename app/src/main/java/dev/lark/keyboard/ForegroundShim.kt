@@ -58,7 +58,7 @@ object ForegroundShim {
         try {
             // A timeout here is an ordinary failure, not a cancellation: the keyboard inserts the raw text.
             withTimeoutOrNull(3000) { ready.await() }
-                ?: throw RefineException("Gemini Nano couldn't start in time.")
+                ?: throw RefineException(tr("Gemini Nano couldn't start in time."))
             return block()
         } finally {
             wanted = false

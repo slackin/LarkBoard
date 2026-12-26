@@ -10,15 +10,17 @@ import java.io.File
 class CloudPromptExport {
     @Test
     fun export() {
-        // Portuguese ones beside the English, as "PT_BASIC": phones ask by name (CloudRefiner).
         Lang.portuguese = false
-        val english = Style.entries.filter { !it.byRule }.map { it.name to CleanupPrompt.system(it) }
+        write("build/cloud/prompts.json", Style.entries.filter { !it.byRule }.map { it.name to CleanupPrompt.system(it) })
         Lang.portuguese = true
-        val portuguese = Style.entries.mapNotNull { s -> PortuguesePrompts.system(s)?.let { "PT_${s.name}" to it } }
-        val styles = (english + portuguese).joinToString(",\n") { (name, prompt) -> "  ${json(name)}: ${json(prompt)}" }
-        val out = File("build/cloud/prompts.json")
+        // Portuguese ones are "PT_BASIC" and so on: phones ask by name (CloudRefiner). In git, so main can deploy them too.
+        write("../server/prompts-pt.json", Style.entries.mapNotNull { s -> PortuguesePrompts.system(s)?.let { "PT_${s.name}" to it } })
+    }
+
+    private fun write(path: String, prompts: List<Pair<String, String>>) {
+        val out = File(path)
         out.parentFile.mkdirs()
-        out.writeText("{\n$styles\n}\n")
+        out.writeText(prompts.joinToString(",\n", "{\n", "\n}\n") { (name, prompt) -> "  ${json(name)}: ${json(prompt)}" })
     }
 
     private fun json(s: String) = buildString {

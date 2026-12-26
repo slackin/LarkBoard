@@ -139,14 +139,20 @@ class Prefs(context: Context) {
 }
 
 /** What goes in when a dictation ends. The strip's buttons still switch to any other version. */
-enum class CleanupLevel(val label: String, val detail: String, /** Made from the basic cleanup; null for that itself. */ val style: Style?) {
+enum class CleanupLevel(private val english: String, private val englishDetail: String, /** Made from the basic cleanup; null for that itself. */ val style: Style?) {
     BASIC("Basic", "Punctuation added and fillers like “um” removed. Your words stay as you said them.", null),
-    ADVANCED("Advanced", "Basic, plus grammar mistakes fixed. The same as tapping Gramática.", Style.GRAMMAR),
+    ADVANCED("Advanced", "Basic, plus grammar mistakes fixed. The same as tapping Grammar.", Style.GRAMMAR),
     PROFESSIONAL("Professional", "Reworded to sound friendly and professional. The same as tapping Pro.", Style.PRO),
+    ;
+
+    val label: String get() = tr(english)
+    val detail: String get() = tr(englishDetail)
 }
 
-enum class ThemeMode(val label: String) {
+enum class ThemeMode(private val english: String) {
     SYSTEM("System"), LIGHT("Light"), DARK("Dark");
+
+    val label: String get() = tr(english)
 
     /** Whether to draw dark, given the phone's own setting. */
     fun isDark(systemDark: Boolean) = when (this) {

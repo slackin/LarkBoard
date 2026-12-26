@@ -147,6 +147,8 @@ enum class Style(
         /** All the fun styles. */
         val dialects: List<Style> get() = entries.filter { it.isDialect && (!Lang.portuguese || it in PortuguesePrompts.voices) }
         const val SHARED_EXAMPLE = "Hey, can you pick up milk on the way home? I'll be back around 6."
+        /** [SHARED_EXAMPLE] in the user's language. */
+        val sharedExample: String get() = if (Lang.portuguese) PortuguesePrompts.SHARED_EXAMPLE else SHARED_EXAMPLE
         const val SECOND_EXAMPLE = "Sorry, we can't come. The car won't start. Is Friday okay?"
     }
 }
@@ -154,7 +156,7 @@ enum class Style(
 class RefineException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
 /** The engines LarkBoard can clean dictation with. */
-enum class Engine(val label: String) {
+enum class Engine(/** In English, also for feedback reports. */ val english: String) {
     CLOUD("LarkBoard Cloud"),
     NANO("Gemini Nano (on-device)"),
     GEMMA("Gemma (on-device)"),
@@ -164,6 +166,10 @@ enum class Engine(val label: String) {
     /** The user's own OpenAI-compatible server (OpenAI, LM Studio, vLLM, llama.cpp, OpenRouter…). */
     OPENAI("OpenAI-compatible server"),
     ;
+
+    val label: String get() = tr(english)
+    /** Without the "(cloud)". */
+    val plain: String get() = tr(english.removeSuffix(" (cloud)"))
 
     /** Works over the network, so it can fail when an engine on the phone wouldn't. */
     val isRemote: Boolean get() = this != GEMMA && this != NANO
@@ -188,7 +194,7 @@ class Refiners(context: Context, private val prefs: Prefs) {
     /** The selected engine, with the phone's own behind it if the user wants that ([Prefs.localFallback]). */
     fun current(): Refiner = selected().let {
         if (!prefs.engine.isRemote || !prefs.localFallback) it
-        else FallbackRefiner(prefs.engine.label.removeSuffix(" (cloud)"), it, ::onThisPhone, outage)
+        else FallbackRefiner(prefs.engine.plain, it, ::onThisPhone, outage)
     }
 
     /** Set when the phone's engine had to step in: what to tell the user, once. */

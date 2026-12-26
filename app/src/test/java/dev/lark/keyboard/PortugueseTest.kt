@@ -42,6 +42,22 @@ class PortugueseTest {
         assertTrue("${suggest("aman", "até ")}", "amanhã" in suggest("aman", "até "))
     }
 
+    @Test fun everyTextIsTranslated() {
+        val used = Regex("""(?<!\w)tr\("((?:[^"\\]|\\.)*)"""")
+        val missing = File("src/main/java/dev/lark/keyboard").listFiles()!!.flatMap { f -> used.findAll(f.readText()).map { it.groupValues[1] } }
+            .plus(Engine.entries.map { it.english }.filter { "(" in it })
+            .filter { it !in PortugueseText.of }.toSet()
+        assertEquals(emptySet<String>(), missing)
+        for ((english, portuguese) in PortugueseText.of) for (n in 0..2) assertEquals(english, "{$n}" in english, "{$n}" in portuguese)
+        assertEquals("Baixando… 5 de 9 MB", tr("Downloading… {0} of {1} MB", 5, 9))
+    }
+
+    @Test fun findsEmoji() {
+        val list = EmojiList.parse(File("src/main/assets/emoji_pt.txt").readLines().asSequence()) { true }
+        for ((query, emoji) in listOf("coração" to "❤️", "praia" to "🏖️", "bolo" to "🎂", "café" to "☕"))
+            assertTrue("$query: ${list.find(query, 12).map { it.text }}", list.find(query, 12).any { it.text == emoji })
+    }
+
     @Test fun stylesInPortuguese() {
         for (s in listOf(Style.BASIC, Style.GRAMMAR, Style.PRO) + Style.dialects) {
             val chat = CleanupPrompt.chat(s, "x")

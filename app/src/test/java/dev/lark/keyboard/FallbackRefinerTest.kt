@@ -7,6 +7,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FallbackRefinerTest {
+    @org.junit.Before fun english() { Lang.portuguese = false }
+    @org.junit.After fun back() { Lang.portuguese = true }
+
     private class Fake(val answer: () -> String) : Refiner {
         var calls = 0
         override suspend fun refine(text: String, vocabulary: List<String>, style: Style): String { calls++; return answer() }
