@@ -17,9 +17,13 @@ TAG="v$VERSION"
 ./gradlew -q testDebugUnitTest assembleDebug
 APK=app/build/outputs/apk/debug/app-debug.apk
 
+# The notes hold the direct download link, by version. Their picture is deploy/guia-es.png on this branch.
+NOTES=$(mktemp); trap 'rm -f "$NOTES"' EXIT
+sed "s/@VERSION@/$VERSION/g" deploy/notes-es.md > "$NOTES"
+
 # A draft until the APK is up, so nobody finds a release without one.
 ID=$(gh api "repos/$REPO/releases" -f tag_name="$TAG" -f target_commitish="$COMMIT" -f name="LarkBoard ES $VERSION (prueba)" \
-  -F body=@deploy/notes-es.md -F prerelease=true -F draft=true --jq .id)
+  -F body=@"$NOTES" -F prerelease=true -F draft=true --jq .id)
 gh api -X POST "https://uploads.github.com/repos/$REPO/releases/$ID/assets?name=LarkBoard-ES-$VERSION.apk" \
   -H "Content-Type: application/vnd.android.package-archive" --input "$APK" --jq '"\(.name) \(.size) bytes"'
 gh api -X PATCH "repos/$REPO/releases/$ID" -F draft=false --jq .html_url
