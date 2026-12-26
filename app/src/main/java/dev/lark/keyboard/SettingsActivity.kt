@@ -739,7 +739,7 @@ class SettingsActivity : ComponentActivity() {
             tr("Runs on LarkBoard's own server. What you dictate, or tap Grammar, Pro or a style for, is sent there and isn't kept."),
             badge = tr("Easiest"),
         ) {
-            TextButton(onClick = { openUrl(SITE + "privacy/#cloud") }) {
+            TextButton(onClick = { openUrl(privacyUrl() + "#cloud") }) {
                 Text(tr("How your text is handled"))
                 Spacer(Modifier.width(6.dp))
                 Icon(painterResource(R.drawable.ic_open), null, Modifier.size(16.dp))
@@ -1180,7 +1180,7 @@ class SettingsActivity : ComponentActivity() {
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(vertical = 8.dp)) {
                 AboutRow(R.drawable.ic_help, tr("Help"), tr("Setting up, engines, problems")) { openUrl(SITE + "support/") }
-                AboutRow(R.drawable.ic_shield, tr("Privacy policy"), tr("What stays on your phone, and what doesn't")) { openUrl(SITE + "privacy/") }
+                AboutRow(R.drawable.ic_shield, tr("Privacy policy"), tr("What stays on your phone, and what doesn't")) { openUrl(privacyUrl()) }
                 AboutRow(R.drawable.ic_article, tr("Terms of use"), null) { openUrl(SITE + "terms/") }
                 AboutRow(R.drawable.ic_code, tr("Source code"), tr("Open source, Apache 2.0")) { openUrl(SOURCE_URL) }
                 HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
@@ -1283,6 +1283,9 @@ class SettingsActivity : ComponentActivity() {
             dismissButton = { TextButton(onClick = onClose, enabled = !sending) { Text(tr("Cancel")) } },
         )
     }
+
+    /** The policy in the user's language: site/privacy/es and pt. */
+    private fun privacyUrl() = SITE + "privacy/" + Lang.pack?.let { "${it.code}/" }.orEmpty()
 
     private fun openUrl(url: String) {
         runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }

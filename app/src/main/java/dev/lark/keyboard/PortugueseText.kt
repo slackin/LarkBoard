@@ -147,7 +147,7 @@ internal object PortugueseText {
         "Help" to "Ajuda",
         "Setting up, engines, problems" to "Configuração, motores, problemas (em inglês)",
         "Privacy policy" to "Política de privacidade",
-        "What stays on your phone, and what doesn't" to "O que fica no celular e o que não fica (em inglês)",
+        "What stays on your phone, and what doesn't" to "O que fica no celular e o que não fica",
         "Terms of use" to "Termos de uso",
         "Source code" to "Código-fonte",
         "Open source, Apache 2.0" to "Código aberto, Apache 2.0",

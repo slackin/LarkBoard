@@ -1,5 +1,7 @@
 # Google Play listing
 
+This is the English listing; `listing-es-419.md` and `listing-pt-BR.md` hold the translations, `countries.md` where it's offered and why.
+
 Everything to paste into the Play Console. Images are in this folder: `icon-512.png` (app icon,
 512×512), `feature-graphic.png` (1024×500) and `screenshots/` (four phone screenshots, 1080×1920).
 Upload `app/build/outputs/bundle/release/app-release.aab` from `./gradlew bundleRelease`.
@@ -56,12 +58,21 @@ If it keeps getting a name wrong, select it and tap "Add to dictionary". From th
 A REAL KEYBOARD TOO
 Swipe or type when you'd rather not talk. Slide over a word's letters to type it. Suggestions finish your words and offer the next one, and typos get fixed, all worked out on your phone. Emoji with search, accents and signs by holding a key, and keys that split on unfolded phones and tablets.
 
+ENGLISH, ESPAÑOL, PORTUGUÊS
+Works in English, Latin American Spanish and Brazilian Portuguese, and follows your phone's language.
+
 FREE AND OPEN SOURCE
 No ads, no accounts, no tracking. The code is on GitHub under the Apache 2.0 license: https://github.com/slackin/LarkBoard
 
 Speech recognition and AI can make mistakes, so always read the text before you send it.
 
 Help: https://halcyon.tel/larkboard/support/
+```
+
+## What's new (500 max)
+
+```
+LarkBoard now speaks Spanish and Portuguese! Dictation, cleanup, suggestions, autocorrect and menus in Latin American Spanish and Brazilian Portuguese. It follows your phone's language; change it under Appearance and language.
 ```
 
 ## Data safety form
