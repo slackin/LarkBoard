@@ -7,7 +7,7 @@
 <meta name="description" content="LarkBoard is a free Android keyboard for voice dictation. Talk, and it types it with punctuation added and the ums taken out. Then tap Grammar, Pro or a fun style like Pirate. Swipe typing too. Set up in one tap with LarkBoard Cloud, or keep everything on your phone with Gemma or Gemini Nano.">
 <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
-<link rel="stylesheet" href="assets/larkboard-4.css">
+<link rel="stylesheet" href="assets/larkboard-5.css">
 <link rel="canonical" href="https://halcyon.tel/larkboard/">
 <meta property="og:type" content="website">
 <meta property="og:title" content="LarkBoard: say it, Lark types it">
@@ -15,7 +15,8 @@
 <meta property="og:url" content="https://halcyon.tel/larkboard/">
 <meta property="og:image" content="https://halcyon.tel/larkboard/assets/og-image.png">
 <link rel="preload" href="assets/bricolage-latin.woff2" as="font" type="font/woff2" crossorigin>
-<script src="assets/home-1.js" defer></script>
+<link rel="preload" href="assets/instrument-serif-italic-latin.woff2" as="font" type="font/woff2" crossorigin>
+<script src="assets/home-2.js" defer></script>
 </head>
 <body class="home">
 <header class="site-header">
@@ -33,62 +34,95 @@
 <main>
   <section class="hero">
     <div class="wrap">
-      <div>
-        <h1>Say it.<br>Lark types it.</h1>
+      <div class="pitch">
+        <h1><em>Say it.</em> Lark types&nbsp;it.</h1>
         <p class="lede">LarkBoard is a free Android keyboard you talk to. It takes out the “um”s, puts in the
           punctuation and leaves your words alone. When a message needs to sound better, that's one more tap.</p>
         <div class="actions">
-          <a class="btn" href="https://pugbot.net/larkboard/">Get the test version</a>
-          <span class="soon">Coming soon to Google Play</span>
+          <a class="btn" href="https://play.google.com/store/apps/details?id=tel.halcyon.larkboard">Get it on Google Play</a>
+          <span class="aside">Free. No ads, no account.</span>
         </div>
-        <p class="needs">Android 8 and newer. Set up in a couple of minutes: <a href="support/">here's how</a>.</p>
       </div>
-      <figure class="phone">
-        <div class="lark-seat">
-          <img class="lark" src="assets/lark.svg" alt="" width="150" height="97">
-          <div class="screen">
-            <video src="assets/demo-dictate-1.mp4" poster="assets/demo-dictate-1.jpg" width="600" height="1334" muted loop playsinline controls preload="metadata"
-              aria-label="Recording: a rambling reply is dictated into a text message and goes in tidied, then is changed with the Grammar, Pro and Victorian buttons."></video>
-          </div>
+
+      <!-- The keyboard's strip, playing our sample sentence. Without scripts: the sentence, marked up. -->
+      <div class="demo">
+      <div class="stage" data-raw="um yeah so me and jake aint gonna make it uh the the truck broke down can we do thursday at 3 no 4">
+        <svg class="lark" viewBox="34 98 466 290" aria-hidden="true"><path d="M106 286 L40 246 Q50 300 96 330 Z" fill="#F2A81D"/><ellipse cx="202" cy="292" rx="118" ry="94" fill="#FFC93C"/><circle cx="276" cy="222" r="72" fill="#FFC93C"/><path d="M250 160 C240 118 214 102 190 106 C214 122 222 146 226 172 Z" fill="#FFC93C"/><path d="M236 168 C224 138 204 128 186 132 C204 144 210 160 212 178 Z" fill="#F2A81D"/><path d="M146 280 C176 246 238 256 254 296 C228 334 172 342 134 324 Z" fill="#F2A81D"/><circle cx="294" cy="208" r="15" fill="#1C2340"/><circle cx="299" cy="203" r="5" fill="#FFFFFF"/><circle cx="306" cy="244" r="12" fill="#FF8A65" fill-opacity="0.7"/><path d="M340 210 L390 222 L342 233 Z" fill="#FF7A3D"/><path d="M340 238 L382 246 L338 256 Z" fill="#E8602A"/><g class="song" fill="none" stroke="#FFFFFF" stroke-width="16" stroke-linecap="round"><path d="M412 214 A30 30 0 0 1 412 258"/><path d="M432 192 A58 58 0 0 1 432 280"/><path d="M452 170 A86 86 0 0 1 452 302"/></g></svg>
+        <div class="field">
+          <p class="said" aria-live="polite"><del>um </del><ins>Y</ins>eah<ins>,</ins> so me and <ins>J</ins>ake ain<ins>'</ins>t gonna make it<ins>.</ins> <del>uh the </del><ins>T</ins>he truck broke down<ins>.</ins> <ins>C</ins>an we do <ins>T</ins>hursday at <del>3 no </del>4<ins>?</ins></p>
         </div>
-        <figcaption>A real recording, at real speed, with our sample sentence. <button type="button" hidden>Pause</button></figcaption>
-      </figure>
+        <div class="strip">
+          <p class="status" hidden></p>
+          <div class="chips" role="group" aria-label="Versions">
+            <button type="button" aria-pressed="false" data-spoken data-text="um yeah so me and jake aint gonna make it uh the the truck broke down can we do thursday at 3 no 4">Original</button>
+            <button type="button" aria-pressed="false" data-text="Yeah, so Jake and I aren't gonna make it. The truck broke down. Can we do Thursday at 4?">Grammar</button>
+            <button type="button" aria-pressed="false" data-text="Jake and I will not be able to make it because the truck broke down. Can we do Thursday at 4?">Pro</button>
+            <button type="button" aria-pressed="false" data-text="Aye, so Jake and I be unable to make it, for the truck be broken down! Can we set sail for Thursday at 4 instead?">Pirate</button>
+            <button type="button" aria-pressed="false" data-text="Aye, so Jake and I shall not make it. The truck hath broken down. May we set it for Thursday at four?">Shakespeare</button>
+            <button type="button" aria-pressed="false" data-text="yo so jake and i can't make it trck broke down 😩 can we do thursday at 4 tho?">Gen Z</button>
+          </div>
+          <button type="button" class="mic" hidden aria-label="Play the dictation again"></button>
+        </div>
+        <div class="keys" aria-hidden="true"><div><i>q</i><i>w</i><i>e</i><i>r</i><i>t</i><i>y</i><i>u</i><i>i</i><i>o</i><i>p</i></div><div><i>a</i><i>s</i><i>d</i><i>f</i><i>g</i><i>h</i><i>j</i><i>k</i><i>l</i></div></div>
+      </div>
+      <p class="stage-note">It dropped the “um”s, turned “3 no 4” into 4, and left “me and Jake ain't” alone, because that's what you said.
+        <span class="js-only">Tap a button to change how it sounds: these are the engine's real results.</span></p>
+      </div>
     </div>
   </section>
 
-  <section class="sentence" aria-labelledby="sentence">
+  <section class="real" aria-labelledby="real">
     <div class="wrap">
-      <h2 id="sentence">What it does to a sentence</h2>
-      <p class="spoken"><del>um</del> <ins>Y</ins>eah<ins>,</ins> so me and <ins>J</ins>ake ain<ins>'</ins>t gonna make it<ins>.</ins>
-        <del>uh the</del> <ins>T</ins>he truck broke down<ins>.</ins> <ins>C</ins>an we do <ins>T</ins>hursday at <del>3 no</del> 4<ins>?</ins></p>
-      <p class="key-note">Crossed out is what it dropped, yellow is what it added. “3, no, 4” becomes 4, because that's what you
-        meant. “Me and Jake ain't” stays, because that's what you said.</p>
-
-      <div class="try">
-        <p class="which"><b>Now change how it sounds.</b> These are the keyboard's own buttons, with what they really made of it.</p>
-        <p class="typed" aria-live="polite">Yeah, so me and Jake ain't gonna make it. The truck broke down. Can we do Thursday at 4?</p>
-        <div class="strip" role="group" aria-label="Versions">
-          <button type="button" aria-pressed="false" data-text="um yeah so me and jake aint gonna make it uh the the truck broke down can we do thursday at 3 no 4">Original</button>
-          <button type="button" aria-pressed="false" data-text="Yeah, so Jake and I aren't gonna make it. The truck broke down. Can we do Thursday at 4?">Grammar</button>
-          <button type="button" aria-pressed="false" data-text="Jake and I will not be able to make it because the truck broke down. Can we do Thursday at 4?">Pro</button>
-          <button type="button" aria-pressed="false" data-text="Alas, I must convey that Jake and I shall be unable to attend. Our conveyance has suffered a most unfortunate mechanical failure. Might we, therefore, propose Thursday at the hour of four o'clock?">Victorian</button>
-          <button type="button" aria-pressed="false" data-text="Aye, so Jake and I be unable to make it, for the truck be broken down! Can we set sail for Thursday at 4 instead?">Pirate</button>
-          <button type="button" aria-pressed="false" data-text="Aye, so Jake and I shall not make it. The truck hath broken down. May we set it for Thursday at four?">Shakespeare</button>
-          <button type="button" aria-pressed="false" data-text="yo so jake and i can't make it trck broke down 😩 can we do thursday at 4 tho?">Gen Z</button>
+      <figure class="phone">
+        <div class="screen">
+          <video src="assets/demo-dictate-1.mp4" poster="assets/demo-dictate-1.jpg" width="600" height="1334" muted loop playsinline controls preload="metadata"
+            aria-label="Recording: a rambling reply is dictated into a text message and goes in tidied, then is changed with the Grammar, Pro and Victorian buttons."></video>
         </div>
+        <figcaption>A real recording, at real speed. <button type="button" hidden>Pause</button></figcaption>
+      </figure>
+      <div>
+        <h2 id="real">No tricks. Here it is in a real text message.</h2>
+        <ol class="steps">
+          <li><b>Tap the mic and talk.</b> Ramble, pause, start over. It keeps listening until you tap stop.</li>
+          <li><b>Your words go in, tidied.</b> Punctuation and capitals added, fillers and false starts gone. Nothing reworded.</li>
+          <li><b>Change it with a tap, if you like.</b> Grammar fixes mistakes. Pro makes it sound professional. Tap again to go back.</li>
+        </ol>
+        <p class="needs">Android 8 and newer. Set up in a couple of minutes: <a href="support/">here's how</a>.</p>
       </div>
     </div>
+  </section>
+
+  <section class="voices" aria-labelledby="voices">
+    <div class="wrap">
+      <h2 id="voices">Or say it like a pirate.</h2>
+      <p class="intro">Nineteen voices, just for fun. Here's how each one says:</p>
+      <p class="quote">“Hey, can you pick up milk on the way home? I'll be back around&nbsp;6.”</p>
+    </div>
+    <ul class="bubbles" tabindex="0" aria-label="The nineteen fun styles">
+        <li><b>Redneck</b>Hey y'all, reckon you could grab some milk on your way home? I'll be back 'round 6.</li>
+        <li><b>Victorian</b>Good day! Might I trouble you to procure some milk upon your journey home? I expect to return at about six o'clock.</li>
+        <li><b>Pirate</b>Ahoy, matey! Could ye fetch some milk on yer way back to port? I'll be returnin' 'round 6, aye.</li>
+        <li><b>Shakespeare</b>Good morrow! Prithee, wouldst thou fetch some milk upon thy way home? I shall return at six of the clock.</li>
+        <li><b>Gen Z</b>hey bestie can u grab milk on the way home?? ill be back around 6 fr 🙏</li>
+        <li><b>Australian</b>G'day mate, can ya grab some milk on the way home? I'll be back 'round 6, no dramas.</li>
+        <li><b>Pig Latin</b>Eyhay, ancay ouyay ickpay upway ilkmay onway ethay ayway omehay?</li>
+        <li><b>Klingon</b>nuqneH! Will you seize some milk on your journey home, warrior? I return at 6. Qapla'!</li>
+        <li><b>Wise Sage</b>Pick up milk on the way home, can you? Hmm. Back around 6, I will be.</li>
+        <li><b>Surfer</b>Duuude, can you snag some milk on the way home? I'll be back around 6, stoked!</li>
+        <li><b>Valley Girl</b>Omigod, hey! Can you, like, totally pick up milk on the way home? I'll be back around 6, for sure.</li>
+        <li><b>Scottish</b>Awright pal, can ye pick up some milk on yer way hame? Ah'll be back aroond 6.</li>
+        <li><b>Cockney</b>Oi oi, can ya grab some milk on yer way 'ome, guv? I'll be back 'round 6, innit.</li>
+        <li><b>Detective</b>Listen, kid. Pick up some milk on the way home, will you? I'll be back around 6. I always come back.</li>
+        <li><b>Caveman</b>Hey. You get milk on way home? Me back around 6.</li>
+        <li><b>Robot</b>Greetings, human. Query: can you acquire milk on your route home? This unit returns at approximately 6. Beep.</li>
+        <li><b>Buzzwords</b>Hi team, do you have the bandwidth to action some milk on your commute home? I'll circle back around 6.</li>
+        <li><b>Drama Queen</b>Darling, I simply CANNOT without milk! Can you pick some up on the way home? I'll be back around 6!</li>
+        <li><b>Grandma</b>Hello sweetie, could you pick up some milk on your way home, dear? I'll be back around 6. 🌷</li>
+    </ul>
   </section>
 
   <section class="swipe" aria-labelledby="swipe">
     <div class="wrap">
-      <figure class="phone">
-        <div class="screen">
-          <video src="assets/demo-swipe-1.mp4" poster="assets/demo-swipe-1.jpg" width="600" height="1334" muted loop playsinline controls preload="metadata"
-            aria-label="Recording: “Sounds good see you Thursday” is typed by swiping. The last word is guessed wrong and fixed with one tap."></video>
-        </div>
-        <figcaption>It guessed “that”. One tap on “Thursday” fixed it. <button type="button" hidden>Pause</button></figcaption>
-      </figure>
       <div>
         <h2 id="swipe">Can't talk right now? Swipe.</h2>
         <p>Slide over a word's letters and lift. Spaces and capitals go in by themselves, and the next best guesses wait above the keys.</p>
@@ -96,6 +130,13 @@
         <p>Typed something in a hurry? Grammar, Pro and the fun styles work on that too.</p>
         <p>Or just type. Words are suggested as you go, typos get fixed, and emoji are a tap away. On an unfolded phone the keys split to meet your thumbs. All of it is worked out on your phone.</p>
       </div>
+      <figure class="phone">
+        <div class="screen">
+          <video src="assets/demo-swipe-1.mp4" poster="assets/demo-swipe-1.jpg" width="600" height="1334" muted loop playsinline controls preload="metadata"
+            aria-label="Recording: “Sounds good see you Thursday” is typed by swiping. The last word is guessed wrong and fixed with one tap."></video>
+        </div>
+        <figcaption>It guessed “that”. One tap on “Thursday” fixed it. <button type="button" hidden>Pause</button></figcaption>
+      </figure>
     </div>
   </section>
 
@@ -127,21 +168,17 @@
     <div class="wrap">
       <h2 id="engines">You choose where your words go</h2>
       <p class="intro">Something has to clean up what you say. The app asks which one the first time you open it, and you can switch any time.</p>
-      <table class="engines">
-        <thead><tr><th scope="col">Engine</th><th scope="col">Your text goes to</th><th scope="col">Good to know</th></tr></thead>
-        <tbody>
-          <tr><th scope="row">LarkBoard Cloud</th><td>Our server, and straight back</td>
-            <td>The easiest: nothing to download, no key. Never stored. Free during the beta. It runs Gemma 4, an open model, on our own hardware.</td></tr>
-          <tr><th scope="row">Gemma 4</th><td>Nowhere</td>
-            <td>The most private. It runs on your phone and works offline, after one 2.5&nbsp;GB download.</td></tr>
-          <tr><th scope="row">Gemini Nano</th><td>Nowhere</td>
-            <td>Built into recent Pixels and the Galaxy S25. In Chrome, the keyboard may blink while it works.</td></tr>
-          <tr class="group"><th colspan="3" scope="colgroup">Under “Advanced engines” in the app</th></tr>
-          <tr><th scope="row">Claude</th><td>Anthropic</td><td>The best wording. You use your own API key and pay Anthropic for what you use.</td></tr>
-          <tr><th scope="row">Your Ollama server</th><td>Your own computer</td><td>Type its address, tap Connect, pick a model.</td></tr>
-          <tr><th scope="row">OpenAI-compatible</th><td>Wherever you point it</td><td>OpenAI, OpenRouter, LM Studio, vLLM, llama.cpp and others.</td></tr>
-        </tbody>
-      </table>
+      <ul class="engines">
+        <li><h3>LarkBoard Cloud</h3><p class="goes">Text goes to <b>our server, and straight back</b></p>
+          <p>The easiest: nothing to download, no key. Never stored. Free during the beta. It runs Gemma 4, an open model, on our own hardware.</p></li>
+        <li><h3>Gemma 4</h3><p class="goes stays">Text goes <b>nowhere</b></p>
+          <p>The most private. It runs on your phone and works offline, after one 2.5&nbsp;GB download.</p></li>
+        <li><h3>Gemini Nano</h3><p class="goes stays">Text goes <b>nowhere</b></p>
+          <p>Built into recent Pixels and the Galaxy S25. In Chrome, the keyboard may blink while it works.</p></li>
+      </ul>
+      <p class="more-engines"><b>Under “Advanced engines” in the app:</b> Claude, with your own Anthropic API key, for the best wording;
+        your own Ollama server; or any OpenAI-compatible one, such as OpenAI, OpenRouter, LM Studio, vLLM or llama.cpp.
+        Your text goes straight to the one you pick.</p>
     </div>
   </section>
 
@@ -171,13 +208,14 @@
       <details class="faq"><summary>Does it work offline?</summary>
         <p>With Gemma or Gemini Nano, yes, if your phone's speech recognition does too; many phones' do. Swiping and typing always work offline.</p></details>
       <details class="faq"><summary>Which languages does it speak?</summary>
-        <p>English, for now.</p></details>
+        <p>English, for now. Brazilian Portuguese and Latin American Spanish are being tested.</p></details>
       <details class="faq"><summary>Android warns that it can read what I type. Can it?</summary>
         <p>Android says that about every keyboard, because any keyboard could. LarkBoard doesn't store or log it. Text leaves your phone only when you
           dictate it or tap a button to rewrite it, and only if you chose an engine that isn't on the phone.</p></details>
-      <details class="faq"><summary>When will it be on Google Play?</summary>
-        <p>It's being tested there now. Until it's open to everyone, you can install <a href="https://pugbot.net/larkboard/">the test version</a>;
-          the <a href="support/#install">help page</a> walks you through it.</p></details>
+      <details class="faq"><summary>Is there a test version?</summary>
+        <p>Yes: new builds reach <a href="https://pugbot.net/larkboard/">the test version</a> before Google Play, and the
+          <a href="support/#install">help page</a> walks you through installing it. It can't update the Play app, or the other way round:
+          to switch, uninstall one first. That removes its settings, dictionary and downloaded model.</p></details>
       <details class="faq"><summary>Something's broken, or I have an idea</summary>
         <p>In the app, tap <b>Send feedback</b>. Or email <a href="mailto:larkboard@halcyon.tel">larkboard@halcyon.tel</a>, or
           <a href="https://github.com/slackin/LarkBoard/issues">open an issue on GitHub</a>.</p></details>
@@ -201,7 +239,7 @@
 
   <section class="spacebar">
     <div class="wrap">
-      <a href="https://pugbot.net/larkboard/"><img class="lark" src="assets/lark.svg" alt="" width="170" height="110">Get the test version</a>
+      <a href="https://play.google.com/store/apps/details?id=tel.halcyon.larkboard"><img class="lark" src="assets/lark.svg" alt="" width="170" height="110">Get it on Google Play</a>
       <p>Free, for Android 8 and newer</p>
     </div>
   </section>
@@ -210,6 +248,7 @@
 <footer class="site-footer">
   <div class="wrap">
     <span>LarkBoard by <a href="https://halcyon.tel/">Halcyon</a> · published on Google Play by Colonial Pool Company</span>
+    <a href="https://app.halcyon.tel/">More apps</a>
     <a href="support/">Help</a>
     <a href="privacy/">Privacy policy</a>
     <a href="terms/">Terms of use</a>
