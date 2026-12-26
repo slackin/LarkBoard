@@ -11,11 +11,12 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "tel.halcyon.larkboard"
+        // The pt-BR test version: its own app, so it installs next to LarkBoard from Play.
+        applicationId = "tel.halcyon.larkboard.br"
         minSdk = 26
         targetSdk = 36
-        versionCode = 39
-        versionName = "0.21.2"
+        versionCode = 1
+        versionName = "0.21.2-br.1"
     }
 
     // Play upload key: kept outside the repo (default ~/.android-keys/larkboard/keystore.properties,

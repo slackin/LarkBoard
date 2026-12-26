@@ -15,10 +15,15 @@ u16 word before last (0: only the last word counts), u16 last word, u8 cost of a
 n times u16 word, commonest first, then n times u8 cost. Costs are -ln(probability) x 10.
 
 Usage: tools/make_nextwords.py eng_sentences.tsv self-dialogs.json woz-dialogs.json
+       tools/make_nextwords.py --pt por_sentences.tsv    (next_pt.bin, from words_pt.txt and phrases_extra_pt.txt)
 """
 import json, math, os, re, struct, sys
 from collections import Counter, defaultdict
 
+PT = sys.argv[1:2] == ["--pt"]
+if PT: del sys.argv[1]
+CODE = "pt" if PT else "en"
+PHRASES = "phrases_extra_pt.txt" if PT else "phrases_extra.txt"
 HERE = os.path.dirname(os.path.abspath(__file__))
 ASSETS = os.path.join(HERE, "..", "app", "src", "main", "assets")
 PHRASE_WEIGHT = 60
@@ -28,14 +33,16 @@ DISCOUNT = 0.75
 START = "\\"
 KEEP_CAPITALS = set("i i'm i'll i've i'd monday tuesday wednesday thursday friday saturday sunday january february march april may june july "
                     "august september october november december christmas thanksgiving easter halloween god english internet tv ok mom dad".split())
+if PT: KEEP_CAPITALS = set("deus natal páscoa carnaval brasil português internet tv ok whatsapp".split())
 
 display, freq = {}, {}
-for line in open(os.path.join(ASSETS, "words_en.txt"), encoding="utf-8"):
+for line in open(os.path.join(ASSETS, f"words_{CODE}.txt"), encoding="utf-8"):
     w, f = line.rstrip("\n").split("\t")
-    if not f.endswith("!") and w.isascii() and w.lower() not in display:
+    if not f.endswith("!") and (PT or w.isascii()) and w.lower() not in display:
         display[w.lower()] = w; freq[w.lower()] = int(f)
 
-TOKEN = re.compile(r"[A-Za-z]+(?:'[A-Za-z]+)*|[.!?]+|[^\sA-Za-z.!?]+")
+L = "A-Za-zÀ-ÖØ-öø-ÿ"
+TOKEN = re.compile(rf"[{L}]+(?:'[{L}]+)*|[.!?]+|[^\s{L}.!?]+")
 
 def tokens(text):
     """Lowercase words; START after a sentence's end; None for names, numbers and other unknowns."""
@@ -55,7 +62,7 @@ def tokens(text):
 
 lines, seen, capital, small = [], set(), Counter(), Counter()
 def add(text):
-    for m in re.finditer(r"(?<=[a-z,] )[A-Za-z]+", text):
+    for m in re.finditer(rf"(?<=[a-zà-öø-ÿ,] )[{L}]+", text):
         (capital if m[0][0].isupper() else small)[m[0].lower()] += 1
     lines.append(tokens(text))
 for line in open(sys.argv[1], encoding="utf-8"):
@@ -72,7 +79,7 @@ for ts in lines:
     if ts in seen: continue # the same sentence about someone else
     seen.add(ts); kept.append(ts)
     pairs.update((a, b) for a, b in zip(ts, ts[1:]) if a and b and b != START)
-phrases = [tuple(l.split()) for l in open(os.path.join(HERE, "phrases_extra.txt")) if l.strip() and not l.startswith("#")]
+phrases = [tuple(l.split()) for l in open(os.path.join(HERE, PHRASES), encoding="utf-8") if l.strip() and not l.startswith("#")]
 for p in phrases:
     for a, b in zip(p, p[1:]): pairs[a, b] += PHRASE_WEIGHT
 context = Counter()
@@ -129,8 +136,12 @@ for key in sorted(contexts, key=lambda k: (ids[k[0]], ids[k[1]])):
     out += struct.pack(">HHBH", ids[key[0]], ids[key[1]], cost(left), len(listed))
     out += b"".join(struct.pack(">H", ids[w]) for _, w in listed) + bytes(cost(p) for p, _ in listed)
     entries += len(listed)
-path = os.path.join(ASSETS, "next_en.bin")
+path = os.path.join(ASSETS, f"next_{CODE}.bin")
 open(path, "wb").write(out)
 print(len(order), "words,", len(contexts), "contexts,", entries, "entries,", len(out) // 1024, "KB")
-for c in [("", START), ("", "the"), ("on", "my"), (START, "i"), ("want", "to"), ("see", "you"), ("i'm", "on"), ("going", "to"), ("the", "store"), ("me", "know")]:
+if PT:
+    for c in [("", START), ("", "eu"), ("tudo", "bem"), (START, "eu"), ("a", "gente"), ("bom", "dia"), ("você", "pode")]:
+        print(c, [w for _, w in contexts.get(c, (0, []))[1][:8]])
+else:
+  for c in [("", START), ("", "the"), ("on", "my"), (START, "i"), ("want", "to"), ("see", "you"), ("i'm", "on"), ("going", "to"), ("the", "store"), ("me", "know")]:
     print(c, [w for _, w in contexts.get(c, (0, []))[1][:8]])

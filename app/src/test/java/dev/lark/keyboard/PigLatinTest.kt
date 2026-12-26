@@ -5,6 +5,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PigLatinTest {
+    @org.junit.Before fun english() { Lang.portuguese = false }
+    @org.junit.After fun back() { Lang.portuguese = true }
+
     @Test
     fun followsTheRules() {
         for ((plain, pig) in listOf(

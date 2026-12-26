@@ -484,7 +484,7 @@ class SettingsActivity : ComponentActivity() {
                     value = text,
                     onValueChange = { text = it },
                     placeholder = { Text("Tap here, then tap the mic on the keyboard") },
-                    supportingText = { Text("Try: “um so can we meet at 3, no, 4 tomorrow”") },
+                    supportingText = { Text(if (Lang.portuguese) "Diga: “hã, a gente pode se encontrar às 3, não, às 4 amanhã?”" else "Try: “um so can we meet at 3, no, 4 tomorrow”") },
                     minLines = 2,
                     // Like a messaging app: sentences start with a capital.
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
@@ -581,7 +581,7 @@ class SettingsActivity : ComponentActivity() {
                 { SwitchRow("Swipe typing", "Slide over a word's letters to type it.", prefs.glide) { prefs.glide = it } },
                 { SwitchRow("Terminal and coding keys", "Esc, Tab, Ctrl, arrows and more. Tap ?123, then >_.", prefs.toolKeys) { prefs.toolKeys = it } },
             )
-            Intro("In English, and worked out entirely on your phone. Nothing you type is learned or kept.")
+            Intro("In ${if (Lang.portuguese) "Portuguese" else "English"}, and worked out entirely on your phone. Nothing you type is learned or kept.")
         }
     }
 

@@ -12,18 +12,21 @@ import kotlin.math.min
  * the rest it weighs how likely the slip is (a neighboring key, two letters swapped) against how
  * common the word is, and leaves alone what isn't a clear case.
  */
-class Autocorrect(words: List<GlideLexicon.Word>) {
+class Autocorrect(words: List<GlideLexicon.Word>, private val portuguese: Boolean = false) {
 
     private class Entry(val word: GlideLexicon.Word, val letters: String)
 
     /** Every spelling by its lowercase form, commonest first. */
     private val known = HashMap<String, MutableList<GlideLexicon.Word>>(words.size * 2)
     private val byLength = Array(MAX_LENGTH + 2) { ArrayList<Entry>() }
+    /** Portuguese: the words with accents by what they are without, commonest first ("esta" → está). */
+    private val accented = HashMap<String, MutableList<GlideLexicon.Word>>()
 
     init {
         for (w in words) {
             known.getOrPut(w.text.lowercase()) { ArrayList(1) } += w
-            val letters = w.text.lowercase().filter { it != '\'' }
+            val letters = (if (portuguese) PortugueseWords.plain(w.text) else w.text.lowercase()).filter { it != '\'' }
+            if (portuguese && !w.offensive && letters != w.text.lowercase()) accented.getOrPut(letters) { ArrayList(1) } += w
             if (letters.length in 2..MAX_LENGTH + 1 && letters.all { it in 'a'..'z' }) byLength[letters.length] += Entry(w, letters)
         }
     }
@@ -42,9 +45,16 @@ class Autocorrect(words: List<GlideLexicon.Word>) {
         val lower = typed.lowercase()
         fun cased(s: String) = if (typed[0].isUpperCase()) s.replaceFirstChar { it.uppercase() } else s
 
-        if (lower == "i") return if (typed == "i") listOf("I") else emptyList()
-        (CONTRACTIONS[lower] ?: CLASSICS[lower])?.let { return listOf(cased(it)) }
-        if (lower in CASUAL) return emptyList()
+        if (portuguese) {
+            if (lower in PortugueseWords.CASUAL || PortugueseWords.LAUGH.matches(lower)) return emptyList()
+            PortugueseWords.CLASSICS[lower]?.let { return listOf(cased(it)) }
+            // Left out the accents: "voce", "nao". Where both are words ("esta", "e"), only when the plain one is rare.
+            val with = accented[lower].orEmpty()
+            val without = known[lower]?.firstOrNull { it.text == lower }
+            if (with.isNotEmpty() && with[0].freq > (without?.freq ?: 0) + ACCENT_FREQ) return with.take(OFFERED).map { cased(it.text) }
+        } else if (lower == "i") return if (typed == "i") listOf("I") else emptyList()
+        if (!portuguese) (CONTRACTIONS[lower] ?: CLASSICS[lower])?.let { return listOf(cased(it)) }
+        if (!portuguese && lower in CASUAL) return emptyList()
         known[lower]?.let { spellings ->
             // Known, but only with a capital: "monday", "i'm". Short ones ("la", "pm") are too often something else.
             val only = spellings.singleOrNull()?.text ?: return emptyList()
@@ -144,6 +154,8 @@ class Autocorrect(words: List<GlideLexicon.Word>) {
         /** What the words before are worth next to the slip itself. */
         private const val CONTEXT_SAYS = 0.7f
         private const val OWN_FREQ = 150
+        /** How much commoner the accented word must be than the plain one: about 60 times (1.15 a step). */
+        private const val ACCENT_FREQ = 30
         private const val LOG_STEP = 0.1398f
         /** Slip and rarity together must come in under this: how unlikely a word we don't know is on purpose. */
         private const val UNKNOWN = 28.5f

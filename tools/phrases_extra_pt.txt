@@ -1,0 +1,83 @@
+# Everyday Brazilian texting phrases the source sentences have too few of. One a line; "\" is where a sentence starts.
+\ tudo bem
+\ oi tudo bem
+\ oi tudo bem com você
+\ bom dia tudo bem
+\ bom dia
+\ boa tarde
+\ boa noite
+\ tô chegando
+\ já tô chegando
+\ já tô indo
+\ tô a caminho
+\ tô no trânsito
+\ vou me atrasar um pouco
+\ vou chegar atrasado
+\ muito obrigado
+\ muito obrigada
+\ obrigado pela ajuda
+\ valeu pela ajuda
+\ de nada
+\ com certeza
+\ pode ser
+\ pode deixar
+\ por mim tudo bem
+\ beleza combinado
+\ combinado então
+\ até amanhã
+\ até mais
+\ até mais tarde
+\ até logo
+\ a gente se vê
+\ a gente se fala
+\ a gente se fala depois
+\ me avisa quando chegar
+\ me avisa quando puder
+\ me liga quando puder
+\ te ligo mais tarde
+\ te mando mais tarde
+\ te aviso quando chegar
+\ você vem hoje
+\ você tá aí
+\ você tá em casa
+\ onde você tá
+\ que horas você chega
+\ que horas são
+\ o que você acha
+\ o que você vai fazer hoje
+\ não sei ainda
+\ não se preocupa
+\ não tem problema
+\ sem problema
+\ sinto muito
+\ feliz aniversário
+\ feliz natal
+\ feliz ano novo
+\ parabéns pelo seu dia
+\ bom trabalho
+\ bom fim de semana
+\ boa sorte
+\ boa viagem
+\ um beijo
+\ um abraço
+\ saudades de você
+\ tô com saudade
+\ eu te amo
+\ eu também te amo
+\ eu também não
+\ eu acho que sim
+\ eu acho que não
+\ eu vou ver e te falo
+\ vamos marcar alguma coisa
+\ vamos almoçar amanhã
+\ quer ir no cinema
+\ pode me mandar o endereço
+\ pode me ligar
+\ me manda uma mensagem
+\ me manda a localização
+\ me passa o pix
+\ qual é o seu número
+\ segue o arquivo em anexo
+\ fico no aguardo
+\ qualquer coisa me avisa
+\ qualquer dúvida estou à disposição

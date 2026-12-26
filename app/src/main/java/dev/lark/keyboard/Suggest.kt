@@ -97,7 +97,7 @@ class NextWords(private val data: ByteArray) {
                 if (out.size == count) return out.toList()
                 val id = u16(place + 3 + 2 * i)
                 val word = words[id]
-                if (id != START && word.startsWith(prefix, ignoreCase = true) && (prefix.isNotEmpty() || word.lowercase() !in UNASKED)) out += word
+                if (id != START && word.startsWith(prefix, ignoreCase = true) && (prefix.isNotEmpty() || word.lowercase().let { it !in UNASKED && it !in PortugueseWords.UNASKED })) out += word
             }
         }
         return out.toList()

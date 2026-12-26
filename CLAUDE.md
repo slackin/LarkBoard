@@ -1,5 +1,19 @@
 # lark-keyboard
 
+## This is the pt-BR branch
+
+LarkBoard in Brazilian Portuguese, for a tester: its own app ("LarkBoard BR", `tel.halcyon.larkboard.br`), next to the Play one.
+- `main` stays English. Bring its changes over with `git merge main`; never merge this branch into `main` as it is (app ID, name).
+- `Portuguese.kt` holds the language: prompts, spoken fixes, fun styles, word lists' exceptions, accents. `Lang.portuguese` switches it.
+  Shared files only have small hooks, to keep merges easy. The app's own screens and messages are still in English.
+- Words: `tools/make_wordlist_pt.py`, then `tools/make_nextwords.py --pt` (sources in their headers).
+- Cloud: asks for styles named `PT_BASIC` and so on, exported beside the English ones. A server without them answers 400;
+  then Basic and Grammar use the English instructions, and the rest say they aren't there. `server/deploy.sh` run from `main`
+  exports English only, which takes the Portuguese ones away.
+- Release: bump `versionCode` and `versionName` (0.21.2-br.N), write `deploy/notes-br.md` (in Portuguese), commit, push, then
+  `deploy/release_br.sh`: a GitHub pre-release with the APK. Signed with this machine's `~/.android/debug.keystore`; another key
+  can't update it.
+
 LarkBoard: an Android keyboard (IME) for voice dictation with AI cleanup. Made by Halcyon, published
 on Google Play from the Colonial Pool Company developer account (the privacy policy and terms name both).
 

@@ -19,11 +19,11 @@ interface Refiner {
  * keyboard's buttons, run on demand: "Grammar", "Pro", and the fun dialects under "⋯".
  */
 enum class Style(
-    val label: String,
+    private val english: String,
     /** For the fun styles: the voice the message is reworded in, and [SHARED_EXAMPLE] in it, which small models follow best. */
-    val voice: String? = null, val example: String = "",
+    val voice: String? = null, private val englishExample: String = "",
     /** Among the fun styles offered until the user picks their own ([Prefs.funStyles]). */
-    val standard: Boolean = false,
+    private val englishStandard: Boolean = false,
     /** [SECOND_EXAMPLE] in this voice, for the ones a single example leaves unsure of what to keep. */
     val second: String = "",
 ) {
@@ -39,41 +39,41 @@ enum class Style(
         "Redneck",
         "a playful, good-natured rural Southern US country voice: a drawl in the spelling " +
             "(fixin' to, goin'), and words like y'all, reckon, ain't, mighty and darn. Affectionate, never mean or mocking",
-        "Hey y'all, reckon you could grab some milk on your way home? I'll be back 'round 6.", standard = true,
+        "Hey y'all, reckon you could grab some milk on your way home? I'll be back 'round 6.", englishStandard = true,
     ),
     VICTORIAN(
         "Victorian",
         "the elaborate, courteous English of a Victorian lady or gentleman of the 1880s: formal, " +
             "ornate and a touch long-winded (\"I should be most obliged\", \"pray\", \"whereupon\")",
-        "Good day! Might I trouble you to procure some milk upon your journey home? I expect to return at about six o'clock.", standard = true,
+        "Good day! Might I trouble you to procure some milk upon your journey home? I expect to return at about six o'clock.", englishStandard = true,
     ),
     PIRATE(
         "Pirate",
         "the voice of a swashbuckling pirate: arr, ahoy, matey, ye, yer, aye, and nautical words",
-        "Ahoy, matey! Could ye fetch some milk on yer way back to port? I'll be returnin' 'round 6, aye.", standard = true,
+        "Ahoy, matey! Could ye fetch some milk on yer way back to port? I'll be returnin' 'round 6, aye.", englishStandard = true,
     ),
     SHAKESPEARE(
         "Shakespeare",
         "Shakespearean Early Modern English: thee, thou, thy, doth, hath, prithee, verily",
-        "Good morrow! Prithee, wouldst thou fetch some milk upon thy way home? I shall return at six of the clock.", standard = true,
+        "Good morrow! Prithee, wouldst thou fetch some milk upon thy way home? I shall return at six of the clock.", englishStandard = true,
     ),
     GEN_Z(
         "Gen Z",
         "casual Gen Z texting: mostly lowercase, slang like lowkey, fr, no cap, bestie, it's giving, and maybe one emoji",
-        "hey bestie can u grab milk on the way home?? ill be back around 6 fr 🙏", standard = true,
+        "hey bestie can u grab milk on the way home?? ill be back around 6 fr 🙏", englishStandard = true,
     ),
     AUSTRALIAN(
         "Australian",
         "a laid-back, friendly Australian voice: g'day, mate, reckon, arvo, heaps, no worries, no dramas, and shortened words like brekkie",
-        "G'day mate, can ya grab some milk on the way home? I'll be back 'round 6, no dramas.", standard = true,
+        "G'day mate, can ya grab some milk on the way home? I'll be back 'round 6, no dramas.", englishStandard = true,
     ),
     /** Made by rule ([PigLatin]), not by the AI. */
-    PIG_LATIN("Pig Latin", example = "Eyhay, ancay ouyay ickpay upway ilkmay onway ethay ayway omehay?", standard = true),
+    PIG_LATIN("Pig Latin", englishExample = "Eyhay, ancay ouyay ickpay upway ilkmay onway ethay ayway omehay?", englishStandard = true),
     KLINGON(
         "Klingon",
         "the voice of a proud Klingon warrior speaking English: blunt, fierce and booming, about honor, battle and glory, " +
             "opening with nuqneH or closing with Qapla' at most once. What is asked, planned or refused stays exactly that: a meeting is a meeting, not a fight. Every other word is plain English",
-        "nuqneH! Will you seize some milk on your journey home, warrior? I return at 6. Qapla'!", standard = true,
+        "nuqneH! Will you seize some milk on your journey home, warrior? I return at 6. Qapla'!", englishStandard = true,
         second = "Hear me! We cannot come. The car has fallen without honor and will not start! Is Friday acceptable? Qapla'!",
     ),
     SAGE(
@@ -134,13 +134,18 @@ enum class Style(
     ),
     ;
 
+    private val portuguese get() = if (Lang.portuguese) PortuguesePrompts.voices[this] else null
+    val label: String get() = (if (Lang.portuguese) PortuguesePrompts.label(this) else null) ?: english
+    val example: String get() = portuguese?.example ?: englishExample
+    val standard: Boolean get() = portuguese?.standard ?: englishStandard
+
     val isDialect: Boolean get() = ordinal > PRO.ordinal
     /** Made on the phone by a rule rather than by an AI engine. */
     val byRule: Boolean get() = this == PIG_LATIN
 
     companion object {
         /** All the fun styles. */
-        val dialects: List<Style> by lazy { entries.filter { it.isDialect } }
+        val dialects: List<Style> get() = entries.filter { it.isDialect && (!Lang.portuguese || it in PortuguesePrompts.voices) }
         const val SHARED_EXAMPLE = "Hey, can you pick up milk on the way home? I'll be back around 6."
         const val SECOND_EXAMPLE = "Sorry, we can't come. The car won't start. Is Friday okay?"
     }
@@ -235,7 +240,9 @@ class Refiners(context: Context, private val prefs: Prefs) {
 /** The instructions every engine gets, and output tidying for the smaller models. */
 object CleanupPrompt {
     /** The system prompt for [style]. */
-    fun system(style: Style): String = when (style) {
+    fun system(style: Style): String = (if (Lang.portuguese) PortuguesePrompts.system(style) else null) ?: english(style)
+
+    private fun english(style: Style): String = when (style) {
         Style.BASIC -> BASIC
         Style.GRAMMAR -> GRAMMAR
         Style.PRO -> PRO

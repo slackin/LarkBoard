@@ -1633,12 +1633,12 @@ class LarkImeService : InputMethodService() {
         scope.launch {
             withContext(Dispatchers.Default) {
                 runCatching {
-                    val words = assets.open("words_en.txt").bufferedReader().useLines { GlideLexicon.parse(it).toList() }
+                    val words = assets.open(Lang.words).bufferedReader().useLines { GlideLexicon.parse(it).toList() }
                     val decoder = if (swiping) GlideDecoder(GlideLexicon(words.asSequence())).also { it.warmUp() } else null
                     if (!needWords) return@runCatching Triple(decoder, null, null)
-                    val auto = Autocorrect(words).also { a -> WARM_UP.forEach { a.fix(it) } }
-                    val finder = Suggester(words, NextWords(assets.open("next_en.bin").use { it.readBytes() }), auto)
-                    WARM_UP.forEach { finder.suggest(it, "I will ", emptyList(), true, false, 3) }
+                    val auto = Autocorrect(words, Lang.portuguese).also { a -> WARM_UP.forEach { a.fix(it) } }
+                    val finder = Suggester(words, NextWords(assets.open(Lang.nextWords).use { it.readBytes() }), auto)
+                    WARM_UP.forEach { finder.suggest(it, if (Lang.portuguese) "eu vou " else "I will ", emptyList(), true, false, 3) }
                     Triple(decoder, auto, finder)
                 }.onFailure { android.util.Log.e("LarkIme", "The word list didn't load", it) }.getOrNull()
             }?.let { (decoder, auto, finder) ->
@@ -1839,7 +1839,7 @@ class LarkImeService : InputMethodService() {
         val ic = currentInputConnection
         val auto = autocorrect
         // "I" is a capital wherever sentences are, autocorrect or not.
-        val lonelyI = typed in I_WORDS && capitalizesHere()
+        val lonelyI = !Lang.portuguese && typed in I_WORDS && capitalizesHere()
         if (ic == null || typed.isEmpty() || !(lonelyI || correcting && auto != null && correctsHere()) || typed.lowercase() in leaveAlone) { commit(end); return }
         // Only when it's exactly the word just tapped, standing on its own.
         val before = ic.getTextBeforeCursor(typed.length + CONTEXT_CHARS, 0)?.toString().orEmpty()
@@ -2007,7 +2007,7 @@ class LarkImeService : InputMethodService() {
         /** What ends a word, besides space, and so has autocorrect look at it. */
         private val ENDS_WORD = setOf(".", ",", "!", "?", ";", ":", ")")
         private val I_WORDS = setOf("i", "i'm", "i'll", "i've", "i'd")
-        private val WARM_UP = listOf("tommorow", "definately", "teh", "peoole", "mornimg", "appoinment")
+        private val WARM_UP = if (Lang.portuguese) PortugueseWords.WARM_UP else listOf("tommorow", "definately", "teh", "peoole", "mornimg", "appoinment")
         /** Two spaces this close together end the sentence. */
         private const val DOUBLE_SPACE_MS = 600L
         /** How long the screen stays on for a dictation in which no words are heard. */
@@ -2019,8 +2019,9 @@ class LarkImeService : InputMethodService() {
         /** Words from the user's dictionary count as this common (0-255, log scale): they added them to use them. */
         private const val OWN_WORD_FREQ = 150
 
-        private const val SAMPLE_TRANSCRIPT =
-            "um yeah so me and jake aint gonna make it uh the the truck broke down can we do thursday at 3 no 4"
+        private val SAMPLE_TRANSCRIPT = if (Lang.portuguese)
+            "hã então eu e o jake num vai conseguir ir é o o caminhão quebrou pode ser quinta às 3 não às 4"
+        else "um yeah so me and jake aint gonna make it uh the the truck broke down can we do thursday at 3 no 4"
 
         /** What a phone's keypad has under each digit; under 0 what holding it types, under 1 nothing. */
         private val PHONE_LETTERS = listOf("+", "", "ABC", "DEF", "GHI", "JKL", "MNO", "PQRS", "TUV", "WXYZ")
@@ -2033,7 +2034,7 @@ class LarkImeService : InputMethodService() {
             "." to "?!…:;'\"", "," to "'\";:-–—", "!" to "¡", "?" to "¿", "'" to "’‘", "\"" to "”“„«»", "-" to "–—•·", "+" to "±", "/" to "\\|",
             "$" to "€£¥¢₹₽₩", "%" to "‰", "&" to "§", "*" to "★†‡", "#" to "№", "(" to "[{<", ")" to "]}>", "=" to "≠≈", "<" to "≤«", ">" to "≥»",
             "1" to "¹½⅓¼⅛", "2" to "²⅔", "3" to "³¾", "4" to "⁴", "0" to "°∅ⁿ", "°" to "′″", "•" to "·○●■", "π" to "Ωμ∞∑", "√" to "∛∫",
-        )
+        ) + if (Lang.portuguese) PortugueseWords.ALTERNATES else emptyMap()
 
         private val LETTER_ROWS = listOf(
             "qwertyuiop".map { it.toString() },

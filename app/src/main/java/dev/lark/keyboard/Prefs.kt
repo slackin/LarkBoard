@@ -141,7 +141,7 @@ class Prefs(context: Context) {
 /** What goes in when a dictation ends. The strip's buttons still switch to any other version. */
 enum class CleanupLevel(val label: String, val detail: String, /** Made from the basic cleanup; null for that itself. */ val style: Style?) {
     BASIC("Basic", "Punctuation added and fillers like “um” removed. Your words stay as you said them.", null),
-    ADVANCED("Advanced", "Basic, plus grammar mistakes fixed. The same as tapping Grammar.", Style.GRAMMAR),
+    ADVANCED("Advanced", "Basic, plus grammar mistakes fixed. The same as tapping Gramática.", Style.GRAMMAR),
     PROFESSIONAL("Professional", "Reworded to sound friendly and professional. The same as tapping Pro.", Style.PRO),
 }
 

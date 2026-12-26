@@ -6,6 +6,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ServerEnginesTest {
+    @org.junit.Before fun english() { Lang.portuguese = false }
+    @org.junit.After fun back() { Lang.portuguese = true }
+
     @Test
     fun examplesBecomeChatTurns() {
         val chat = CleanupPrompt.chat(Style.BASIC, "um hi", listOf("Jahnavi"))
