@@ -46,6 +46,8 @@ class NextWords(private val data: ByteArray) {
             val c = m.value[0]
             when {
                 c in ".!?\n" -> found += START
+                // What starts a question is counted apart, where the language marks it (make_nextwords.py).
+                c in "¿¡" -> (if (m.value.last() == '¿') ids["¿"] ?: START else START).let { if (found.lastOrNull() != it) found += it }
                 c.isLetter() -> found += ids[m.value.lowercase().replace('’', '\'')] ?: 0
                 c !in ",;:-–—\"“”" -> found += 0
             }
@@ -97,7 +99,7 @@ class NextWords(private val data: ByteArray) {
                 if (out.size == count) return out.toList()
                 val id = u16(place + 3 + 2 * i)
                 val word = words[id]
-                if (id != START && word.startsWith(prefix, ignoreCase = true) && (prefix.isNotEmpty() || word.lowercase().let { it !in UNASKED && it !in PortugueseWords.UNASKED })) out += word
+                if (id != START && word.startsWith(prefix, ignoreCase = true) && (prefix.isNotEmpty() || word.lowercase().let { it !in UNASKED && it !in Lang.pack?.unasked.orEmpty() })) out += word
             }
         }
         return out.toList()
@@ -105,7 +107,7 @@ class NextWords(private val data: ByteArray) {
 
     companion object {
         internal const val START = 1
-        private val TOKEN = Regex("""\p{L}+(?:['’]\p{L}+)*|[.!?\n]+|[^\s\p{L}.!?]+""")
+        private val TOKEN = Regex("""\p{L}+(?:['’]\p{L}+)*|[.!?\n]+|[¿¡]+|[^\s\p{L}.!?¿¡]+""")
         /** -ln of a word's own probability, from its frequency (0-255, a factor of 1.15 a step). */
         internal fun aloneCost(freq: Int) = (255 - freq) * 0.1398f - 1.6f
         /** Never offered out of the blue; typing them works like any other word. */
@@ -154,7 +156,7 @@ class Suggester(words: List<GlideLexicon.Word>, private val next: NextWords, pri
         fun add(s: Suggestion) {
             if (out.size < count && out.none { it.text.equals(s.text, ignoreCase = true) }) out += s
         }
-        val fixes = auto.fix(typed, own, sentenceStart, likely)
+        val fixes = auto.fix(typed, own, sentenceStart, likely, ahead)
         val endings = endings(typed.lowercase(), context, own).map(::cased).filter { !it.equals(typed, ignoreCase = true) }
         if (fixes.isNotEmpty() && correct) {
             add(Suggestion(typed, keeps = true))

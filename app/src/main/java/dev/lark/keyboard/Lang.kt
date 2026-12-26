@@ -1,0 +1,102 @@
+package dev.lark.keyboard
+
+/** The language LarkBoard works in: null for English, which the shared code holds itself. Each test branch sets its own. */
+object Lang {
+    @Volatile var pack: LanguagePack? = Spanish
+
+    val words: String get() = "words_${pack?.code ?: "en"}.txt"
+    val nextWords: String get() = "next_${pack?.code ?: "en"}.bin"
+    val emoji: String get() = pack?.let { "emoji_${it.code}.txt" } ?: "emoji.txt"
+}
+
+/** A fun style in another language: what [Style] itself holds in English. */
+class Voice(val label: String, val voice: String, val example: String, val second: String = "", val standard: Boolean = true)
+
+/** Everything LarkBoard needs to work in a language other than English. */
+abstract class LanguagePack(
+    /** As in the asset names: "pt". */
+    val code: String,
+    /** What the speech recognizer is asked to listen for. */
+    val speech: String,
+) {
+    /** What Cloud calls this language's instructions: "PT_BASIC". */
+    fun cloudName(style: Style) = "${code.uppercase()}_${style.name}"
+
+    /** The app's own texts, by their English (see [tr]). */
+    abstract val texts: Map<String, String>
+
+    // Cleanup. The headings "Examples:" and "Example:" stay English: CleanupPrompt.chat and the Cloud gateway look for them.
+    /** The fun styles there are in this language; the others stay out of sight. */
+    abstract val voices: Map<Style, Voice>
+    abstract val sharedExample: String
+    protected abstract val basic: String
+    protected abstract val grammar: String
+    protected abstract val pro: String
+    protected abstract fun dialect(v: Voice): String
+    /** What the Basic and Grammar buttons are called. */
+    protected abstract val basicLabel: String
+    protected abstract val grammarLabel: String
+
+    fun label(style: Style): String? = when (style) {
+        Style.BASIC -> basicLabel
+        Style.GRAMMAR -> grammarLabel
+        Style.PRO -> "Pro"
+        else -> voices[style]?.label
+    }
+
+    /** Null for a style this language doesn't have. */
+    fun system(style: Style): String? = when (style) {
+        Style.BASIC -> basic
+        Style.GRAMMAR -> grammar
+        Style.PRO -> pro
+        else -> voices[style]?.let(::dialect)
+    }
+
+    /** [SpokenFixes]: what a small model gets wrong, fixed by rule before the basic cleanup. */
+    abstract fun spokenFixes(transcript: String): String
+
+    // Autocorrect and suggestions: what they know beyond the word list, which has the missing accents.
+    abstract val classics: Map<String, String>
+    /** Texting shorthand and spoken forms: typed on purpose. */
+    abstract val casual: Set<String>
+    /** Laughter, however long. */
+    abstract val laugh: Regex
+    /** Never offered out of the blue; typing them works like any other word. */
+    abstract val unasked: Set<String>
+    /** The accented form [lower] can only be after the text [ahead], if there is one: "que" after "¿". */
+    open fun accentAfter(ahead: String, lower: String): String? = null
+
+    /** Letters after Z that have a key of their own, at the end of the home row. */
+    open val extraKey: Char? = null
+    /** What holding a key offers, where it isn't the same as in English. */
+    abstract val alternates: Map<String, String>
+
+    /** Typos to run through once, so the first real one is quick, and words to put before them. */
+    abstract val warmUp: List<String>
+    abstract val warmUpAfter: String
+    /** Debug builds: what holding the mic dictates. */
+    abstract val sample: String
+
+    companion object {
+        /** "voce" for "você": without its accents, in small letters. */
+        fun plain(word: String): String {
+            val lower = word.lowercase()
+            return if (lower.all { it.code < 128 }) lower
+            else java.text.Normalizer.normalize(lower, java.text.Normalizer.Form.NFD).filterNot { Character.getType(it) == Character.NON_SPACING_MARK.toInt() }
+        }
+    }
+}
+
+/**
+ * [english], one of the app's own texts, in the language LarkBoard works in ([Lang]); {0}, {1}… become [values].
+ * The English stays where it's used; the other languages find theirs by it ([LanguagePack.texts]). TranslationTest checks that none is missing.
+ */
+fun tr(english: String, vararg values: Any?): String {
+    var text = Lang.pack?.texts?.get(english) ?: english
+    if (values.isEmpty()) return text
+    // In one go: a value may itself hold a "{1}".
+    text = PLACE.replace(text) { m -> values.getOrNull(m.groupValues[1].toInt())?.toString() ?: "" }
+    return text
+}
+
+private val PLACE = Regex("""\{(\d)\}""")

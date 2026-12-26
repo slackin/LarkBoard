@@ -1,0 +1,93 @@
+# Everyday Latin American texting phrases the source sentences have too few of. One a line; "\" is where a sentence starts.
+\ hola cómo estás
+\ hola cómo están
+\ cómo estás
+\ cómo te va
+\ cómo te fue
+\ qué tal
+\ qué tal todo
+\ qué haces
+\ qué estás haciendo
+\ qué te parece
+\ qué quieres hacer
+\ qué pasó
+\ qué onda
+\ dónde estás
+\ a qué hora llegas
+\ a qué hora nos vemos
+\ buenos días
+\ buenas tardes
+\ buenas noches
+\ ya voy en camino
+\ voy en camino
+\ estoy en camino
+\ ya casi llego
+\ ya estoy llegando
+\ llego en un rato
+\ llego en cinco minutos
+\ voy a llegar tarde
+\ estoy en el tráfico
+\ muchas gracias
+\ muchas gracias por todo
+\ gracias por tu ayuda
+\ gracias por avisarme
+\ de nada
+\ con mucho gusto
+\ claro que sí
+\ por supuesto
+\ está bien
+\ todo bien
+\ me parece bien
+\ suena bien
+\ no te preocupes
+\ no hay problema
+\ no pasa nada
+\ lo siento mucho
+\ nos vemos mañana
+\ nos vemos pronto
+\ nos vemos luego
+\ hasta mañana
+\ hasta luego
+\ hablamos luego
+\ hablamos mañana
+\ te llamo más tarde
+\ te llamo en un rato
+\ te aviso cuando llegue
+\ te mando un mensaje
+\ te mando la ubicación
+\ avísame cuando llegues
+\ avísame cuando puedas
+\ llámame cuando puedas
+\ mándame la ubicación
+\ mándame un mensaje
+\ me puedes llamar
+\ me puedes mandar la dirección
+\ feliz cumpleaños
+\ feliz navidad
+\ feliz año nuevo
+\ que tengas un buen día
+\ que te vaya bien
+\ que descanses
+\ buen provecho
+\ buen viaje
+\ buena suerte
+\ buen fin de semana
+\ te quiero mucho
+\ te amo
+\ yo también te quiero
+\ te extraño mucho
+\ yo tampoco
+\ creo que sí
+\ creo que no
+\ no lo sé
+\ todavía no sé
+\ déjame ver
+\ vamos a comer
+\ quieres ir al cine
+\ nos juntamos mañana
+\ adjunto el archivo
+\ quedo atento
+\ quedo atenta
+\ quedo al pendiente
+\ cualquier cosa me avisas
+\ cualquier duda me avisas

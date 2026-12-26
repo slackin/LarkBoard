@@ -10,11 +10,13 @@ import java.io.File
 class CloudPromptExport {
     @Test
     fun export() {
-        Lang.portuguese = false
+        val pack = Lang.pack
+        Lang.pack = null
         write("build/cloud/prompts.json", Style.entries.filter { !it.byRule }.map { it.name to CleanupPrompt.system(it) })
-        Lang.portuguese = true
-        // Portuguese ones are "PT_BASIC" and so on: phones ask by name (CloudRefiner). In git, so main can deploy them too.
-        write("../server/prompts-pt.json", Style.entries.mapNotNull { s -> PortuguesePrompts.system(s)?.let { "PT_${s.name}" to it } })
+        Lang.pack = pack
+        // Other languages' are "PT_BASIC" and so on: phones ask by name (CloudRefiner). In git, so main can deploy them too.
+        for (p in listOf(Portuguese, Spanish))
+            write("../server/prompts-${p.code}.json", Style.entries.mapNotNull { s -> p.system(s)?.let { p.cloudName(s) to it } })
     }
 
     private fun write(path: String, prompts: List<Pair<String, String>>) {

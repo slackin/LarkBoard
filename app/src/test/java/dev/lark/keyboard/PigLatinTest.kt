@@ -5,8 +5,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PigLatinTest {
-    @org.junit.Before fun english() { Lang.portuguese = false }
-    @org.junit.After fun back() { Lang.portuguese = true }
+    private val pack = Lang.pack
+    @org.junit.Before fun english() { Lang.pack = null }
+    @org.junit.After fun back() { Lang.pack = pack }
 
     @Test
     fun followsTheRules() {

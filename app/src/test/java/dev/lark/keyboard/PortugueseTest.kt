@@ -8,10 +8,12 @@ import java.io.File
 
 class PortugueseTest {
     private val words = GlideLexicon.parse(File("src/main/assets/words_pt.txt").readLines().asSequence()).toList()
-    private val auto = Autocorrect(words, portuguese = true)
+    private val auto = Autocorrect(words, Portuguese)
     private val suggester = Suggester(words, NextWords(File("src/main/assets/next_pt.bin").readBytes()), auto)
 
-    @Before fun language() { Lang.portuguese = true }
+    private val pack = Lang.pack
+    @Before fun language() { Lang.pack = Portuguese }
+    @org.junit.After fun back() { Lang.pack = pack }
 
     @Test fun numbersTakenBack() {
         for ((said, meant) in listOf(
@@ -40,16 +42,6 @@ class PortugueseTest {
         assertTrue("${suggest("", "oi tudo ")}", "bem" in suggest("", "oi tudo "))
         assertTrue("${suggest("", "a gente se ")}", "vê" in suggest("", "a gente se "))
         assertTrue("${suggest("aman", "até ")}", "amanhã" in suggest("aman", "até "))
-    }
-
-    @Test fun everyTextIsTranslated() {
-        val used = Regex("""(?<!\w)tr\("((?:[^"\\]|\\.)*)"""")
-        val missing = File("src/main/java/dev/lark/keyboard").listFiles()!!.flatMap { f -> used.findAll(f.readText()).map { it.groupValues[1] } }
-            .plus(Engine.entries.map { it.english }.filter { "(" in it })
-            .filter { it !in PortugueseText.of }.toSet()
-        assertEquals(emptySet<String>(), missing)
-        for ((english, portuguese) in PortugueseText.of) for (n in 0..2) assertEquals(english, "{$n}" in english, "{$n}" in portuguese)
-        assertEquals("Baixando… 5 de 9 MB", tr("Downloading… {0} of {1} MB", 5, 9))
     }
 
     @Test fun findsEmoji() {

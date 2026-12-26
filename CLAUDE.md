@@ -1,20 +1,22 @@
 # lark-keyboard
 
-## This is the pt-BR branch
+## This is the es-419 branch
 
-LarkBoard in Brazilian Portuguese, for a tester: its own app ("LarkBoard BR", `tel.halcyon.larkboard.br`), next to the Play one.
+LarkBoard in Latin American Spanish, for testing: its own app ("LarkBoard ES", `tel.halcyon.larkboard.es`), next to the others.
+Made from `pt-BR`, and holds all three languages: the one to build the all-languages Play app from. `pt-BR` keeps its older shape.
 - `main` stays English. Bring its changes over with `git merge main`; never merge this branch into `main` as it is (app ID, name).
-- `Portuguese.kt` holds the language: prompts, spoken fixes, fun styles, word lists' exceptions, accents. `Lang.portuguese` switches it.
-  Shared files only have small hooks, to keep merges easy.
-- The app's own texts: `tr("English text {0}", value)` where they're used, their Portuguese in `PortugueseText.kt`, found by the English.
-  After merging `main`, wrap its new texts in `tr` and add their Portuguese; `PortugueseTest` fails for a `tr` without one.
-- Emoji search: `assets/emoji_pt.txt` (`tools/make_emoji.py --pt`).
-- The plan: both languages in the one Play app, chosen by the phone's language, once this is tested.
-- Words: `tools/make_wordlist_pt.py`, then `tools/make_nextwords.py --pt` (sources in their headers).
-- Cloud: asks for styles named `PT_BASIC` and so on. The unit test `CloudPromptExport` writes them to `server/prompts-pt.json`, and
-  `server/deploy.sh` adds them to the English ones. `main` has a copy of that file: when it changes, commit it there too.
-- Release: bump `versionCode` and `versionName` (0.21.2-br.N), write `deploy/notes-br.md` (in Portuguese), commit, push, then
-  `deploy/release_br.sh`: a GitHub pre-release with the APK. Signed with this machine's `~/.android/debug.keystore`; another key
+- `Lang.pack` is the language: null for English, else a `LanguagePack` (`Lang.kt`): `Portuguese.kt`, `Spanish.kt`. A pack holds the
+  prompts, fun styles, spoken fixes, autocorrect's exceptions, accents and texts. Tests set `Lang.pack` for theirs and put it back.
+- The app's own texts: `tr("English text {0}", value)` where they're used, translated in `PortugueseText.kt` and `SpanishText.kt`, found
+  by the English. After merging `main`, wrap its new texts in `tr` and translate them; `TranslationTest` fails for one without.
+- Spanish: Ñ has a key (`extraKey`; the 27th letter in `Glide.kt`, and its words can be swiped over N too). "¿" and "¡" open a
+  sentence (`wantsCapital`, `startsSentence`, `NextWords.context`); question words get their accent after "¿" (`accentAfter`).
+  Speech is es-US. Keep the user's tú / vos / usted; never vosotros. `coger` and the like count as offensive (`words_extra_es.txt`).
+- Words: `tools/make_wordlist_other.py pt|es`, then `tools/make_nextwords.py --pt|--es`; emoji: `tools/make_emoji.py --pt|--es`.
+- Cloud: asks for styles named `ES_BASIC` and so on. The unit test `CloudPromptExport` writes them to `server/prompts-XX.json`, and
+  `server/deploy.sh` adds them all to the English ones. `main` has copies: when one changes, commit it there too, and deploy.
+- Release: bump `versionCode` and `versionName` (0.21.2-es.N), write `deploy/notes-es.md` (in Spanish), commit, push, then
+  `deploy/release_es.sh`: a GitHub pre-release with the APK. Signed with this machine's `~/.android/debug.keystore`; another key
   can't update it.
 
 LarkBoard: an Android keyboard (IME) for voice dictation with AI cleanup. Made by Halcyon, published

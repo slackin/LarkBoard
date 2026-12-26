@@ -1237,7 +1237,7 @@ class LarkImeService : InputMethodService() {
             )
             rows += when {
                 // The home row is inset half a key at each end, like a real keyboard; touches there still hit A and L.
-                i == 1 && !symbols -> KeyboardView.Row(keys, indentStart = 0.5f, indentEnd = 0.5f, left = 5)
+                i == 1 && !symbols && chars.size < 10 -> KeyboardView.Row(keys, indentStart = 0.5f, indentEnd = 0.5f, left = 5)
                 else -> KeyboardView.Row(keys, left = 5)
             }
         }
@@ -1352,11 +1352,19 @@ class LarkImeService : InputMethodService() {
     private fun updateAutoShift() {
         if (shift == Shift.LOCKED || (shift == Shift.ONCE && !autoShift)) return // the user's own choice
         val wanted = !autoShiftOff && !spelling && !passwordField &&
-            (currentInputConnection?.getCursorCapsMode(currentInputEditorInfo?.inputType ?: 0) ?: 0) != 0
+            currentInputConnection?.let(::wantsCapital) == true
         if (wanted == autoShift) return
         autoShift = wanted
         shift = if (wanted) Shift.ONCE else Shift.OFF
         renderKeys()
+    }
+
+    /** Whether the app's field wants a capital at the cursor. Android's own rule doesn't know that "¿" and "¡" open a sentence. */
+    private fun wantsCapital(ic: android.view.inputmethod.InputConnection): Boolean {
+        if (ic.getCursorCapsMode(currentInputEditorInfo?.inputType ?: 0) != 0) return true
+        if (!capitalizesHere()) return false
+        val before = ic.getTextBeforeCursor(CONTEXT_CHARS, 0) ?: return false
+        return before.lastOrNull()?.let { it in "¿¡" } == true && startsSentence(before.toString())
     }
 
     /** Tap: capitalize the next letter. Double-tap: caps lock. Tap again: off. */
@@ -1415,7 +1423,7 @@ class LarkImeService : InputMethodService() {
     }
 
     private fun charKey(label: String): KeyboardView.Key {
-        val letter = label.singleOrNull()?.lowercaseChar()?.takeIf { it in 'a'..'z' }
+        val letter = label.singleOrNull()?.lowercaseChar()?.let(GlideLexicon::letter)
         val capital = letter != null && label != label.lowercase()
         val more = ALTERNATES[label.lowercase()].orEmpty().map { it.toString() }
             .mapNotNull { if (!capital) it else it.uppercase().takeIf { up -> up.length == 1 } }
@@ -1513,7 +1521,7 @@ class LarkImeService : InputMethodService() {
         typedKey()
     }
 
-    private fun startsSentence(ahead: String): Boolean = ahead.trimEnd(' ', '\t').let { it.isEmpty() || it.last() in ".!?\n" }
+    private fun startsSentence(ahead: String): Boolean = ahead.trimEnd(' ', '\t', '¿', '¡').let { it.isEmpty() || it.last() in ".!?\n" }
 
     // ---- Emoji ------------------------------------------------------------------
 
@@ -1624,7 +1632,7 @@ class LarkImeService : InputMethodService() {
         if (!wanted) { autocorrect = null; suggester = null }
         updateGlide()
         if (glideOwnWords == null) {
-            glideOwnWords = GlideLexicon(dictionary.words().asSequence().map { GlideLexicon.Word(it, OWN_WORD_FREQ) })
+            glideOwnWords = GlideLexicon(dictionary.words().asSequence().map { GlideLexicon.Word(it, OWN_WORD_FREQ) }, Lang.pack?.extraKey == 'ñ')
             ownWords = dictionary.words()
         }
         val needWords = wanted && suggester == null
@@ -1634,11 +1642,11 @@ class LarkImeService : InputMethodService() {
             withContext(Dispatchers.Default) {
                 runCatching {
                     val words = assets.open(Lang.words).bufferedReader().useLines { GlideLexicon.parse(it).toList() }
-                    val decoder = if (swiping) GlideDecoder(GlideLexicon(words.asSequence())).also { it.warmUp() } else null
+                    val decoder = if (swiping) GlideDecoder(GlideLexicon(words.asSequence(), Lang.pack?.extraKey == 'ñ')).also { it.warmUp() } else null
                     if (!needWords) return@runCatching Triple(decoder, null, null)
-                    val auto = Autocorrect(words, Lang.portuguese).also { a -> WARM_UP.forEach { a.fix(it) } }
+                    val auto = Autocorrect(words, Lang.pack).also { a -> WARM_UP.forEach { a.fix(it) } }
                     val finder = Suggester(words, NextWords(assets.open(Lang.nextWords).use { it.readBytes() }), auto)
-                    WARM_UP.forEach { finder.suggest(it, if (Lang.portuguese) "eu vou " else "I will ", emptyList(), true, false, 3) }
+                    WARM_UP.forEach { finder.suggest(it, Lang.pack?.warmUpAfter ?: "I will ", emptyList(), true, false, 3) }
                     Triple(decoder, auto, finder)
                 }.onFailure { android.util.Log.e("LarkIme", "The word list didn't load", it) }.getOrNull()
             }?.let { (decoder, auto, finder) ->
@@ -1673,7 +1681,7 @@ class LarkImeService : InputMethodService() {
         if (tapped.isNotEmpty() && spacesWords() && needsSpaceBefore(ic)) typeAfterWord(" ")
         if (spacesWords() && needsSpaceBefore(ic)) ic.commitText(" ", 1)
         // Capitals: as Shift says, or by itself where a sentence starts.
-        val sentenceStart = shift == Shift.OFF && !autoShiftOff && ic.getCursorCapsMode(currentInputEditorInfo?.inputType ?: 0) != 0
+        val sentenceStart = shift == Shift.OFF && !autoShiftOff && wantsCapital(ic)
         val choices = matches.map { m ->
             when {
                 shift == Shift.LOCKED -> m.word.text.uppercase()
@@ -1704,7 +1712,7 @@ class LarkImeService : InputMethodService() {
         val before = ic.getTextBeforeCursor(2, 0)
         if (before.isNullOrEmpty()) return false
         val last = before.last()
-        if (last.isWhitespace() || last in "([{<“‘#@/\\-_") return false
+        if (last.isWhitespace() || last in "([{<“‘#@/\\-_¿¡") return false
         // A straight quote opens when nothing, or a space, comes before it.
         return last !in "\"'" || !(before.length == 1 || before[0].isWhitespace())
     }
@@ -1839,7 +1847,7 @@ class LarkImeService : InputMethodService() {
         val ic = currentInputConnection
         val auto = autocorrect
         // "I" is a capital wherever sentences are, autocorrect or not.
-        val lonelyI = !Lang.portuguese && typed in I_WORDS && capitalizesHere()
+        val lonelyI = Lang.pack == null && typed in I_WORDS && capitalizesHere()
         if (ic == null || typed.isEmpty() || !(lonelyI || correcting && auto != null && correctsHere()) || typed.lowercase() in leaveAlone) { commit(end); return }
         // Only when it's exactly the word just tapped, standing on its own.
         val before = ic.getTextBeforeCursor(typed.length + CONTEXT_CHARS, 0)?.toString().orEmpty()
@@ -1849,7 +1857,7 @@ class LarkImeService : InputMethodService() {
         ) { commit(end); return }
         val started = android.os.SystemClock.elapsedRealtimeNanos()
         val fixes = if (lonelyI) listOf(typed.replaceFirstChar { it.uppercase() }) 
-            else auto!!.fix(typed, ownWords, startsSentence(ahead), suggester?.likelihood(ahead))
+            else auto!!.fix(typed, ownWords, startsSentence(ahead), suggester?.likelihood(ahead), ahead)
         // Never log the word: only how long it took.
         android.util.Log.d("LarkIme", "autocorrect: ${fixes.size} in ${(android.os.SystemClock.elapsedRealtimeNanos() - started) / 1000} µs")
         if (fixes.isEmpty()) { commit(end); return }
@@ -2007,7 +2015,7 @@ class LarkImeService : InputMethodService() {
         /** What ends a word, besides space, and so has autocorrect look at it. */
         private val ENDS_WORD = setOf(".", ",", "!", "?", ";", ":", ")")
         private val I_WORDS = setOf("i", "i'm", "i'll", "i've", "i'd")
-        private val WARM_UP = if (Lang.portuguese) PortugueseWords.WARM_UP else listOf("tommorow", "definately", "teh", "peoole", "mornimg", "appoinment")
+        private val WARM_UP = Lang.pack?.warmUp ?: listOf("tommorow", "definately", "teh", "peoole", "mornimg", "appoinment")
         /** Two spaces this close together end the sentence. */
         private const val DOUBLE_SPACE_MS = 600L
         /** How long the screen stays on for a dictation in which no words are heard. */
@@ -2019,9 +2027,8 @@ class LarkImeService : InputMethodService() {
         /** Words from the user's dictionary count as this common (0-255, log scale): they added them to use them. */
         private const val OWN_WORD_FREQ = 150
 
-        private val SAMPLE_TRANSCRIPT = if (Lang.portuguese)
-            "hã então eu e o jake num vai conseguir ir é o o caminhão quebrou pode ser quinta às 3 não às 4"
-        else "um yeah so me and jake aint gonna make it uh the the truck broke down can we do thursday at 3 no 4"
+        private val SAMPLE_TRANSCRIPT = Lang.pack?.sample ?:
+            "um yeah so me and jake aint gonna make it uh the the truck broke down can we do thursday at 3 no 4"
 
         /** What a phone's keypad has under each digit; under 0 what holding it types, under 1 nothing. */
         private val PHONE_LETTERS = listOf("+", "", "ABC", "DEF", "GHI", "JKL", "MNO", "PQRS", "TUV", "WXYZ")
@@ -2034,11 +2041,11 @@ class LarkImeService : InputMethodService() {
             "." to "?!…:;'\"", "," to "'\";:-–—", "!" to "¡", "?" to "¿", "'" to "’‘", "\"" to "”“„«»", "-" to "–—•·", "+" to "±", "/" to "\\|",
             "$" to "€£¥¢₹₽₩", "%" to "‰", "&" to "§", "*" to "★†‡", "#" to "№", "(" to "[{<", ")" to "]}>", "=" to "≠≈", "<" to "≤«", ">" to "≥»",
             "1" to "¹½⅓¼⅛", "2" to "²⅔", "3" to "³¾", "4" to "⁴", "0" to "°∅ⁿ", "°" to "′″", "•" to "·○●■", "π" to "Ωμ∞∑", "√" to "∛∫",
-        ) + if (Lang.portuguese) PortugueseWords.ALTERNATES else emptyMap()
+        ) + Lang.pack?.alternates.orEmpty()
 
         private val LETTER_ROWS = listOf(
             "qwertyuiop".map { it.toString() },
-            "asdfghjkl".map { it.toString() },
+            "asdfghjkl".map { it.toString() } + listOfNotNull(Lang.pack?.extraKey?.toString()),
             "zxcvbnm".map { it.toString() },
         )
         private val SYMBOL_ROWS = listOf(

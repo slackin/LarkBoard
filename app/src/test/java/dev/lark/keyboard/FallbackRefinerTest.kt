@@ -7,8 +7,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FallbackRefinerTest {
-    @org.junit.Before fun english() { Lang.portuguese = false }
-    @org.junit.After fun back() { Lang.portuguese = true }
+    private val pack = Lang.pack
+    @org.junit.Before fun english() { Lang.pack = null }
+    @org.junit.After fun back() { Lang.pack = pack }
 
     private class Fake(val answer: () -> String) : Refiner {
         var calls = 0

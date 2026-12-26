@@ -15,15 +15,13 @@ u16 word before last (0: only the last word counts), u16 last word, u8 cost of a
 n times u16 word, commonest first, then n times u8 cost. Costs are -ln(probability) x 10.
 
 Usage: tools/make_nextwords.py eng_sentences.tsv self-dialogs.json woz-dialogs.json
-       tools/make_nextwords.py --pt por_sentences.tsv    (next_pt.bin, from words_pt.txt and phrases_extra_pt.txt)
+       tools/make_nextwords.py --pt por_sentences.tsv    (next_pt.bin, from words_pt.txt and phrases_extra_pt.txt; --es likewise)
 """
 import json, math, os, re, struct, sys
 from collections import Counter, defaultdict
 
-PT = sys.argv[1:2] == ["--pt"]
-if PT: del sys.argv[1]
-CODE = "pt" if PT else "en"
-PHRASES = "phrases_extra_pt.txt" if PT else "phrases_extra.txt"
+CODE = sys.argv.pop(1)[2:] if sys.argv[1:2] in (["--pt"], ["--es"]) else "en"
+PHRASES = "phrases_extra.txt" if CODE == "en" else f"phrases_extra_{CODE}.txt"
 HERE = os.path.dirname(os.path.abspath(__file__))
 ASSETS = os.path.join(HERE, "..", "app", "src", "main", "assets")
 PHRASE_WEIGHT = 60
@@ -31,18 +29,24 @@ MIN_PAIR, MIN_TRIPLE, MIN_PAIR_CONTEXT, MIN_TRIPLE_CONTEXT = 3, 4, 5, 25
 MAX_NEXT, MAX_NEXT_TRIPLE = 400, 24
 DISCOUNT = 0.75
 START = "\\"
+ASK = "¿"  # opens a question: what follows it is counted apart from what starts other sentences
 KEEP_CAPITALS = set("i i'm i'll i've i'd monday tuesday wednesday thursday friday saturday sunday january february march april may june july "
                     "august september october november december christmas thanksgiving easter halloween god english internet tv ok mom dad".split())
-if PT: KEEP_CAPITALS = set("deus natal páscoa carnaval brasil português internet tv ok whatsapp".split())
+if CODE == "pt": KEEP_CAPITALS = set("deus natal páscoa carnaval brasil português internet tv ok whatsapp".split())
+if CODE == "es": KEEP_CAPITALS = set("dios navidad pascua español méxico internet tv ok whatsapp".split())
+# Spain's "you all", and a verb that is harmless there and vulgar in Latin America.
+SKIP = re.compile(r"\b(?:vosotr[oa]s|vuestr[oa]s?|os|\w+(?:áis|éis)|sois|vais|cog(?:er|e|es|en|í|ió|ido|iendo|emos))\b", re.I) if CODE == "es" else None
 
 display, freq = {}, {}
 for line in open(os.path.join(ASSETS, f"words_{CODE}.txt"), encoding="utf-8"):
     w, f = line.rstrip("\n").split("\t")
-    if not f.endswith("!") and (PT or w.isascii()) and w.lower() not in display:
+    if not f.endswith("!") and (CODE != "en" or w.isascii()) and w.lower() not in display:
         display[w.lower()] = w; freq[w.lower()] = int(f)
 
+display[ASK], freq[ASK] = ASK, 255
+
 L = "A-Za-zÀ-ÖØ-öø-ÿ"
-TOKEN = re.compile(rf"[{L}]+(?:'[{L}]+)*|[.!?]+|[^\s{L}.!?]+")
+TOKEN = re.compile(rf"[{L}]+(?:'[{L}]+)*|[.!?]+|[¿¡]+|[^\s{L}.!?¿¡]+")
 
 def tokens(text):
     """Lowercase words; START after a sentence's end; None for names, numbers and other unknowns."""
@@ -50,6 +54,10 @@ def tokens(text):
     for t in TOKEN.findall(text.replace("’", "'")):
         if t[0] in ".!?":
             out.append(START); first = True
+        elif t[0] in "¿¡":  # opens a sentence, even after a comma
+            if t[-1] == ASK: out.append(ASK)
+            elif out[-1] != START: out.append(START)
+            first = True
         elif t[0].isalpha():
             low = t.lower()
             # Names mid-sentence would only teach the sentences' favorite characters.
@@ -57,11 +65,12 @@ def tokens(text):
             out.append(low if known else None); first = False
         elif t not in ('"', "“", "”", ",", "-", "–", "—", ";", ":"):
             out.append(None); first = False
-    while out and out[-1] == START: out.pop()
+    while out and out[-1] in (START, ASK): out.pop()
     return out
 
 lines, seen, capital, small = [], set(), Counter(), Counter()
 def add(text):
+    if SKIP and SKIP.search(text): return
     for m in re.finditer(rf"(?<=[a-zà-öø-ÿ,] )[{L}]+", text):
         (capital if m[0][0].isupper() else small)[m[0].lower()] += 1
     lines.append(tokens(text))
@@ -78,7 +87,7 @@ for ts in lines:
     ts = tuple(None if t in names else t for t in ts)
     if ts in seen: continue # the same sentence about someone else
     seen.add(ts); kept.append(ts)
-    pairs.update((a, b) for a, b in zip(ts, ts[1:]) if a and b and b != START)
+    pairs.update((a, b) for a, b in zip(ts, ts[1:]) if a and b and b not in (START, ASK))
 phrases = [tuple(l.split()) for l in open(os.path.join(HERE, PHRASES), encoding="utf-8") if l.strip() and not l.startswith("#")]
 for p in phrases:
     for a, b in zip(p, p[1:]): pairs[a, b] += PHRASE_WEIGHT
@@ -87,11 +96,11 @@ for (a, b), n in pairs.items(): context[a] += n
 frequent = {p for p, n in pairs.items() if n >= MIN_TRIPLE_CONTEXT}
 triples = Counter()
 for ts in kept:
-    triples.update(t for t in zip(ts, ts[1:], ts[2:]) if t[2] and t[2] != START and t[:2] in frequent)
+    triples.update(t for t in zip(ts, ts[1:], ts[2:]) if t[2] and t[2] not in (START, ASK) and t[:2] in frequent)
 for p in phrases:
     for t in zip(p, p[1:], p[2:]): triples[t] += PHRASE_WEIGHT
 
-total = sum(math.exp(f * 0.1398) for f in freq.values())
+total = sum(math.exp(f * 0.1398) for w, f in freq.items() if w != ASK)
 uni = {w: math.exp(f * 0.1398) / total for w, f in freq.items()}
 def cost(p): return max(0, min(255, round(-math.log(p) * 10)))
 
@@ -139,7 +148,10 @@ for key in sorted(contexts, key=lambda k: (ids[k[0]], ids[k[1]])):
 path = os.path.join(ASSETS, f"next_{CODE}.bin")
 open(path, "wb").write(out)
 print(len(order), "words,", len(contexts), "contexts,", entries, "entries,", len(out) // 1024, "KB")
-if PT:
+if CODE == "es":
+    for c in [("", START), ("", ASK), ("", "yo"), ("muchas", "gracias"), ("buenos", "días"), ("a", "las"), ("te", "quiero"), ("", "muchas"), ("nos", "vemos")]:
+        print(c, [w for _, w in contexts.get(c, (0, []))[1][:8]])
+elif CODE == "pt":
     for c in [("", START), ("", "eu"), ("tudo", "bem"), (START, "eu"), ("a", "gente"), ("bom", "dia"), ("você", "pode")]:
         print(c, [w for _, w in contexts.get(c, (0, []))[1][:8]])
 else:

@@ -1,0 +1,8 @@
+next_es.bin, which words tend to follow which, holds counts made with tools/make_nextwords.py from:
+
+- Spanish sentences from Tatoeba, https://tatoeba.org, by its contributors, licensed CC BY 2.0 FR
+  (https://creativecommons.org/licenses/by/2.0/fr/).
+
+Changed: only counts of word pairs and triples are kept, without names, and a list of everyday phrases
+of our own was added. words_es.txt uses counts of single words from the same sentences.
+The sources' authors don't endorse LarkBoard.

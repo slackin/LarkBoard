@@ -12,12 +12,13 @@ DEST=/opt/larkboard-cloud
 
 ./gradlew -q :app:testDebugUnitTest --tests dev.lark.keyboard.CloudPromptExport
 test -s app/build/cloud/prompts.json
-# The Portuguese ones (styles named PT_...) come from the pt-BR branch, which writes server/prompts-pt.json; keep
-# the two branches' copies the same, so that deploying from either leaves both languages in place.
+# Other languages' (styles named PT_..., ES_...) come from their branches, whose CloudPromptExport writes
+# server/prompts-XX.json; keep every branch's copies the same, so that deploying from any leaves all in place.
 python3 - <<'PY'
-import json
+import glob, json
 path = "app/build/cloud/prompts.json"
-prompts = json.load(open(path, encoding="utf-8")) | json.load(open("server/prompts-pt.json", encoding="utf-8"))
+prompts = json.load(open(path, encoding="utf-8"))
+for other in sorted(glob.glob("server/prompts-*.json")): prompts |= json.load(open(other, encoding="utf-8"))
 json.dump(prompts, open(path, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 print(len(prompts), "styles")
 PY

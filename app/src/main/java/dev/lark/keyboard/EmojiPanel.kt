@@ -29,7 +29,7 @@ class EmojiList(val groups: List<Group>) {
 
     /** The emoji every word of [query] fits, best first: the name before the keywords, whole words before beginnings. */
     fun find(query: String, count: Int = 40): List<Emoji> {
-        val asked = (if (Lang.portuguese) PortugueseWords.plain(query) else query.lowercase()).split(' ').filter { it.isNotEmpty() }
+        val asked = (if (Lang.pack != null) LanguagePack.plain(query) else query.lowercase()).split(' ').filter { it.isNotEmpty() }
         if (asked.isEmpty()) return emptyList()
         val found = ArrayList<Pair<Int, Emoji>>()
         for (g in groups) for (e in g.emoji) {
@@ -59,7 +59,7 @@ class EmojiList(val groups: List<Group>) {
         /** Reads the list; slow enough to do off the main thread. */
         fun load(context: Context): EmojiList {
             val paint = Paint()
-            return context.assets.open(if (Lang.portuguese) "emoji_pt.txt" else "emoji.txt").bufferedReader().useLines { lines -> parse(lines) { paint.hasGlyph(it) } }
+            return context.assets.open(Lang.emoji).bufferedReader().useLines { lines -> parse(lines) { paint.hasGlyph(it) } }
         }
     }
 }

@@ -6,18 +6,18 @@ Sources, given as arguments (Unicode License v3, https://www.unicode.org/license
   2. CLDR's English names and keywords, annotations.json from cldr-json's cldr-annotations-full and
      cldr-annotations-derived-full (https://github.com/unicode-org/cldr-json)
 
-With --pt first and then CLDR's Portuguese files before the English ones: emoji_pt.txt, found by Portuguese words
-(without accents) as well as English ones.
+With --pt (or --es) first and then CLDR's Portuguese (es-419 and Spanish) files before the English ones: emoji_pt.txt
+(emoji_es.txt), found by those words, without accents, as well as English ones.
 
 Output: "#Group" lines, and one emoji a line: emoji<TAB>words to find it by<TAB>its skin tones, space-separated
 (light to dark; empty for emoji without them).
 """
 import json, os, re, sys, unicodedata
 
-PT = sys.argv[1:2] == ["--pt"]
-if PT: del sys.argv[1]
+LANG = sys.argv.pop(1)[2:] if sys.argv[1:2] in (["--pt"], ["--es"]) else None
+DULL = {"pt": "de da do com e a o", "es": "de del la el con y a en"}
 
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "app", "src", "main", "assets", "emoji_pt.txt" if PT else "emoji.txt")
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "app", "src", "main", "assets", f"emoji_{LANG}.txt" if LANG else "emoji.txt")
 GROUPS = {"Smileys & Emotion": "Smileys", "People & Body": "People", "Animals & Nature": "Nature", "Food & Drink": "Food",
           "Travel & Places": "Travel", "Activities": "Activities", "Objects": "Objects", "Symbols": "Symbols", "Flags": "Flags"}
 TONES = [chr(c) for c in range(0x1F3FB, 0x1F400)]
@@ -49,10 +49,10 @@ with open(OUT, "w", encoding="utf-8") as f:
     for name, emoji in groups.items():
         f.write(f"#{name}\n")
         for e, title, tones in emoji:
-            found = " ".join(([] if PT else [title]) + words.get(e.replace("️", ""), [])).lower()
-            if PT: found = "".join(c for c in unicodedata.normalize("NFD", found) if not unicodedata.combining(c))
+            found = " ".join(([] if LANG else [title]) + words.get(e.replace("️", ""), [])).lower()
+            if LANG: found = "".join(c for c in unicodedata.normalize("NFD", found) if not unicodedata.combining(c))
             keys = dict.fromkeys(re.findall(r"[a-z0-9]+", found.replace("’", "")))
-            for dull in ("with", "of", "and", "the", *(("de", "da", "do", "com", "e", "a", "o") if PT else ())): keys.pop(dull, None)
+            for dull in ("with", "of", "and", "the", *DULL.get(LANG, "").split()): keys.pop(dull, None)
             f.write(f"{e}\t{' '.join(keys)}\t{' '.join(tones[i] for i in range(5)) if len(tones) == 5 else ''}\n")
             count += 1
 print(count, "emoji,", os.path.getsize(OUT) // 1024, "KB")

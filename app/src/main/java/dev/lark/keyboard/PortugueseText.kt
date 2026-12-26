@@ -1,19 +1,5 @@
 package dev.lark.keyboard
 
-/**
- * [english], one of the app's own texts, in the language LarkBoard works in ([Lang]); {0}, {1}… become [values].
- * The English stays where it's used; the Portuguese is found here by it. PortugueseTest checks that none is missing.
- */
-fun tr(english: String, vararg values: Any?): String {
-    var text = (if (Lang.portuguese) PortugueseText.of[english] else null) ?: english
-    if (values.isEmpty()) return text
-    // In one go: a value may itself hold a "{1}".
-    text = PLACE.replace(text) { m -> values.getOrNull(m.groupValues[1].toInt())?.toString() ?: "" }
-    return text
-}
-
-private val PLACE = Regex("""\{(\d)\}""")
-
 /** The app's screens and messages in Brazilian Portuguese, by their English text. */
 internal object PortugueseText {
     val of: Map<String, String> = hashMapOf(
@@ -298,7 +284,7 @@ internal object PortugueseText {
         "Couldn't reach the API: {0}" to "Não consegui falar com a API: {0}",
         "The model declined to rewrite this text." to "O modelo se recusou a reescrever este texto.",
         "The model returned no text." to "O modelo não devolveu nenhum texto.",
-        "{0} isn't on LarkBoard Cloud in Portuguese yet." to "{0} ainda não está no LarkBoard Cloud em português.",
+        "{0} isn't on LarkBoard Cloud in this language yet." to "{0} ainda não está no LarkBoard Cloud neste idioma.",
         "Couldn't reach LarkBoard Cloud. Check your connection." to "Não consegui falar com o LarkBoard Cloud. Verifique a conexão.",
         "LarkBoard Cloud took too long to answer." to "O LarkBoard Cloud demorou demais para responder.",
         "LarkBoard Cloud returned no text." to "O LarkBoard Cloud não devolveu nenhum texto.",

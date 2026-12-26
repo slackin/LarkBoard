@@ -65,17 +65,19 @@ class CloudRefiner(context: Context) : Refiner {
     }
 
     /**
-     * Portuguese instructions have names of their own on the server ("PT_BASIC"). One that doesn't have them yet
+     * Other languages' instructions have names of their own on the server ("PT_BASIC"). One that doesn't have them yet
      * answers 400; its English ones do for Basic and Grammar, which keep the language, but not for the rest.
      */
-    override suspend fun refine(text: String, vocabulary: List<String>, style: Style): String =
-        if (!Lang.portuguese) ask(text, vocabulary, style, style.name)
+    override suspend fun refine(text: String, vocabulary: List<String>, style: Style): String {
+        val pack = Lang.pack
+        return if (pack == null) ask(text, vocabulary, style, style.name)
         else try {
-            ask(text, vocabulary, style, "PT_" + style.name)
+            ask(text, vocabulary, style, pack.cloudName(style))
         } catch (e: UnknownStyle) {
-            if (style != Style.BASIC && style != Style.GRAMMAR) throw RefineException(tr("{0} isn't on LarkBoard Cloud in Portuguese yet.", style.label), e)
+            if (style != Style.BASIC && style != Style.GRAMMAR) throw RefineException(tr("{0} isn't on LarkBoard Cloud in this language yet.", style.label), e)
             ask(text, vocabulary, style, style.name)
         }
+    }
 
     private class UnknownStyle : Exception()
 
@@ -135,7 +137,7 @@ class CloudRefiner(context: Context) : Refiner {
         val url = endpoint
         if (pausedMessage != null || !url.endsWith("/cleanup")) return@withContext
         runCatching {
-            val body = JSONObject().put("styles", JSONArray(styles.map { if (Lang.portuguese) "PT_" + it.name else it.name })).toString().toByteArray()
+            val body = JSONObject().put("styles", JSONArray(styles.map { Lang.pack?.cloudName(it) ?: it.name })).toString().toByteArray()
             val conn = URL(url.removeSuffix("/cleanup") + "/warm").openConnection() as HttpURLConnection
             try {
                 conn.requestMethod = "POST"; conn.connectTimeout = 5_000; conn.readTimeout = 5_000; conn.doOutput = true

@@ -9,6 +9,6 @@
     tools:targetApi="36">
     <subtype
         android:imeSubtypeMode="keyboard"
-        android:imeSubtypeLocale="pt_BR"
+        android:imeSubtypeLocale="es_US"
         android:label="@string/app_name" />
 </input-method>

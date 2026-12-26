@@ -134,10 +134,10 @@ enum class Style(
     ),
     ;
 
-    private val portuguese get() = if (Lang.portuguese) PortuguesePrompts.voices[this] else null
-    val label: String get() = (if (Lang.portuguese) PortuguesePrompts.label(this) else null) ?: english
-    val example: String get() = portuguese?.example ?: englishExample
-    val standard: Boolean get() = portuguese?.standard ?: englishStandard
+    private val translated get() = Lang.pack?.voices?.get(this)
+    val label: String get() = Lang.pack?.label(this) ?: english
+    val example: String get() = translated?.example ?: englishExample
+    val standard: Boolean get() = translated?.standard ?: englishStandard
 
     val isDialect: Boolean get() = ordinal > PRO.ordinal
     /** Made on the phone by a rule rather than by an AI engine. */
@@ -145,10 +145,10 @@ enum class Style(
 
     companion object {
         /** All the fun styles. */
-        val dialects: List<Style> get() = entries.filter { it.isDialect && (!Lang.portuguese || it in PortuguesePrompts.voices) }
+        val dialects: List<Style> get() = entries.filter { it.isDialect && Lang.pack.let { pack -> pack == null || it in pack.voices } }
         const val SHARED_EXAMPLE = "Hey, can you pick up milk on the way home? I'll be back around 6."
         /** [SHARED_EXAMPLE] in the user's language. */
-        val sharedExample: String get() = if (Lang.portuguese) PortuguesePrompts.SHARED_EXAMPLE else SHARED_EXAMPLE
+        val sharedExample: String get() = Lang.pack?.sharedExample ?: SHARED_EXAMPLE
         const val SECOND_EXAMPLE = "Sorry, we can't come. The car won't start. Is Friday okay?"
     }
 }
@@ -246,7 +246,7 @@ class Refiners(context: Context, private val prefs: Prefs) {
 /** The instructions every engine gets, and output tidying for the smaller models. */
 object CleanupPrompt {
     /** The system prompt for [style]. */
-    fun system(style: Style): String = (if (Lang.portuguese) PortuguesePrompts.system(style) else null) ?: english(style)
+    fun system(style: Style): String = Lang.pack?.system(style) ?: english(style)
 
     private fun english(style: Style): String = when (style) {
         Style.BASIC -> BASIC
