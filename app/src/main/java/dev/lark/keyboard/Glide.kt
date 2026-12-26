@@ -18,13 +18,13 @@ import kotlin.math.sqrt
  */
 
 /** The words swiping can type, grouped by first and last letter. Build it off the main thread. */
-class GlideLexicon(words: Sequence<Word>) {
+class GlideLexicon(words: Sequence<Word>, /** Ñ has a key of its own; its words can be swiped over N as well. */ enye: Boolean = false) {
     /** [freq] is on a 0-255 log scale. [offensive] words aren't put first when something else fits. */
     class Word(val text: String, val freq: Int, val offensive: Boolean = false)
 
-    internal class Entry(val word: Word, /** Letters 0-25 in order, doubled ones once: the path. */ val path: ByteArray, /** Which path letters are doubled. */ val doubled: Int)
+    internal class Entry(val word: Word, /** Letters 0-25 (26 is Ñ) in order, doubled ones once: the path. */ val path: ByteArray, /** Which path letters are doubled. */ val doubled: Int)
 
-    private val buckets = arrayOfNulls<ArrayList<Entry>>(26 * 26)
+    private val buckets = arrayOfNulls<ArrayList<Entry>>(KEYS * KEYS)
     var size = 0
         private set
 
@@ -34,15 +34,27 @@ class GlideLexicon(words: Sequence<Word>) {
         for (w in words) {
             if (!seen.add(w.text)) continue
             val entry = entry(w) ?: continue
-            val b = entry.path.first() * 26 + entry.path.last()
-            (buckets[b] ?: ArrayList<Entry>().also { buckets[b] = it }).add(entry)
+            add(entry)
+            if (enye && 'ñ' in w.text.lowercase()) entry(w, enye = true)?.let(::add)
             size++
         }
     }
 
-    internal fun bucket(first: Int, last: Int): List<Entry> = buckets[first * 26 + last] ?: emptyList()
+    private fun add(entry: Entry) {
+        val b = entry.path.first() * KEYS + entry.path.last()
+        (buckets[b] ?: ArrayList<Entry>().also { buckets[b] = it }).add(entry)
+    }
+
+    internal fun bucket(first: Int, last: Int): List<Entry> = buckets[first * KEYS + last] ?: emptyList()
 
     companion object {
+        /** A to Z, then Ñ. */
+        const val KEYS = 27
+        private const val ENYE = 'a' + 26
+
+        /** The letter a key stands for, as swiping counts them; null for other signs. */
+        fun letter(c: Char): Char? = if (c == 'ñ') ENYE else c.takeIf { it in 'a'..'z' }
+
         /** One word a line, "word<TAB>frequency", with "!" after the frequency of offensive ones. */
         fun parse(lines: Sequence<String>): Sequence<Word> = lines.mapNotNull { line ->
             val tab = line.indexOf('\t')
@@ -51,13 +63,13 @@ class GlideLexicon(words: Sequence<Word>) {
         }
 
         /** Null for words a swipe can't type: other characters in them, or all on one key ("I", "mm"). */
-        internal fun entry(w: Word): Entry? {
+        internal fun entry(w: Word, enye: Boolean = false): Entry? {
             val path = ByteArray(w.text.length)
             var n = 0
             var doubled = 0
-            for (c in fold(w.text)) {
+            for (c in if (enye) fold(w.text.lowercase().replace('ñ', ENYE)) else fold(w.text)) {
                 if (c == '\'' || c == '’') continue // "don't" is swiped d-o-n-t
-                if (c !in 'a'..'z') return null
+                if (c !in 'a'..ENYE) return null
                 val k = (c - 'a').toByte()
                 if (n > 0 && path[n - 1] == k) doubled = doubled or (1 shl min(n - 1, 31)) else path[n++] = k
             }
@@ -152,7 +164,7 @@ class GlideDecoder(private val lexicon: GlideLexicon, private val weights: Weigh
 
     /** Runs a few made-up swipes, so the first real one isn't slow while Android compiles this code. */
     fun warmUp() {
-        val layout = GlideLayout(FloatArray(26) { (it % 9) + 0.5f }, FloatArray(26) { (it / 9) * 1.3f })
+        val layout = GlideLayout(FloatArray(GlideLexicon.KEYS) { (it % 9) + 0.5f }, FloatArray(GlideLexicon.KEYS) { (it / 9) * 1.3f })
         repeat(12) { n -> decode(FloatArray(20) { n % 9 + it * 0.2f }, FloatArray(20) { it % 3 * 0.8f }, layout) }
     }
 
@@ -219,9 +231,9 @@ class GlideDecoder(private val lexicon: GlideLexicon, private val weights: Weigh
 
     /** Letters whose key is close enough to ([x], [y]) to have been meant, nearest first. */
     private fun near(layout: GlideLayout, x: Float, y: Float): List<Int> {
-        val d = FloatArray(26) { hypot(layout.x[it] - x, layout.y[it] - y) }
+        val d = FloatArray(layout.x.size) { hypot(layout.x[it] - x, layout.y[it] - y) }
         val limit = max(REACH, d.min() + 0.6f)
-        return (0 until 26).filter { d[it] <= limit }.sortedBy { d[it] }
+        return layout.x.indices.filter { d[it] <= limit }.sortedBy { d[it] }
     }
 
     private fun templateLength(path: ByteArray, layout: GlideLayout): Float {

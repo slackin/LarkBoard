@@ -132,6 +132,8 @@ class LarkImeService : InputMethodService() {
     private lateinit var emojiScroll: android.widget.HorizontalScrollView
     private lateinit var emojiMemory: EmojiMemory
     private var emojiList: EmojiList? = null
+    /** The language the keys and words are in. */
+    private var language: LanguagePack? = null
 
     /** A low screen (a phone held sideways): shorter keys and strip, to leave the app some room. */
     private var low = false
@@ -193,6 +195,8 @@ class LarkImeService : InputMethodService() {
     override fun onCreate() {
         super.onCreate()
         prefs = Prefs(this)
+        Lang.choose(this, prefs)
+        language = Lang.pack
         refiners = Refiners(this, prefs)
         dictionary = Dictionary(this)
         emojiMemory = EmojiMemory(this)
@@ -237,7 +241,7 @@ class LarkImeService : InputMethodService() {
             setOnApplyWindowInsetsListener { v, insets -> padForNavBar(v, insets); insets }
         }
         root.addView(buildStrip())
-        keyboard = KeyboardView(this, palette, rowDp = if (low) 40 else 54, split = split).apply { contentDescription = "Keyboard" }
+        keyboard = KeyboardView(this, palette, rowDp = if (low) 40 else 54, split = split).apply { contentDescription = tr("Keyboard") }
         root.addView(keyboard)
         emojiPanel = EmojiPanel(this, palette, emojiMemory, ::typeEmoji, onLetters = ::closeEmoji, onSearch = ::searchEmoji, onDelete = ::backspace)
         emojiPanel.visibility = View.GONE
@@ -359,8 +363,13 @@ class LarkImeService : InputMethodService() {
         super.onStartInputView(info, restarting)
         // Light/dark changed in settings since the keys were built: build them again. (A change of
         // the phone's own mode recreates the view by itself.)
+        // So did the language, here or in the phone's settings: its words and keys go with it.
+        // (Settings may have switched it already: they share the process, so compare with what this was built for.)
+        if (state == State.IDLE && !spelling) Lang.choose(this, prefs)
+        val otherLanguage = state == State.IDLE && !spelling && language !== Lang.pack
+        if (otherLanguage) forgetLanguage()
         if (state == State.IDLE && !spelling &&
-            (KeyboardPalette(this, prefs.theme).dark != palette.dark || split != (wide && prefs.splitWide))
+            (otherLanguage || KeyboardPalette(this, prefs.theme).dark != palette.dark || split != (wide && prefs.splitWide))
         ) {
             setInputView(onCreateInputView())
             setStatus(idleHint())
@@ -428,7 +437,7 @@ class LarkImeService : InputMethodService() {
         val selected = if (newSelEnd != newSelStart) currentInputConnection?.getSelectedText(0)?.toString()?.trim() else null
         // A word or name can go in the dictionary; more than that is text to clean up.
         if (!selected.isNullOrEmpty() && selected.length <= MAX_WORD && '\n' !in selected && selected.count { it == ' ' } < 3) {
-            showAction("Add “$selected” to dictionary") { startWordEdit(selected) }
+            showAction(tr("Add “{0}” to dictionary", selected)) { startWordEdit(selected) }
             actionIsAddWord = true
         } else if (actionIsAddWord) {
             hideActions()
@@ -449,7 +458,7 @@ class LarkImeService : InputMethodService() {
         // The keyboard closing (shade pulled down, app switched, rotation) ends the dictation
         // but keeps what was heard. It's delivered to the field it started in, or held if that's gone.
         if (state == State.LISTENING) {
-            setStatus("Finishing…")
+            setStatus(tr("Finishing…"))
             voice.stop()
         }
         super.onFinishInputView(finishingInput)
@@ -462,23 +471,23 @@ class LarkImeService : InputMethodService() {
         if (emojiSearch != null) closeEmoji()
         when (state) {
             State.IDLE -> startListening()
-            State.LISTENING -> { setStatus("Finishing…"); voice.stop() }
+            State.LISTENING -> { setStatus(tr("Finishing…")); voice.stop() }
             State.REFINING -> {
                 refineJob?.cancel()
                 state = State.IDLE
                 updateMic()
-                setStatus("Cancelled.")
+                setStatus(tr("Cancelled."))
             }
         }
     }
 
     private fun startListening() {
         if (passwordField) {
-            setStatus("Voice is off in password fields. Type it instead.")
+            setStatus(tr("Voice is off in password fields. Type it instead."))
             return
         }
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            setStatus("Microphone permission needed — opening LarkBoard settings.")
+            setStatus(tr("Microphone permission needed — opening LarkBoard settings."))
             startActivity(Intent(this, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             return
         }
@@ -491,7 +500,7 @@ class LarkImeService : InputMethodService() {
         listenField = activeField
         state = State.LISTENING
         updateMic()
-        setStatus("Listening… tap ■ when you're done.")
+        setStatus(tr("Listening… tap ■ when you're done."))
         voice.biasing = dictionary.words()
         voice.quietBackground = prefs.quietBackground
         if (prefs.refineEnabled) {
@@ -508,12 +517,12 @@ class LarkImeService : InputMethodService() {
         if (!prefs.refineEnabled) {
             state = State.IDLE
             updateMic()
-            deliver(PendingInsert(raw, raw, field, "Inserted (AI cleanup is off).", offerOriginal = false))
+            deliver(PendingInsert(raw, raw, field, tr("Inserted (AI cleanup is off)."), offerOriginal = false))
             return
         }
         state = State.REFINING
         updateMic()
-        setStatus("Cleaning up: “$raw”", italic = true)
+        setStatus(tr("Cleaning up: “{0}”", raw), italic = true)
         refineJob = scope.launch {
             // Whatever goes wrong, the user's words are never lost: the raw transcript goes in instead.
             val result = try {
@@ -533,14 +542,14 @@ class LarkImeService : InputMethodService() {
                 // Only the user's cancel cancels this job; a timeout inside the engine is just a failure.
                 if (!isActive) throw e
                 android.util.Log.w("LarkIme", "Cleanup timed out", e)
-                PendingInsert(raw, raw, field, "Cleanup timed out. Inserted the raw transcript.", offerOriginal = true, failed = true)
+                PendingInsert(raw, raw, field, tr("Cleanup timed out. Inserted the raw transcript."), offerOriginal = true, failed = true)
             } catch (e: RefineException) {
                 android.util.Log.w("LarkIme", "Cleanup failed", e)
-                PendingInsert(raw, raw, field, "${e.message} Inserted the raw transcript.", offerOriginal = true, failed = true)
+                PendingInsert(raw, raw, field, tr("{0} Inserted the raw transcript.", e.message), offerOriginal = true, failed = true)
             } catch (e: Throwable) {
                 // An engine bug (ML Kit, LiteRT native code) must not take the keyboard down with it.
                 android.util.Log.e("LarkIme", "Cleanup crashed", e)
-                PendingInsert(raw, raw, field, "Cleanup failed (${e.javaClass.simpleName}). Inserted the raw transcript.", offerOriginal = true, failed = true)
+                PendingInsert(raw, raw, field, tr("Cleanup failed ({0}). Inserted the raw transcript.", e.javaClass.simpleName), offerOriginal = true, failed = true)
             } finally {
                 state = State.IDLE
                 updateMic()
@@ -555,17 +564,17 @@ class LarkImeService : InputMethodService() {
      */
     private suspend fun furtherCleaned(basic: String, raw: String, field: String?): PendingInsert {
         val version = Version.of(prefs.cleanupLevel.style ?: Style.BASIC)
-        if (version == Version.BASIC) return PendingInsert(basic, raw, field, "Inserted. Review it, then send.", offerOriginal = true)
+        if (version == Version.BASIC) return PendingInsert(basic, raw, field, tr("Inserted. Review it, then send."), offerOriginal = true)
         return try {
             val started = android.os.SystemClock.elapsedRealtime()
             val text = dictionary.applyTo(SpokenFixes.after(refiners.current().refine(basic, dictionary.words(), version.style!!)))
             android.util.Log.i("LarkIme", "${prefs.engine} ${version.style} took ${android.os.SystemClock.elapsedRealtime() - started} ms before inserting")
-            PendingInsert(text, raw, field, "Inserted. Review it, then send.", offerOriginal = true, version = version, basic = basic)
+            PendingInsert(text, raw, field, tr("Inserted. Review it, then send."), offerOriginal = true, version = version, basic = basic)
         } catch (e: Exception) {
             // The user's own cancel stops everything; anything else still leaves a good basic cleanup.
             if (e is CancellationException && !kotlin.coroutines.coroutineContext.isActive) throw e
             android.util.Log.w("LarkIme", "${version.style} before inserting failed", e)
-            PendingInsert(basic, raw, field, "Couldn't do ${version.label}. Inserted the basic cleanup.", offerOriginal = true, failed = true)
+            PendingInsert(basic, raw, field, tr("Couldn't do {0}. Inserted the basic cleanup.", version.label), offerOriginal = true, failed = true)
         }
     }
 
@@ -605,9 +614,9 @@ class LarkImeService : InputMethodService() {
     private fun showPending() {
         if (pendingInsert == null || !::actionButton.isInitialized) return
         // Short: with both chips showing, the strip has room for about two dozen characters.
-        setStatus("Held: you left the field.")
-        showAction("Insert") { deliverPending() }
-        secondaryButton.text = "Discard"
+        setStatus(tr("Held: you left the field."))
+        showAction(tr("Insert")) { deliverPending() }
+        secondaryButton.text = tr("Discard")
         secondaryButton.visibility = View.VISIBLE
         secondaryButton.setOnClickListener { haptic(it); pendingInsert = null; hideActions(); setStatus(idleHint()) }
         secondaryButton.isFocusable = false
@@ -734,7 +743,7 @@ class LarkImeService : InputMethodService() {
             versionJob?.cancel()
             making = null
             inserted = typedText()
-            if (inserted == null) { flashStatus("Can't read the text in this field."); return }
+            if (inserted == null) { flashStatus(tr("Can't read the text in this field.")); return }
         }
         val ins = inserted ?: return
         val version = if (tapped == ins.showing && tapped != Version.BASIC) Version.BASIC else tapped
@@ -774,17 +783,17 @@ class LarkImeService : InputMethodService() {
                 ins.versions[version] = made
                 making = null
                 // Typed on in the meantime: replacing the text now would lose that.
-                if (currentSpan(ins) != current) { flashStatus("The text changed. Tap ${version.label} again."); return@launch }
+                if (currentSpan(ins) != current) { flashStatus(tr("The text changed. Tap {0} again.", version.label)); return@launch }
                 replaceSpan(ins, made, version)
                 refiners.takeNote()?.let { flashStatus(it) }
             } catch (e: CancellationException) {
                 if (!isActive) throw e
-                versionFailed(ins, "That took too long. Try again.")
+                versionFailed(ins, tr("That took too long. Try again."))
             } catch (e: RefineException) {
-                versionFailed(ins, e.message ?: "Couldn't make that version.")
+                versionFailed(ins, e.message ?: tr("Couldn't make that version."))
             } catch (e: Throwable) {
                 android.util.Log.e("LarkIme", "$style failed", e)
-                versionFailed(ins, "Couldn't make that version (${e.javaClass.simpleName}).")
+                versionFailed(ins, tr("Couldn't make that version ({0}).", e.javaClass.simpleName))
             }
         }
     }
@@ -816,7 +825,7 @@ class LarkImeService : InputMethodService() {
     private fun currentSpan(ins: Inserted): String? {
         val full = fieldText()
         if (ins.field != activeField || full == null || !DictatedSpan.plausible(full, ins.before, ins.after)) {
-            flashStatus("Couldn't find that text in this field.")
+            flashStatus(tr("Couldn't find that text in this field."))
             return null
         }
         val (start, end) = DictatedSpan.locate(full, ins.before, ins.after)
@@ -828,7 +837,7 @@ class LarkImeService : InputMethodService() {
         val ic = currentInputConnection ?: return
         val full = fieldText()
         if (ins.field != activeField || full == null || !DictatedSpan.plausible(full, ins.before, ins.after)) {
-            flashStatus("Couldn't find that text in this field.")
+            flashStatus(tr("Couldn't find that text in this field."))
             return
         }
         val (start, end) = DictatedSpan.locate(full, ins.before, ins.after)
@@ -854,7 +863,7 @@ class LarkImeService : InputMethodService() {
         }
 
         // Settings, always one tap away.
-        strip.addView(iconButton(R.drawable.ic_settings, "LarkBoard settings") {
+        strip.addView(iconButton(R.drawable.ic_settings, tr("LarkBoard settings")) {
             startActivity(Intent(this, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }, LinearLayout.LayoutParams(dp(40), dp(40)))
 
@@ -889,16 +898,16 @@ class LarkImeService : InputMethodService() {
             contentDescription = description
         }.also { versionChips[version] = it }
         for ((version, description) in listOf(
-            Version.ORIGINAL to "Original: exactly what you said",
-            Version.GRAMMAR to "Grammar: fix grammar mistakes",
-            Version.PRO to "Pro: reword to sound friendly and professional",
+            Version.ORIGINAL to tr("Original: exactly what you said"),
+            Version.GRAMMAR to tr("Grammar: fix grammar mistakes"),
+            Version.PRO to tr("Pro: reword to sound friendly and professional"),
         )) versionBar.addView(versionChip(version, description), LinearLayout.LayoutParams(0, dp(36), 1f).apply { marginStart = dp(4) })
         // "⋯" opens the dialects.
         moreChip = chip(primary = false).apply {
             visibility = View.VISIBLE
             text = "⋯"
             setPadding(0, 0, 0, 0)
-            contentDescription = "More styles: dialects like pirate or Victorian"
+            contentDescription = tr("More styles: dialects like pirate or Victorian")
             setOnClickListener { haptic(it); showingDialects = true; showSwapAction() }
         }
         versionBar.addView(moreChip, LinearLayout.LayoutParams(dp(40), dp(36)).apply { marginStart = dp(4) })
@@ -910,12 +919,12 @@ class LarkImeService : InputMethodService() {
             visibility = View.VISIBLE
             text = "‹"
             setPadding(0, 0, 0, 0)
-            contentDescription = "Back to Original, Grammar and Pro"
+            contentDescription = tr("Back to Original, Grammar and Pro")
             setOnClickListener { haptic(it); showingDialects = false; showSwapAction() }
         }, LinearLayout.LayoutParams(dp(40), dp(36)).apply { marginStart = dp(4) })
         for (version in Style.dialects.map { Version.of(it) }) {
             dialectRow.addView(
-                versionChip(version, "${version.label}: reword it in that voice, for fun"),
+                versionChip(version, tr("{0}: reword it in that voice, for fun", version.label)),
                 LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(36)).apply { marginStart = dp(4) },
             )
         }
@@ -952,7 +961,7 @@ class LarkImeService : InputMethodService() {
 
         micButton = ImageView(this).apply {
             scaleType = ImageView.ScaleType.CENTER
-            contentDescription = "Dictate"
+            contentDescription = tr("Dictate")
             elevation = dp(2).toFloat()
             setOnClickListener { haptic(this); onMicTapped() }
             isFocusable = false
@@ -1022,12 +1031,12 @@ class LarkImeService : InputMethodService() {
         }
 
     private fun idleHint() = when {
-        passwordField -> "Password field: voice is off."
-        !prefs.refineEnabled -> "Tap the mic and speak. (AI cleanup is off.)"
-        prefs.engine == Engine.CLAUDE && prefs.apiKey.isBlank() -> "Add your API key in LarkBoard settings to use Claude."
-        prefs.engine == Engine.OLLAMA && prefs.ollamaModel.isBlank() -> "Set up your Ollama server in LarkBoard settings."
-        prefs.engine == Engine.OPENAI && prefs.openaiModel.isBlank() -> "Set up your server in LarkBoard settings."
-        else -> "Tap the mic and speak."
+        passwordField -> tr("Password field: voice is off.")
+        !prefs.refineEnabled -> tr("Tap the mic and speak. (AI cleanup is off.)")
+        prefs.engine == Engine.CLAUDE && prefs.apiKey.isBlank() -> tr("Add your API key in LarkBoard settings to use Claude.")
+        prefs.engine == Engine.OLLAMA && prefs.ollamaModel.isBlank() -> tr("Set up your Ollama server in LarkBoard settings.")
+        prefs.engine == Engine.OPENAI && prefs.openaiModel.isBlank() -> tr("Set up your server in LarkBoard settings.")
+        else -> tr("Tap the mic and speak.")
     }
 
     private fun setStatus(text: String, italic: Boolean = false) {
@@ -1074,8 +1083,8 @@ class LarkImeService : InputMethodService() {
 
     private fun startWordEdit(heard: String) {
         wordEdit = WordEdit(heard, StringBuilder(heard))
-        showAction("Save") { saveWordEdit() }
-        secondaryButton.text = "Cancel"
+        showAction(tr("Save")) { saveWordEdit() }
+        secondaryButton.text = tr("Cancel")
         secondaryButton.visibility = View.VISIBLE
         secondaryButton.setOnClickListener { haptic(it); cancelWordEdit() }
         secondaryButton.isFocusable = false
@@ -1085,7 +1094,7 @@ class LarkImeService : InputMethodService() {
 
     private fun refreshWordEdit() {
         val edit = wordEdit ?: return
-        setStatus("Spell it your way: ${edit.text}▏")
+        setStatus(tr("Spell it your way: {0}▏", edit.text))
     }
 
     private fun cancelWordEdit() {
@@ -1113,8 +1122,8 @@ class LarkImeService : InputMethodService() {
             ic.commitText(selected.replace(edit.heard, word), 1)
         }
         setStatus(
-            if (word.equals(edit.heard, ignoreCase = false)) "Added “$word” to your dictionary."
-            else "Added “$word” to your dictionary. “${edit.heard}” will become “$word”.",
+            if (word.equals(edit.heard, ignoreCase = false)) tr("Added “{0}” to your dictionary.", word)
+            else tr("Added “{0}” to your dictionary. “{1}” will become “{2}”.", word, edit.heard, word),
         )
         showSwapAction()
     }
@@ -1150,10 +1159,10 @@ class LarkImeService : InputMethodService() {
         }
         val (icon, bg, fg, description) = when (state) {
             State.IDLE ->
-                if (passwordField) Quad(R.drawable.ic_mic, palette.keySpecial, palette.textDim, "Voice is off in password fields")
-                else Quad(R.drawable.ic_mic, palette.accent, palette.onAccent, "Dictate")
-            State.LISTENING -> Quad(R.drawable.ic_stop, palette.recording, Color.WHITE, "Stop and insert")
-            State.REFINING -> Quad(R.drawable.ic_close, palette.keySpecial, palette.text, "Cancel cleanup")
+                if (passwordField) Quad(R.drawable.ic_mic, palette.keySpecial, palette.textDim, tr("Voice is off in password fields"))
+                else Quad(R.drawable.ic_mic, palette.accent, palette.onAccent, tr("Dictate"))
+            State.LISTENING -> Quad(R.drawable.ic_stop, palette.recording, Color.WHITE, tr("Stop and insert"))
+            State.REFINING -> Quad(R.drawable.ic_close, palette.keySpecial, palette.text, tr("Cancel cleanup"))
         }
         micButton.setImageResource(icon)
         micButton.imageTintList = android.content.res.ColorStateList.valueOf(fg)
@@ -1187,14 +1196,14 @@ class LarkImeService : InputMethodService() {
         fun sign(s: String, weight: Float) = KeyboardView.Key(
             label = s, weight = weight, background = palette.keySpecial, foreground = palette.text,
         ) { commit(s) }
-        val delete = KeyboardView.Key(icon = R.drawable.ic_backspace, description = "Delete",
+        val delete = KeyboardView.Key(icon = R.drawable.ic_backspace, description = tr("Delete"),
             background = palette.keySpecial, foreground = palette.text, repeats = true, onPress = ::backspace)
-        val letters = KeyboardView.Key(label = "ABC", small = true, description = "Letters",
+        val letters = KeyboardView.Key(label = "ABC", small = true, description = tr("Letters"),
             background = palette.keySpecial, foreground = palette.text) { padOff = true; symbols = false; renderKeys() }
         val enter = enterKey().let { k -> KeyboardView.Key(k.label, k.icon, 1f, k.background, k.foreground, k.small, k.description, onPress = k.onPress) }
         fun row(from: Int, vararg side: KeyboardView.Key) = KeyboardView.Row((from..from + 2).map { digit(it) } + side, compact = true)
         if (pad == Pad.PIN) return listOf(row(1), row(4), row(7), KeyboardView.Row(listOf(delete, digit(0), enter), compact = true))
-        val space = KeyboardView.Key(label = "space", small = true, description = "Space",
+        val space = KeyboardView.Key(label = tr("space"), small = true, description = tr("Space"),
             background = palette.keySpecial, foreground = palette.textDim) { commit(" ") }
         return when (pad) {
             Pad.PHONE -> listOf(row(1, delete), row(4, sign("+", 0.5f), sign("-", 0.5f)), row(7, sign("*", 0.5f), sign("#", 0.5f)),
@@ -1227,17 +1236,17 @@ class LarkImeService : InputMethodService() {
             )
             if (i == 2 && symbols) keys += KeyboardView.Key(
                 label = if (moreSymbols) "?123" else "=\\<", weight = 1.5f, small = true,
-                description = if (moreSymbols) "First symbols page" else "More symbols",
+                description = if (moreSymbols) tr("First symbols page") else tr("More symbols"),
                 background = palette.keySpecial, foreground = palette.text,
             ) { moreSymbols = !moreSymbols; renderKeys() }
             chars.forEach { ch -> keys += charKey(if (shift != Shift.OFF && !symbols) ch.uppercase() else ch) }
             if (i == 2) keys += KeyboardView.Key(
-                icon = R.drawable.ic_backspace, weight = 1.5f, description = "Delete",
+                icon = R.drawable.ic_backspace, weight = 1.5f, description = tr("Delete"),
                 background = palette.keySpecial, foreground = palette.text, repeats = true, onPress = ::backspace,
             )
             rows += when {
                 // The home row is inset half a key at each end, like a real keyboard; touches there still hit A and L.
-                i == 1 && !symbols -> KeyboardView.Row(keys, indentStart = 0.5f, indentEnd = 0.5f, left = 5)
+                i == 1 && !symbols && chars.size < 10 -> KeyboardView.Row(keys, indentStart = 0.5f, indentEnd = 0.5f, left = 5)
                 else -> KeyboardView.Row(keys, left = 5)
             }
         }
@@ -1248,7 +1257,7 @@ class LarkImeService : InputMethodService() {
                 KeyEvent.META_ALT_ON -> "Alt + …"
                 else -> "Ctrl + Alt + …"
             },
-            weight = weight, small = true, description = "Space",
+            weight = weight, small = true, description = tr("Space"),
             background = if (held != 0) palette.accentContainer else palette.key, foreground = if (held != 0) palette.text else palette.textDim,
         ) { if (held != 0) sendKey(KeyEvent.KEYCODE_SPACE) else { space(); typedKey() } }
         val start = mutableListOf(
@@ -1264,9 +1273,9 @@ class LarkImeService : InputMethodService() {
         val emoji = !spelling && !passwordField && held == 0
         if (emoji) start += KeyboardView.Key(icon = R.drawable.ic_emoji, description = "Emoji",
             background = palette.keySpecial, foreground = palette.text) { openEmoji() }
-        start += if (symbols && toolsOn) KeyboardView.Key(label = ">_", small = true, description = "Terminal keys",
+        start += if (symbols && toolsOn) KeyboardView.Key(label = ">_", small = true, description = tr("Terminal keys"),
             background = if (showTools) palette.accentContainer else palette.keySpecial, foreground = palette.text) { tools = !tools; renderKeys() }
-        else KeyboardView.Key(icon = R.drawable.ic_globe, description = "Switch keyboard; hold to choose one",
+        else KeyboardView.Key(icon = R.drawable.ic_globe, description = tr("Switch keyboard; hold to choose one"),
             background = palette.keySpecial, foreground = palette.text, onHold = ::chooseKeyboard) { switchKeyboard() }
         start += charKey(if (showTools) "/" else ",")
         val end = listOf(charKey(if (showTools) "-" else "."), enterKey())
@@ -1294,18 +1303,18 @@ class LarkImeService : InputMethodService() {
             if (held != 0 && s.length == 1) sendChar(s[0]) else { commit(s); tapped.clear() }
         }
         return listOf(
-            KeyboardView.Row(listOf(press("Esc", KeyEvent.KEYCODE_ESCAPE, "Escape"), press("Tab", KeyEvent.KEYCODE_TAB),
+            KeyboardView.Row(listOf(press("Esc", KeyEvent.KEYCODE_ESCAPE, tr("Escape")), press("Tab", KeyEvent.KEYCODE_TAB),
                 hold("Ctrl", KeyEvent.META_CTRL_ON), hold("Alt", KeyEvent.META_ALT_ON),
-                press("Home", KeyEvent.KEYCODE_MOVE_HOME), press("↑", KeyEvent.KEYCODE_DPAD_UP, "Up", repeats = true),
-                press("End", KeyEvent.KEYCODE_MOVE_END), press("PgUp", KeyEvent.KEYCODE_PAGE_UP, "Page up", repeats = true))),
+                press("Home", KeyEvent.KEYCODE_MOVE_HOME), press("↑", KeyEvent.KEYCODE_DPAD_UP, tr("Up"), repeats = true),
+                press("End", KeyEvent.KEYCODE_MOVE_END), press("PgUp", KeyEvent.KEYCODE_PAGE_UP, tr("Page up"), repeats = true))),
             KeyboardView.Row(listOf(text("~"), text("|"), text("$"), text("_"),
-                press("←", KeyEvent.KEYCODE_DPAD_LEFT, "Left", repeats = true), press("↓", KeyEvent.KEYCODE_DPAD_DOWN, "Down", repeats = true),
-                press("→", KeyEvent.KEYCODE_DPAD_RIGHT, "Right", repeats = true), press("PgDn", KeyEvent.KEYCODE_PAGE_DOWN, "Page down", repeats = true))),
+                press("←", KeyEvent.KEYCODE_DPAD_LEFT, tr("Left"), repeats = true), press("↓", KeyEvent.KEYCODE_DPAD_DOWN, tr("Down"), repeats = true),
+                press("→", KeyEvent.KEYCODE_DPAD_RIGHT, tr("Right"), repeats = true), press("PgDn", KeyEvent.KEYCODE_PAGE_DOWN, tr("Page down"), repeats = true))),
             KeyboardView.Row(listOf(
-                KeyboardView.Key(label = "?123", weight = 1.5f, small = true, description = "Symbols",
+                KeyboardView.Key(label = "?123", weight = 1.5f, small = true, description = tr("Symbols"),
                     background = palette.keySpecial, foreground = palette.text) { tools = false; renderKeys() },
                 text("&&"), text("||"), text(">>"), text("./"), text("../"), text("--"),
-                KeyboardView.Key(icon = R.drawable.ic_backspace, weight = 1.5f, description = "Delete",
+                KeyboardView.Key(icon = R.drawable.ic_backspace, weight = 1.5f, description = tr("Delete"),
                     background = palette.keySpecial, foreground = palette.text, repeats = true, onPress = ::backspace))),
         )
     }
@@ -1352,11 +1361,19 @@ class LarkImeService : InputMethodService() {
     private fun updateAutoShift() {
         if (shift == Shift.LOCKED || (shift == Shift.ONCE && !autoShift)) return // the user's own choice
         val wanted = !autoShiftOff && !spelling && !passwordField &&
-            (currentInputConnection?.getCursorCapsMode(currentInputEditorInfo?.inputType ?: 0) ?: 0) != 0
+            currentInputConnection?.let(::wantsCapital) == true
         if (wanted == autoShift) return
         autoShift = wanted
         shift = if (wanted) Shift.ONCE else Shift.OFF
         renderKeys()
+    }
+
+    /** Whether the app's field wants a capital at the cursor. Android's own rule doesn't know that "¿" and "¡" open a sentence. */
+    private fun wantsCapital(ic: android.view.inputmethod.InputConnection): Boolean {
+        if (ic.getCursorCapsMode(currentInputEditorInfo?.inputType ?: 0) != 0) return true
+        if (!capitalizesHere()) return false
+        val before = ic.getTextBeforeCursor(CONTEXT_CHARS, 0) ?: return false
+        return before.lastOrNull()?.let { it in "¿¡" } == true && startsSentence(before.toString())
     }
 
     /** Tap: capitalize the next letter. Double-tap: caps lock. Tap again: off. */
@@ -1404,20 +1421,20 @@ class LarkImeService : InputMethodService() {
         fun text(label: String) =
             KeyboardView.Key(label = label, weight = 1.5f, small = true, background = bg, foreground = fg) { enter() }
         return when {
-            !actionKey -> icon(R.drawable.ic_return, "Enter")
-            action == EditorInfo.IME_ACTION_SEND -> icon(R.drawable.ic_send, "Send")
-            action == EditorInfo.IME_ACTION_SEARCH -> icon(R.drawable.ic_search, "Search")
-            action == EditorInfo.IME_ACTION_DONE -> icon(R.drawable.ic_check, "Done")
-            action == EditorInfo.IME_ACTION_GO -> text("Go")
-            action == EditorInfo.IME_ACTION_NEXT -> text("Next")
-            else -> icon(R.drawable.ic_return, "Enter")
+            !actionKey -> icon(R.drawable.ic_return, tr("Enter"))
+            action == EditorInfo.IME_ACTION_SEND -> icon(R.drawable.ic_send, tr("Send"))
+            action == EditorInfo.IME_ACTION_SEARCH -> icon(R.drawable.ic_search, tr("Search"))
+            action == EditorInfo.IME_ACTION_DONE -> icon(R.drawable.ic_check, tr("Done"))
+            action == EditorInfo.IME_ACTION_GO -> text(tr("Go"))
+            action == EditorInfo.IME_ACTION_NEXT -> text(tr("Next"))
+            else -> icon(R.drawable.ic_return, tr("Enter"))
         }
     }
 
     private fun charKey(label: String): KeyboardView.Key {
-        val letter = label.singleOrNull()?.lowercaseChar()?.takeIf { it in 'a'..'z' }
+        val letter = label.singleOrNull()?.lowercaseChar()?.let(GlideLexicon::letter)
         val capital = letter != null && label != label.lowercase()
-        val more = ALTERNATES[label.lowercase()].orEmpty().map { it.toString() }
+        val more = alternates(label.lowercase()).map { it.toString() }
             .mapNotNull { if (!capital) it else it.uppercase().takeIf { up -> up.length == 1 } }
         return KeyboardView.Key(
             label = label, background = palette.key, foreground = palette.text, letter = letter,
@@ -1490,7 +1507,7 @@ class LarkImeService : InputMethodService() {
             }
             if (suggestedFor != key || !suggesting()) return@launch
             showChoiceBar(found.map { s ->
-                Choice(if (s.keeps) "“${s.text}”" else s.text, lit = s.replaces, description = if (s.keeps) "Keep ${s.text}" else s.text) { pickSuggestion(s, typed) }
+                Choice(if (s.keeps) "“${s.text}”" else s.text, lit = s.replaces, description = if (s.keeps) tr("Keep {0}", s.text) else s.text) { pickSuggestion(s, typed) }
             }, evenly = true)
         }
     }
@@ -1513,7 +1530,7 @@ class LarkImeService : InputMethodService() {
         typedKey()
     }
 
-    private fun startsSentence(ahead: String): Boolean = ahead.trimEnd(' ', '\t').let { it.isEmpty() || it.last() in ".!?\n" }
+    private fun startsSentence(ahead: String): Boolean = ahead.trimEnd(' ', '\t', '¿', '¡').let { it.isEmpty() || it.last() in ".!?\n" }
 
     // ---- Emoji ------------------------------------------------------------------
 
@@ -1567,11 +1584,11 @@ class LarkImeService : InputMethodService() {
                 visibility = View.VISIBLE
                 text = "‹"
                 setPadding(0, 0, 0, 0)
-                contentDescription = "Back to all emoji"
+                contentDescription = tr("Back to all emoji")
                 setOnClickListener { haptic(it); hideActions(); if (state == State.IDLE) setStatus(idleHint()); openEmoji(); showSwapAction() }
             }, LinearLayout.LayoutParams(dp(40), dp(36)).apply { marginStart = dp(4) })
             emojiBar.addView(TextView(this).apply {
-                text = if (query.isEmpty()) "Type to find an emoji" else if (emojiFound.isEmpty()) "$query▏ Nothing found" else "$query▏"
+                text = if (query.isEmpty()) tr("Type to find an emoji") else if (emojiFound.isEmpty()) tr("{0}▏ Nothing found", query) else "$query▏"
                 setTextColor(if (query.isEmpty()) palette.textDim else palette.text)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
                 setPadding(dp(8), 0, dp(6), 0)
@@ -1615,6 +1632,14 @@ class LarkImeService : InputMethodService() {
 
     // ---- Swipe typing -----------------------------------------------------------
 
+    /** Lets go of everything loaded for the language before. */
+    private fun forgetLanguage() {
+        language = Lang.pack
+        glide = null; autocorrect = null; suggester = null; glideOwnWords = null; emojiList = null
+        endSwiped(); tapped.clear(); suggestedFor = null
+        forgetInsert()
+    }
+
     /** Loads the words, for swiping, autocorrect and suggestions, in the background the first time; lets go of what's switched off. */
     private fun prepareGlide() {
         val swiping = prefs.glide
@@ -1624,30 +1649,32 @@ class LarkImeService : InputMethodService() {
         if (!wanted) { autocorrect = null; suggester = null }
         updateGlide()
         if (glideOwnWords == null) {
-            glideOwnWords = GlideLexicon(dictionary.words().asSequence().map { GlideLexicon.Word(it, OWN_WORD_FREQ) })
+            glideOwnWords = GlideLexicon(dictionary.words().asSequence().map { GlideLexicon.Word(it, OWN_WORD_FREQ) }, Lang.pack?.extraKey == 'ñ')
             ownWords = dictionary.words()
         }
         val needWords = wanted && suggester == null
         if (wordsLoading || !(swiping && glide == null || needWords)) return
         wordsLoading = true
+        val loading = Lang.pack
         scope.launch {
             withContext(Dispatchers.Default) {
                 runCatching {
-                    val words = assets.open("words_en.txt").bufferedReader().useLines { GlideLexicon.parse(it).toList() }
-                    val decoder = if (swiping) GlideDecoder(GlideLexicon(words.asSequence())).also { it.warmUp() } else null
+                    val words = assets.open(Lang.words).bufferedReader().useLines { GlideLexicon.parse(it).toList() }
+                    val decoder = if (swiping) GlideDecoder(GlideLexicon(words.asSequence(), Lang.pack?.extraKey == 'ñ')).also { it.warmUp() } else null
                     if (!needWords) return@runCatching Triple(decoder, null, null)
-                    val auto = Autocorrect(words).also { a -> WARM_UP.forEach { a.fix(it) } }
-                    val finder = Suggester(words, NextWords(assets.open("next_en.bin").use { it.readBytes() }), auto)
-                    WARM_UP.forEach { finder.suggest(it, "I will ", emptyList(), true, false, 3) }
+                    val auto = Autocorrect(words, Lang.pack).also { a -> WARM_UP.forEach { a.fix(it) } }
+                    val finder = Suggester(words, NextWords(assets.open(Lang.nextWords).use { it.readBytes() }), auto)
+                    WARM_UP.forEach { finder.suggest(it, Lang.pack?.warmUpAfter ?: "I will ", emptyList(), true, false, 3) }
                     Triple(decoder, auto, finder)
                 }.onFailure { android.util.Log.e("LarkIme", "The word list didn't load", it) }.getOrNull()
-            }?.let { (decoder, auto, finder) ->
+            }?.takeIf { loading === Lang.pack }?.let { (decoder, auto, finder) ->
                 if (prefs.glide) glide = decoder ?: glide
                 autocorrect = auto ?: autocorrect
                 suggester = finder ?: suggester
             }
             wordsLoading = false
-            updateGlide()
+            // Changed meanwhile: these were the wrong words.
+            if (loading !== Lang.pack) prepareGlide() else updateGlide()
         }
     }
 
@@ -1673,7 +1700,7 @@ class LarkImeService : InputMethodService() {
         if (tapped.isNotEmpty() && spacesWords() && needsSpaceBefore(ic)) typeAfterWord(" ")
         if (spacesWords() && needsSpaceBefore(ic)) ic.commitText(" ", 1)
         // Capitals: as Shift says, or by itself where a sentence starts.
-        val sentenceStart = shift == Shift.OFF && !autoShiftOff && ic.getCursorCapsMode(currentInputEditorInfo?.inputType ?: 0) != 0
+        val sentenceStart = shift == Shift.OFF && !autoShiftOff && wantsCapital(ic)
         val choices = matches.map { m ->
             when {
                 shift == Shift.LOCKED -> m.word.text.uppercase()
@@ -1704,7 +1731,7 @@ class LarkImeService : InputMethodService() {
         val before = ic.getTextBeforeCursor(2, 0)
         if (before.isNullOrEmpty()) return false
         val last = before.last()
-        if (last.isWhitespace() || last in "([{<“‘#@/\\-_") return false
+        if (last.isWhitespace() || last in "([{<“‘#@/\\-_¿¡") return false
         // A straight quote opens when nothing, or a space, comes before it.
         return last !in "\"'" || !(before.length == 1 || before[0].isWhitespace())
     }
@@ -1726,7 +1753,7 @@ class LarkImeService : InputMethodService() {
         showChoiceBar(fitting.map { choice ->
             val chosen = choice == word.text
             // In quotes: what they typed, to keep it.
-            Choice(if (choice == word.typed) "“$choice”" else choice, chosen, if (chosen) "$choice, typed" else "Change to $choice") { pickChoice(choice) }
+            Choice(if (choice == word.typed) "“$choice”" else choice, chosen, if (chosen) tr("{0}, typed", choice) else tr("Change to {0}", choice)) { pickChoice(choice) }
         }, evenly = false)
     }
 
@@ -1757,7 +1784,7 @@ class LarkImeService : InputMethodService() {
         }, LinearLayout.LayoutParams(0, dp(36), if (evenly) 1f else choice.shown.length + 3f).apply { marginStart = dp(4) })
         if (choices.isEmpty()) choiceBar.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
         if (suggesting() && (inserted?.field == activeField && inserted != null || typedTextHere())) {
-            choiceBar.addView(iconButton(R.drawable.ic_sparkle, "Clean up this text: Grammar, Pro and styles") {
+            choiceBar.addView(iconButton(R.drawable.ic_sparkle, tr("Clean up this text: Grammar, Pro and styles")) {
                 typing = false
                 swiped = null
                 suggestJob?.cancel()
@@ -1839,7 +1866,7 @@ class LarkImeService : InputMethodService() {
         val ic = currentInputConnection
         val auto = autocorrect
         // "I" is a capital wherever sentences are, autocorrect or not.
-        val lonelyI = typed in I_WORDS && capitalizesHere()
+        val lonelyI = Lang.pack == null && typed in I_WORDS && capitalizesHere()
         if (ic == null || typed.isEmpty() || !(lonelyI || correcting && auto != null && correctsHere()) || typed.lowercase() in leaveAlone) { commit(end); return }
         // Only when it's exactly the word just tapped, standing on its own.
         val before = ic.getTextBeforeCursor(typed.length + CONTEXT_CHARS, 0)?.toString().orEmpty()
@@ -1849,7 +1876,7 @@ class LarkImeService : InputMethodService() {
         ) { commit(end); return }
         val started = android.os.SystemClock.elapsedRealtimeNanos()
         val fixes = if (lonelyI) listOf(typed.replaceFirstChar { it.uppercase() }) 
-            else auto!!.fix(typed, ownWords, startsSentence(ahead), suggester?.likelihood(ahead))
+            else auto!!.fix(typed, ownWords, startsSentence(ahead), suggester?.likelihood(ahead), ahead)
         // Never log the word: only how long it took.
         android.util.Log.d("LarkIme", "autocorrect: ${fixes.size} in ${(android.os.SystemClock.elapsedRealtimeNanos() - started) / 1000} µs")
         if (fixes.isEmpty()) { commit(end); return }
@@ -2007,7 +2034,7 @@ class LarkImeService : InputMethodService() {
         /** What ends a word, besides space, and so has autocorrect look at it. */
         private val ENDS_WORD = setOf(".", ",", "!", "?", ";", ":", ")")
         private val I_WORDS = setOf("i", "i'm", "i'll", "i've", "i'd")
-        private val WARM_UP = listOf("tommorow", "definately", "teh", "peoole", "mornimg", "appoinment")
+        private val WARM_UP get() = Lang.pack?.warmUp ?: listOf("tommorow", "definately", "teh", "peoole", "mornimg", "appoinment")
         /** Two spaces this close together end the sentence. */
         private const val DOUBLE_SPACE_MS = 600L
         /** How long the screen stays on for a dictation in which no words are heard. */
@@ -2019,7 +2046,7 @@ class LarkImeService : InputMethodService() {
         /** Words from the user's dictionary count as this common (0-255, log scale): they added them to use them. */
         private const val OWN_WORD_FREQ = 150
 
-        private const val SAMPLE_TRANSCRIPT =
+        private val SAMPLE_TRANSCRIPT get() = Lang.pack?.sample ?:
             "um yeah so me and jake aint gonna make it uh the the truck broke down can we do thursday at 3 no 4"
 
         /** What a phone's keypad has under each digit; under 0 what holding it types, under 1 nothing. */
@@ -2034,10 +2061,11 @@ class LarkImeService : InputMethodService() {
             "$" to "€£¥¢₹₽₩", "%" to "‰", "&" to "§", "*" to "★†‡", "#" to "№", "(" to "[{<", ")" to "]}>", "=" to "≠≈", "<" to "≤«", ">" to "≥»",
             "1" to "¹½⅓¼⅛", "2" to "²⅔", "3" to "³¾", "4" to "⁴", "0" to "°∅ⁿ", "°" to "′″", "•" to "·○●■", "π" to "Ωμ∞∑", "√" to "∛∫",
         )
+        private fun alternates(label: String) = Lang.pack?.alternates?.get(label) ?: ALTERNATES[label].orEmpty()
 
-        private val LETTER_ROWS = listOf(
+        private val LETTER_ROWS get() = listOf(
             "qwertyuiop".map { it.toString() },
-            "asdfghjkl".map { it.toString() },
+            "asdfghjkl".map { it.toString() } + listOfNotNull(Lang.pack?.extraKey?.toString()),
             "zxcvbnm".map { it.toString() },
         )
         private val SYMBOL_ROWS = listOf(

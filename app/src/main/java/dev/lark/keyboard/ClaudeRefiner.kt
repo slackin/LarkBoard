@@ -20,7 +20,7 @@ class ClaudeRefiner(private val prefs: Prefs) : Refiner {
 
     private fun client(): AnthropicClient {
         val key = prefs.apiKey
-        if (key.isBlank()) throw RefineException("Add your Anthropic API key in LarkBoard settings.")
+        if (key.isBlank()) throw RefineException(tr("Add your Anthropic API key in LarkBoard settings."))
         if (client == null || clientKey != key) {
             client = AnthropicOkHttpClient.builder()
                 .apiKey(key)
@@ -48,26 +48,26 @@ class ClaudeRefiner(private val prefs: Prefs) : Refiner {
         val response = try {
             client().beta().messages().create(params)
         } catch (e: UnauthorizedException) {
-            throw RefineException("API key was rejected. Check it in LarkBoard settings.", e)
+            throw RefineException(tr("API key was rejected. Check it in LarkBoard settings."), e)
         } catch (e: RateLimitException) {
-            throw RefineException("Rate limited by the API. Try again in a moment.", e)
+            throw RefineException(tr("Rate limited by the API. Try again in a moment."), e)
         } catch (e: AnthropicServiceException) {
-            throw RefineException("API error (${e.statusCode()}).", e)
+            throw RefineException(tr("API error ({0}).", e.statusCode()), e)
         } catch (e: RefineException) {
             throw e
         } catch (e: Exception) {
-            throw RefineException("Couldn't reach the API: ${e.message ?: e.javaClass.simpleName}", e)
+            throw RefineException(tr("Couldn't reach the API: {0}", e.message ?: e.javaClass.simpleName), e)
         }
 
         if (response.stopReason().orElse(null) == BetaStopReason.REFUSAL) {
-            throw RefineException("The model declined to rewrite this text.")
+            throw RefineException(tr("The model declined to rewrite this text."))
         }
 
         val out = response.content()
             .mapNotNull { it.text().orElse(null)?.text() }
             .joinToString("")
             .trim()
-        if (out.isEmpty()) throw RefineException("The model returned no text.")
+        if (out.isEmpty()) throw RefineException(tr("The model returned no text."))
         out
     }
 }

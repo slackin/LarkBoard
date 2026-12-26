@@ -1,6 +1,6 @@
 # lark-keyboard
 
-LarkBoard: an Android keyboard (IME) for voice dictation with AI cleanup. Made by Halcyon, published
+LarkBoard: an Android keyboard (IME) for voice dictation with AI cleanup, in English, Portuguese and Spanish. Made by Halcyon, published
 on Google Play from the Colonial Pool Company developer account (the privacy policy and terms name both).
 
 ## How it works
@@ -148,6 +148,19 @@ prompt. If the AI step fails, the raw transcript is inserted and the error is sh
   every rotation or unfolding): split keys (`Prefs.splitWide`, on by default, `Row.left`), number pads kept narrow,
   shorter keys sideways, and never Android's full-screen text box. Emulate a Fold with `adb shell wm size 1856x2160`
   + `wm density 420` (then `reset` both); force-stopping LarkBoard makes Android switch to another keyboard.
+- Languages: English, Brazilian Portuguese and Latin American Spanish. `Lang.pack` is the language: null for English, else a
+  `LanguagePack` (`Lang.kt`): `Portuguese.kt`, `Spanish.kt`, with prompts, fun styles, spoken fixes, autocorrect's exceptions, accents
+  and texts. It follows the phone, or `Prefs.language` (settings → Appearance and language), and is chosen again each time the
+  keyboard opens (`Lang.choose`, `forgetLanguage`): never keep something from it in a `val`. Tests set it with `Lang.use` and put it back.
+  - The app's own texts: `tr("English text {0}", value)` where they're used, translated in `PortugueseText.kt` and `SpanishText.kt`,
+    found by the English. `TranslationTest` fails for a `tr` without its translations; new texts need `tr` and both.
+  - Spanish: Ñ has a key (`extraKey`; the 27th letter in `Glide.kt`, and its words can be swiped over N too). "¿" and "¡" open a
+    sentence (`wantsCapital`, `startsSentence`, `NextWords.context`); question words get their accent after "¿" (`accentAfter`).
+    Speech is es-US. Keep the user's tú / vos / usted; never vosotros. `coger` and the like count as offensive (`words_extra_es.txt`).
+  - Words: `tools/make_wordlist_other.py pt|es`, then `tools/make_nextwords.py --pt|--es`; emoji: `tools/make_emoji.py --pt|--es`.
+  - Cloud: asks for styles named `PT_BASIC`, `ES_BASIC`. The unit test `CloudPromptExport` writes them to `server/prompts-XX.json`,
+    and `server/deploy.sh` adds them to the English ones: commit the file and deploy whenever a prompt changes.
+  - The test branches `pt-BR` and `es-419` (apps of their own, GitHub pre-releases) came before this; new work goes on `main`.
 - Personal dictionary (`Dictionary.kt`): words spelled the user's way plus the mishearings
   seen for each. Added by selecting text in any field and tapping "Add to dictionary" on the
   keyboard (the keys then type into the word, not the field), or in settings. Used three ways:

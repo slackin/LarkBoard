@@ -5,6 +5,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PigLatinTest {
+    private val pack = Lang.pack
+    @org.junit.Before fun english() { Lang.use(null) }
+    @org.junit.After fun back() { Lang.use(pack) }
+
     @Test
     fun followsTheRules() {
         for ((plain, pig) in listOf(

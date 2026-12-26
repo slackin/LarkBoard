@@ -16,14 +16,14 @@ import java.net.URL
  * the user before sending, never anything they dictated or typed.
  */
 object Feedback {
-    enum class Kind(val label: String) { BUG("Bug"), IDEA("Idea"), OTHER("Other") }
+    enum class Kind(private val english: String) { BUG("Bug"), IDEA("Idea"), OTHER("Other"); val label: String get() = tr(english) }
 
     /** App version, Android version, phone model and engine, as shown in the dialog and sent. */
     fun details(context: Context, prefs: Prefs): Map<String, String> = linkedMapOf(
         "app_version" to (runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: ""),
         "android" to Build.VERSION.RELEASE,
         "device" to listOf(Build.MANUFACTURER.replaceFirstChar { it.uppercase() }, Build.MODEL).distinct().joinToString(" "),
-        "engine" to prefs.engine.label,
+        "engine" to prefs.engine.english,
     )
 
     fun describe(details: Map<String, String>) =
@@ -42,17 +42,17 @@ object Feedback {
                 outputStream.use { it.write(bytes) }
             }
         } catch (e: IOException) {
-            throw RefineException("Couldn't send it. Check your connection and try again.", e)
+            throw RefineException(tr("Couldn't send it. Check your connection and try again."), e)
         }
         try {
-            when (val code = try { conn.responseCode } catch (e: IOException) { throw RefineException("Couldn't send it. Check your connection and try again.", e) }) {
+            when (val code = try { conn.responseCode } catch (e: IOException) { throw RefineException(tr("Couldn't send it. Check your connection and try again."), e) }) {
                 200 -> Unit
-                429 -> throw RefineException("You've sent a few already. Please try again in an hour.")
+                429 -> throw RefineException(tr("You've sent a few already. Please try again in an hour."))
                 400 -> throw RefineException(
-                    if (conn.errorStream?.bufferedReader()?.readText()?.contains("bad_email") == true) "That email address doesn't look right."
-                    else "Couldn't send it ($code).")
-                413 -> throw RefineException("That's too long. Please keep it under 4,000 characters.")
-                else -> throw RefineException("Couldn't send it right now ($code). Please try again later.")
+                    if (conn.errorStream?.bufferedReader()?.readText()?.contains("bad_email") == true) tr("That email address doesn't look right.")
+                    else tr("Couldn't send it ({0}).", code))
+                413 -> throw RefineException(tr("That's too long. Please keep it under 4,000 characters."))
+                else -> throw RefineException(tr("Couldn't send it right now ({0}). Please try again later.", code))
             }
         } finally {
             conn.disconnect()

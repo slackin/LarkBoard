@@ -1,0 +1,8 @@
+# Everyday and texting words the Portuguese word list lacks or ranks too low: a frequency (0-255, log scale), then words.
+190 é
+150 tá pra né tô oi
+135 pro cê tchau beleza valeu obrigado obrigada
+120 pras pros tava cadê legal amanhã oii vamos
+105 galera cara mano blz vlw vc tb uai eita opa bora tipo
+95 whatsapp instagram celular notebook app internet selfie wifi pix boleto churrasco feijoada rolê
+90 aguardo anexo

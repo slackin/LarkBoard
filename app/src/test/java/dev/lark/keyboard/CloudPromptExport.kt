@@ -10,10 +10,19 @@ import java.io.File
 class CloudPromptExport {
     @Test
     fun export() {
-        val styles = Style.entries.filter { !it.byRule }.joinToString(",\n") { "  ${json(it.name)}: ${json(CleanupPrompt.system(it))}" }
-        val out = File("build/cloud/prompts.json")
+        val pack = Lang.pack
+        Lang.use(null)
+        write("build/cloud/prompts.json", Style.entries.filter { !it.byRule }.map { it.name to CleanupPrompt.system(it) })
+        Lang.use(pack)
+        // Other languages' are "PT_BASIC" and so on: phones ask by name (CloudRefiner). In git, so main can deploy them too.
+        for (p in listOf(Portuguese, Spanish))
+            write("../server/prompts-${p.code}.json", Style.entries.mapNotNull { s -> p.system(s)?.let { p.cloudName(s) to it } })
+    }
+
+    private fun write(path: String, prompts: List<Pair<String, String>>) {
+        val out = File(path)
         out.parentFile.mkdirs()
-        out.writeText("{\n$styles\n}\n")
+        out.writeText(prompts.joinToString(",\n", "{\n", "\n}\n") { (name, prompt) -> "  ${json(name)}: ${json(prompt)}" })
     }
 
     private fun json(s: String) = buildString {

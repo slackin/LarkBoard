@@ -29,7 +29,7 @@ class EmojiList(val groups: List<Group>) {
 
     /** The emoji every word of [query] fits, best first: the name before the keywords, whole words before beginnings. */
     fun find(query: String, count: Int = 40): List<Emoji> {
-        val asked = query.lowercase().split(' ').filter { it.isNotEmpty() }
+        val asked = (if (Lang.pack != null) LanguagePack.plain(query) else query.lowercase()).split(' ').filter { it.isNotEmpty() }
         if (asked.isEmpty()) return emptyList()
         val found = ArrayList<Pair<Int, Emoji>>()
         for (g in groups) for (e in g.emoji) {
@@ -59,7 +59,7 @@ class EmojiList(val groups: List<Group>) {
         /** Reads the list; slow enough to do off the main thread. */
         fun load(context: Context): EmojiList {
             val paint = Paint()
-            return context.assets.open("emoji.txt").bufferedReader().useLines { lines -> parse(lines) { paint.hasGlyph(it) } }
+            return context.assets.open(Lang.emoji).bufferedReader().useLines { lines -> parse(lines) { paint.hasGlyph(it) } }
         }
     }
 }
@@ -158,13 +158,13 @@ class EmojiPanel(
             scaleType = ImageView.ScaleType.CENTER
         }).apply { background = pressable(palette.keySpecial); contentDescription = description; isFocusable = false }
         fun place(view: View, weight: Float) = bottom.addView(view, LayoutParams(0, dp(40), weight).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) })
-        place(button("ABC", 0, "Letters").apply { setOnClickListener { tap(it); onLetters() } }, 1.5f)
-        place(button("Search emoji", 0, "Search emoji").apply {
+        place(button("ABC", 0, tr("Letters")).apply { setOnClickListener { tap(it); onLetters() } }, 1.5f)
+        place(button(tr("Search emoji"), 0, tr("Search emoji")).apply {
             background = pressable(palette.key)
             (this as TextView).setTextColor(palette.textDim)
             setOnClickListener { tap(it); onSearch() }
         }, 5f)
-        place(button(null, R.drawable.ic_backspace, "Delete").apply { repeatWhileHeld(this, onDelete) }, 1.5f)
+        place(button(null, R.drawable.ic_backspace, tr("Delete")).apply { repeatWhileHeld(this, onDelete) }, 1.5f)
         addView(bottom, LayoutParams(LayoutParams.MATCH_PARENT, dp(46)))
     }
 
@@ -192,7 +192,7 @@ class EmojiPanel(
         val out = ArrayList<Line>()
         starts = shown.map { g ->
             out.size.also {
-                out += Line(g.name, emptyList())
+                out += Line(tr(g.name), emptyList())
                 g.emoji.chunked(columns).forEach { out += Line(null, it) }
             }
         }
@@ -205,7 +205,7 @@ class EmojiPanel(
                 gravity = Gravity.CENTER
                 setTextSize(TypedValue.COMPLEX_UNIT_DIP, 17f)
                 setTextColor(palette.text)
-                contentDescription = g.name
+                contentDescription = tr(g.name)
                 isFocusable = false
                 setOnClickListener { tap(it); grid.setSelection(starts[i]) }
             }, LayoutParams(0, dp(32), 1f))

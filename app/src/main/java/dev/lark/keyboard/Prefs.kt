@@ -67,11 +67,11 @@ class Prefs(context: Context) {
             ?: CleanupLevel.BASIC
         set(value) = prefs.edit().putString(KEY_LEVEL, value.name).apply()
 
-    /** The fun styles the keyboard's "⋯" offers. */
+    /** The fun styles the keyboard's "⋯" offers, picked for each language: they don't all have the same. */
     var funStyles: Set<Style>
-        get() = prefs.getString(KEY_FUN, null)?.let { saved -> saved.split(',').let { names -> Style.dialects.filter { it.name in names } } }?.toSet()
+        get() = prefs.getString(funKey, null)?.let { saved -> saved.split(',').let { names -> Style.dialects.filter { it.name in names } } }?.toSet()
             ?: Style.dialects.filter { it.standard }.toSet()
-        set(value) = prefs.edit().putString(KEY_FUN, value.joinToString(",") { it.name }).apply()
+        set(value) = prefs.edit().putString(funKey, value.joinToString(",") { it.name }).apply()
 
     /** When an engine elsewhere fails, have one on the phone do the job. Only matters while the phone has one ready. */
     var localFallback: Boolean
@@ -108,6 +108,11 @@ class Prefs(context: Context) {
         get() = prefs.getBoolean(KEY_SPLIT, true)
         set(value) = prefs.edit().putBoolean(KEY_SPLIT, value).apply()
 
+    /** The language LarkBoard works in ([Lang]). */
+    var language: LanguageChoice
+        get() = prefs.getString(KEY_LANGUAGE, null)?.let { runCatching { LanguageChoice.valueOf(it) }.getOrNull() } ?: LanguageChoice.PHONE
+        set(value) = prefs.edit().putString(KEY_LANGUAGE, value.name).apply()
+
     /** Light or dark for the keyboard and this app; SYSTEM follows the phone. */
     var theme: ThemeMode
         get() = prefs.getString(KEY_THEME, null)?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() }
@@ -126,6 +131,8 @@ class Prefs(context: Context) {
         private const val KEY_FALLBACK = "local_fallback"
         private const val KEY_TOOLS = "tool_keys"
         private const val KEY_AUTOCORRECT = "autocorrect"
+        private const val KEY_LANGUAGE = "language"
+        private val funKey get() = KEY_FUN + Lang.pack?.let { "_${it.code}" }.orEmpty()
         private const val KEY_FUN = "fun_styles"
         private const val KEY_SUGGEST = "suggestions"
         private const val KEY_SPLIT = "split_wide"
@@ -139,14 +146,20 @@ class Prefs(context: Context) {
 }
 
 /** What goes in when a dictation ends. The strip's buttons still switch to any other version. */
-enum class CleanupLevel(val label: String, val detail: String, /** Made from the basic cleanup; null for that itself. */ val style: Style?) {
+enum class CleanupLevel(private val english: String, private val englishDetail: String, /** Made from the basic cleanup; null for that itself. */ val style: Style?) {
     BASIC("Basic", "Punctuation added and fillers like “um” removed. Your words stay as you said them.", null),
     ADVANCED("Advanced", "Basic, plus grammar mistakes fixed. The same as tapping Grammar.", Style.GRAMMAR),
     PROFESSIONAL("Professional", "Reworded to sound friendly and professional. The same as tapping Pro.", Style.PRO),
+    ;
+
+    val label: String get() = tr(english)
+    val detail: String get() = tr(englishDetail)
 }
 
-enum class ThemeMode(val label: String) {
+enum class ThemeMode(private val english: String) {
     SYSTEM("System"), LIGHT("Light"), DARK("Dark");
+
+    val label: String get() = tr(english)
 
     /** Whether to draw dark, given the phone's own setting. */
     fun isDark(systemDark: Boolean) = when (this) {

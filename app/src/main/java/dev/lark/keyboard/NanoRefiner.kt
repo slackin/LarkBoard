@@ -41,8 +41,8 @@ class NanoRefiner : Refiner {
         when (status()) {
             FeatureStatus.AVAILABLE -> Unit
             FeatureStatus.DOWNLOADABLE, FeatureStatus.DOWNLOADING ->
-                throw RefineException("Gemini Nano isn't downloaded yet. Open LarkBoard settings to get it.")
-            else -> throw RefineException("Gemini Nano isn't available on this phone. Pick another engine in LarkBoard settings.")
+                throw RefineException(tr("Gemini Nano isn't downloaded yet. Open LarkBoard settings to get it."))
+            else -> throw RefineException(tr("Gemini Nano isn't available on this phone. Pick another engine in LarkBoard settings."))
         }
         val m = model()
         val request = if (m.isSystemPromptAvailable()) {
@@ -59,10 +59,10 @@ class NanoRefiner : Refiner {
         val response = try {
             m.generateContent(request)
         } catch (e: GenAiException) {
-            throw RefineException("Gemini Nano error: ${e.message ?: "code ${e.errorCode}"}", e)
+            throw RefineException(tr("Gemini Nano error: {0}", e.message ?: "code ${e.errorCode}"), e)
         }
         val out = CleanupPrompt.tidy(response.candidates.firstOrNull()?.text.orEmpty())
-        if (out.isEmpty()) throw RefineException("Gemini Nano returned no text.")
+        if (out.isEmpty()) throw RefineException(tr("Gemini Nano returned no text."))
         return out
     }
 

@@ -282,8 +282,8 @@ class KeyboardView(context: Context, private val palette: KeyboardPalette, rowDp
             return
         }
         val unit = keyWidth()
-        val lx = FloatArray(26) { UNREACHABLE }
-        val ly = FloatArray(26) { UNREACHABLE }
+        val lx = FloatArray(GlideLexicon.KEYS) { UNREACHABLE }
+        val ly = FloatArray(GlideLexicon.KEYS) { UNREACHABLE }
         rows.forEachIndexed { r, row ->
             row.keys.forEachIndexed { k, key ->
                 key.letter?.let { lx[it - 'a'] = cells[r][k].centerX() / unit; ly[it - 'a'] = cells[r][k].centerY() / unit }

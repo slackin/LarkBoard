@@ -41,8 +41,8 @@ class GemmaModel(private val context: Context) {
         activeDownloadId()?.let { return it }
         partial.delete()
         val request = DownloadManager.Request(Uri.parse(URL))
-            .setTitle("LarkBoard: Gemma model")
-            .setDescription("On-device model for dictation cleanup (2.5 GB)")
+            .setTitle(tr("LarkBoard: Gemma model"))
+            .setDescription(tr("On-device model for dictation cleanup (2.5 GB)"))
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
             .setDestinationUri(Uri.fromFile(partial))
         val id = downloads.enqueue(request)
@@ -101,7 +101,7 @@ class GemmaRefiner(private val model: GemmaModel) : Refiner {
     /** Loads the model, on the GPU when the phone supports it and the CPU otherwise. Takes a few seconds. */
     private fun engine(): LlmEngine {
         engine?.let { return it }
-        if (!model.isReady) throw RefineException("The Gemma model isn't downloaded yet. Open LarkBoard settings to get it.")
+        if (!model.isReady) throw RefineException(tr("The Gemma model isn't downloaded yet. Open LarkBoard settings to get it."))
         val cacheDir = model.file.parentFile?.absolutePath
         val loaded = try {
             LlmEngine(EngineConfig(model.file.absolutePath, Backend.GPU(), cacheDir = cacheDir)).apply { initialize() }
@@ -129,7 +129,7 @@ class GemmaRefiner(private val model: GemmaModel) : Refiner {
             } catch (e: RefineException) {
                 throw e
             } catch (e: Exception) {
-                throw RefineException("Couldn't load the Gemma model: ${e.message}", e)
+                throw RefineException(tr("Couldn't load the Gemma model: {0}", e.message), e)
             }
             val config = ConversationConfig(
                 systemInstruction = Contents.of(CleanupPrompt.system(style)),
@@ -138,11 +138,11 @@ class GemmaRefiner(private val model: GemmaModel) : Refiner {
             val reply = try {
                 llm.createConversation(config).use { it.sendMessage(CleanupPrompt.wrap(text, vocabulary)) }
             } catch (e: Exception) {
-                throw RefineException("Gemma error: ${e.message}", e)
+                throw RefineException(tr("Gemma error: {0}", e.message), e)
             }
             val raw = reply.contents.contents.filterIsInstance<Content.Text>().joinToString("") { it.text }
             val out = CleanupPrompt.tidy(raw)
-            if (out.isEmpty()) throw RefineException("Gemma returned no text.")
+            if (out.isEmpty()) throw RefineException(tr("Gemma returned no text."))
             out
         }
     }

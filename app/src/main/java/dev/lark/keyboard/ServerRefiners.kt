@@ -25,7 +25,7 @@ private fun call(url: String, body: JSONObject? = null, key: String = "", readTi
     val conn = try {
         (URL(url).openConnection() as HttpURLConnection)
     } catch (e: Exception) {
-        throw RefineException("That address doesn't look right.", e)
+        throw RefineException(tr("That address doesn't look right."), e)
     }
     try {
         conn.connectTimeout = 10_000
@@ -44,9 +44,9 @@ private fun call(url: String, body: JSONObject? = null, key: String = "", readTi
         val stream = if (code in 200..299) conn.inputStream else conn.errorStream
         return Reply(code, stream?.bufferedReader()?.use { it.readText() }.orEmpty())
     } catch (e: SocketTimeoutException) {
-        throw RefineException("Your server took too long to answer.", e)
+        throw RefineException(tr("Your server took too long to answer."), e)
     } catch (e: IOException) {
-        throw RefineException("Couldn't reach your server: ${e.message ?: e.javaClass.simpleName}", e)
+        throw RefineException(tr("Couldn't reach your server: {0}", e.message ?: e.javaClass.simpleName), e)
     } finally {
         conn.disconnect()
     }
@@ -110,7 +110,7 @@ class OllamaRefiner(private val prefs: Prefs) : Refiner {
     override suspend fun refine(text: String, vocabulary: List<String>, style: Style): String = withContext(Dispatchers.IO) {
         val base = prefs.ollamaUrl
         val model = prefs.ollamaModel
-        if (base.isBlank() || model.isBlank()) throw RefineException("Set up your Ollama server in LarkBoard settings.")
+        if (base.isBlank() || model.isBlank()) throw RefineException(tr("Set up your Ollama server in LarkBoard settings."))
         val messages = JSONArray()
         for ((role, content) in CleanupPrompt.chat(style, text, vocabulary)) messages.put(JSONObject().put("role", role).put("content", content))
         fun request() = JSONObject()
@@ -124,12 +124,12 @@ class OllamaRefiner(private val prefs: Prefs) : Refiner {
             r = call("$base/api/chat", request())
         }
         when {
-            r.code == 404 -> throw RefineException("“$model” isn't on your Ollama server. Pick another model in LarkBoard settings.")
-            r.code !in 200..299 -> throw RefineException("Your Ollama server said: ${serverError(r) ?: "error ${r.code}"}")
+            r.code == 404 -> throw RefineException(tr("“{0}” isn't on your Ollama server. Pick another model in LarkBoard settings.", model))
+            r.code !in 200..299 -> throw RefineException(tr("Your Ollama server said: {0}", serverError(r) ?: "error ${r.code}"))
         }
         val out = runCatching { JSONObject(r.body).getJSONObject("message").getString("content") }.getOrNull()
             ?.let { CleanupPrompt.tidy(it) }
-        if (out.isNullOrEmpty()) throw RefineException("Your Ollama server returned no text.")
+        if (out.isNullOrEmpty()) throw RefineException(tr("Your Ollama server returned no text."))
         out
     }
 
@@ -164,9 +164,9 @@ class OllamaRefiner(private val prefs: Prefs) : Refiner {
         /** The server's models that can write text, for the settings picker. [base] is already normalized. */
         suspend fun models(base: String): List<String> = withContext(Dispatchers.IO) {
             val r = call("$base/api/tags", readTimeoutMs = 15_000)
-            if (r.code !in 200..299) throw RefineException("That server didn't answer like Ollama (error ${r.code}).")
+            if (r.code !in 200..299) throw RefineException(tr("That server didn't answer like Ollama (error {0}).", r.code))
             val list = runCatching { JSONObject(r.body).getJSONArray("models") }.getOrNull()
-                ?: throw RefineException("That server didn't answer like Ollama.")
+                ?: throw RefineException(tr("That server didn't answer like Ollama."))
             (0 until list.length()).map { list.getJSONObject(it) }.filter { m ->
                 val caps = m.optJSONArray("capabilities")
                 if (caps != null) (0 until caps.length()).any { caps.optString(it) == "completion" }
@@ -184,7 +184,7 @@ class OpenAiRefiner(private val prefs: Prefs) : Refiner {
     override suspend fun refine(text: String, vocabulary: List<String>, style: Style): String = withContext(Dispatchers.IO) {
         val base = prefs.openaiUrl
         val model = prefs.openaiModel
-        if (base.isBlank() || model.isBlank()) throw RefineException("Set up your server in LarkBoard settings.")
+        if (base.isBlank() || model.isBlank()) throw RefineException(tr("Set up your server in LarkBoard settings."))
         val messages = JSONArray()
         for ((role, content) in CleanupPrompt.chat(style, text, vocabulary)) messages.put(JSONObject().put("role", role).put("content", content))
         fun request() = JSONObject().put("model", model).put("messages", messages).put("stream", false)
@@ -196,15 +196,15 @@ class OpenAiRefiner(private val prefs: Prefs) : Refiner {
         }
         when (r.code) {
             in 200..299 -> Unit
-            401, 403 -> throw RefineException("Your server rejected the API key. Check it in LarkBoard settings.")
-            404 -> throw RefineException("Your server doesn't have “$model”. Pick another model in LarkBoard settings.")
-            429 -> throw RefineException("Your server is rate limiting. Try again in a moment.")
-            else -> throw RefineException("Your server said: ${serverError(r) ?: "error ${r.code}"}")
+            401, 403 -> throw RefineException(tr("Your server rejected the API key. Check it in LarkBoard settings."))
+            404 -> throw RefineException(tr("Your server doesn't have “{0}”. Pick another model in LarkBoard settings.", model))
+            429 -> throw RefineException(tr("Your server is rate limiting. Try again in a moment."))
+            else -> throw RefineException(tr("Your server said: {0}", serverError(r) ?: "error ${r.code}"))
         }
         val out = runCatching {
             JSONObject(r.body).getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content")
         }.getOrNull()?.let { CleanupPrompt.tidy(it) }
-        if (out.isNullOrEmpty()) throw RefineException("Your server returned no text.")
+        if (out.isNullOrEmpty()) throw RefineException(tr("Your server returned no text."))
         out
     }
 
@@ -219,7 +219,7 @@ class OpenAiRefiner(private val prefs: Prefs) : Refiner {
             var last: Reply? = null
             for (base in candidates) {
                 val r = call("$base/models", key = key, readTimeoutMs = 15_000)
-                if (r.code == 401 || r.code == 403) throw RefineException("The server rejected the API key.")
+                if (r.code == 401 || r.code == 403) throw RefineException(tr("The server rejected the API key."))
                 val data = if (r.code in 200..299) runCatching { JSONObject(r.body).getJSONArray("data") }.getOrNull() else null
                 if (data != null) {
                     val names = (0 until data.length()).map { data.getJSONObject(it).optString("id") }
@@ -228,7 +228,7 @@ class OpenAiRefiner(private val prefs: Prefs) : Refiner {
                 }
                 last = r
             }
-            throw RefineException("That server didn't answer like an OpenAI-compatible API" +
+            throw RefineException(tr("That server didn't answer like an OpenAI-compatible API") +
                 (last?.let { " (error ${it.code})" } ?: "") + ".")
         }
     }

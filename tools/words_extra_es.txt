@@ -1,0 +1,10 @@
+# Everyday and texting words the Spanish word list lacks or ranks too low: a frequency (0-255, log scale), then words.
+160 ok hola gracias ustedes
+140 celular computadora carro ahorita mañana chévere genial
+130 vos tenés podés querés sabés sos vení mirá decime che dale
+125 qué cómo cuándo dónde quién cuál cuánto porfa
+120 mándame avísame déjame llámame dime dame espérame ayúdame pásame escríbeme cuéntame perdóname dígame disculpe
+110 bro finde compa wey güey padrísimo chido bacano bacán boludo plata platicar platicamos manejar departamento
+100 whatsapp instagram selfie wifi app internet laptop notebook tacos arepa empanada asado mate quinceañera
+# Harmless in Spain, vulgar in much of Latin America: never put first.
+! coger coge coges cogen cojo cogí cogió cogido cogiendo cogemos concha pija polla

@@ -4,6 +4,10 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class SpokenFixesTest {
+    private val pack = Lang.pack
+    @org.junit.Before fun english() { Lang.use(null) }
+    @org.junit.After fun back() { Lang.use(pack) }
+
 
     @Test fun aNumberTakenBackKeepsOnlyTheReplacement() {
         assertEquals("can we meet at 4 tomorrow", SpokenFixes.apply("can we meet at 3 no 4 tomorrow"))

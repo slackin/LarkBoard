@@ -25,10 +25,11 @@ internal object SpokenFixes {
     private val YOU_KNOW_FIRST = Regex("""(^|[.!?]\s+|\n)You know,\s+(\p{L})""")
 
     /** Run on what the AI returns: takes out a "you know" that it punctuated but left in. */
-    fun after(cleaned: String): String = cleaned.replace(YOU_KNOW_INSIDE, ",")
+    fun after(cleaned: String): String = if (Lang.pack != null) cleaned else cleaned.replace(YOU_KNOW_INSIDE, ",")
         .replace(YOU_KNOW_FIRST) { it.groupValues[1] + it.groupValues[2].uppercase() }
 
     fun apply(transcript: String): String {
+        Lang.pack?.let { return it.spokenFixes(transcript) }
         val spoken = transcript.replace(FILLER, "").trim()
         // Nothing but "um": leave it, rather than insert nothing.
         return spoken.ifEmpty { transcript }.replace(NUMBER_CORRECTION, "")

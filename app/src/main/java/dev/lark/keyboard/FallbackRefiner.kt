@@ -42,7 +42,7 @@ class FallbackRefiner(
             val result = withTimeoutOrNull(PATIENCE_MS + text.length * PATIENCE_PER_LETTER_MS) { request.await() }
             if (result == null) request.cancel()
             result?.getOrNull()?.let { return it }
-            result?.exceptionOrNull() ?: RefineException("$name is taking too long.")
+            result?.exceptionOrNull() ?: RefineException(tr("{0} is taking too long.", name))
         } catch (e: CancellationException) {
             throw e // the user cancelled
         }
@@ -52,10 +52,10 @@ class FallbackRefiner(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            throw if (failure is RefineException) failure else RefineException("$name failed.", failure)
+            throw if (failure is RefineException) failure else RefineException(tr("{0} failed.", name), failure)
         }
-        val reason = (failure as? RefineException)?.message ?: "$name failed."
-        outage.begin("$reason Used $localName on your phone.")
+        val reason = (failure as? RefineException)?.message ?: tr("{0} failed.", name)
+        outage.begin(tr("{0} Used {1} on your phone.", reason, localName))
         return done
     }
 

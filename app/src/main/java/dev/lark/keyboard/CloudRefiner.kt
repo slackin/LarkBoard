@@ -64,11 +64,28 @@ class CloudRefiner(context: Context) : Refiner {
         }
     }
 
-    override suspend fun refine(text: String, vocabulary: List<String>, style: Style): String = withContext(Dispatchers.IO) {
+    /**
+     * Other languages' instructions have names of their own on the server ("PT_BASIC"). One that doesn't have them yet
+     * answers 400; its English ones do for Basic and Grammar, which keep the language, but not for the rest.
+     */
+    override suspend fun refine(text: String, vocabulary: List<String>, style: Style): String {
+        val pack = Lang.pack
+        return if (pack == null) ask(text, vocabulary, style, style.name)
+        else try {
+            ask(text, vocabulary, style, pack.cloudName(style))
+        } catch (e: UnknownStyle) {
+            if (style != Style.BASIC && style != Style.GRAMMAR) throw RefineException(tr("{0} isn't on LarkBoard Cloud in this language yet.", style.label), e)
+            ask(text, vocabulary, style, style.name)
+        }
+    }
+
+    private class UnknownStyle : Exception()
+
+    private suspend fun ask(text: String, vocabulary: List<String>, style: Style, name: String): String = withContext(Dispatchers.IO) {
         // The address is checked when the keyboard opens (Refiners.warmUp), not here: no wait.
         pausedMessage?.let { throw RefineException(it) }
         val body = JSONObject()
-            .put("style", style.name)
+            .put("style", name)
             .put("text", text)
             .put("vocabulary", JSONArray(vocabulary))
             .toString().toByteArray()
@@ -84,29 +101,30 @@ class CloudRefiner(context: Context) : Refiner {
                 outputStream.use { it.write(body) }
             }
         } catch (e: IOException) {
-            throw RefineException("Couldn't reach LarkBoard Cloud. Check your connection.", e)
+            throw RefineException(tr("Couldn't reach LarkBoard Cloud. Check your connection."), e)
         }
         try {
             val code = try {
                 conn.responseCode
             } catch (e: SocketTimeoutException) {
-                throw RefineException("LarkBoard Cloud took too long to answer.", e)
+                throw RefineException(tr("LarkBoard Cloud took too long to answer."), e)
             } catch (e: IOException) {
-                throw RefineException("Couldn't reach LarkBoard Cloud. Check your connection.", e)
+                throw RefineException(tr("Couldn't reach LarkBoard Cloud. Check your connection."), e)
             }
             when (code) {
                 200 -> {
                     val out = CleanupPrompt.tidy(JSONObject(conn.inputStream.bufferedReader().readText()).optString("text"))
-                    if (out.isEmpty()) throw RefineException("LarkBoard Cloud returned no text.")
+                    if (out.isEmpty()) throw RefineException(tr("LarkBoard Cloud returned no text."))
                     out
                 }
-                429 -> throw RefineException("LarkBoard Cloud's limit is reached. Try again in a minute.")
-                503 -> throw RefineException("LarkBoard Cloud is busy. Try again in a moment.")
-                413 -> throw RefineException("Too long for LarkBoard Cloud.")
+                400 -> throw if (name != style.name) UnknownStyle() else RefineException(tr("LarkBoard Cloud isn't available right now (400)."))
+                429 -> throw RefineException(tr("LarkBoard Cloud's limit is reached. Try again in a minute."))
+                503 -> throw RefineException(tr("LarkBoard Cloud is busy. Try again in a moment."))
+                413 -> throw RefineException(tr("Too long for LarkBoard Cloud."))
                 else -> {
                     // A new server address may be out; check sooner than tomorrow.
                     store.edit().remove(KEY_CHECKED).apply()
-                    throw RefineException("LarkBoard Cloud isn't available right now ($code).")
+                    throw RefineException(tr("LarkBoard Cloud isn't available right now ({0}).", code))
                 }
             }
         } finally {
@@ -119,7 +137,7 @@ class CloudRefiner(context: Context) : Refiner {
         val url = endpoint
         if (pausedMessage != null || !url.endsWith("/cleanup")) return@withContext
         runCatching {
-            val body = JSONObject().put("styles", JSONArray(styles.map { it.name })).toString().toByteArray()
+            val body = JSONObject().put("styles", JSONArray(styles.map { Lang.pack?.cloudName(it) ?: it.name })).toString().toByteArray()
             val conn = URL(url.removeSuffix("/cleanup") + "/warm").openConnection() as HttpURLConnection
             try {
                 conn.requestMethod = "POST"; conn.connectTimeout = 5_000; conn.readTimeout = 5_000; conn.doOutput = true
