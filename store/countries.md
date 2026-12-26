@@ -2,8 +2,8 @@
 
 Checked December 26, 2026, from the rules themselves. A record of our reasoning, not legal advice.
 
-**Offered:** United States, Canada; and all of Latin America that Play lists, except Cuba, and Brazil until its question
-below is settled: Argentina, Belize, Bolivia, Chile, Colombia, Costa Rica, Dominican Republic, Ecuador, El Salvador, Guatemala,
+**Offered:** United States, Canada; and all of Latin America that Play lists, except Cuba:
+Argentina, Belize, Bolivia, Brazil, Chile, Colombia, Costa Rica, Dominican Republic, Ecuador, El Salvador, Guatemala,
 Haiti, Honduras, Mexico, Nicaragua, Panama, Paraguay, Peru, Uruguay, Venezuela. (Puerto Rico is part of the United States on Play.)
 
 ## US export rules
@@ -19,10 +19,15 @@ Haiti, Honduras, Mexico, Nicaragua, Panama, Paraguay, Peru, Uruguay, Venezuela. 
 - **Venezuela and Nicaragua: allowed.** US sanctions there target governments and named people, not the public. LarkBoard has no
   payments and no accounts. If it ever takes payments, check again.
 
-## Brazil: open question
+## Brazil: offered, with one open question
+
+Decided December 26, 2026: launch, accepting the risk below.
 
 - **Digital ECA** (Lei 15.211/2025, in force since March 17, 2026; general enforcement expected from January 2027). It covers products
   "de acesso provável" by minors: likely and appealing to them, easy to get, *and* a significant risk to their privacy or development.
   Not aimed at children, no social features, no ads: we think LarkBoard falls outside, but the text doesn't settle it for a
-  keyboard. If it falls inside, article 40 wants a legal representative in Brazil. Ask a Brazilian lawyer this one question.
+  keyboard. If it falls inside, article 40 wants a legal representative in Brazil. Worth asking a Brazilian lawyer.
+  Penalties (article 35): a warning with up to 30 days to fix it; fines of up to 10% of the group's revenue in Brazil or, without
+  revenue there, R$10 to R$1,000 per registered user, at most R$50 million; suspension or a ban, by a court. LarkBoard has no
+  revenue in Brazil and no registered users. If the ANPD writes to us, answer at once.
 - **LGPD.** The privacy policy is in Portuguese, names the contact, the rights of article 18, and that the server is in the US.
