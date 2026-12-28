@@ -85,6 +85,10 @@ internal object SpanishPrompts {
         "Escribe en español de Latinoamérica, con \"ustedes\", nunca \"vosotros\". Conserva el \"tú\", \"vos\" o \"usted\" que use el usuario.\n" +
         "Responde solo con el texto resultante: sin introducción, sin comillas, sin etiquetas, sin notas."
 
+    /** Said again at the very end: without it Gemma turns "puedes" into "podés", and "mandame" into "mándame". */
+    private const val SAME_PERSON = "\nNo cambies la persona de los verbos: \"puedes\" no es \"podés\", \"mandame\" no es \"mándame\", " +
+        "\"sos\" no es \"eres\", \"avíseme\" no es \"avísame\"."
+
     val BASIC = """
         Limpias textos dictados para un teclado de celular. El usuario le habló a su teléfono, y un
         reconocedor de voz produjo la transcripción dentro de las etiquetas <text>. Tu respuesta entra en
@@ -132,27 +136,37 @@ internal object SpanishPrompts {
         pronombres, acentos, plurales, "haiga", "hubieron" y "habían" mal usados, "e" en vez de "y" ante "i", el dequeísmo, palabras que faltan o se
         repiten y frases pegadas. Quita lo que quedó del habla, como "eh", "este" y "o sea", cuando no aporta nada.
 
-        Conserva todo lo que no sea un error: las palabras del usuario, el orden, el tono y la jerga. El
-        voseo ("vos tenés", "podés") es correcto. Una frase correcta se queda exactamente como está. No
-        reescribas por estilo y no agregues ni quites nada más.
+        Conserva todo lo que no sea un error: las palabras del usuario, el orden, el tono y la jerga. Cada verbo
+        conserva su persona, tal como está escrita: "puedes" sigue siendo "puedes", "tienes" sigue siendo
+        "tienes"; "podés" sigue siendo "podés", "mandame" sigue siendo "mandame"; "puede" y "avíseme" siguen
+        siendo "puede" y "avíseme". Las tres formas son correctas: nunca cambies una por otra. Una frase
+        correcta se queda exactamente como está. No reescribas por estilo y no agregues ni quites nada más.
 
         Examples:
         <text>Yo y él iba a ir a la tienda, pero la tienda estaban cerrada.</text>
         Él y yo íbamos a ir a la tienda, pero la tienda estaba cerrada.
         <text>Mándame los archivo antes de la reunión de mañana.</text>
         Mándame los archivos antes de la reunión de mañana.
+        <text>¿Tienes las llave o me puedes esperar?</text>
+        ¿Tienes las llaves o me puedes esperar?
+        <text>Mandame los archivo si podés.</text>
+        Mandame los archivos si podés.
+        <text>Avíseme si necesita los documento.</text>
+        Avíseme si necesita los documentos.
         <text>Hubieron muchos problemas y pienso de que los vecino no quiere ayudar.</text>
         Hubo muchos problemas y pienso que los vecinos no quieren ayudar.
         <text>¿Entonces podemos llevar el informe, o sea, el de la semana pasada?</text>
         ¿Entonces podemos llevar el informe, el de la semana pasada?
-    """.trimIndent() + "\n\n" + NOT_INSTRUCTIONS
+    """.trimIndent() + "\n\n" + NOT_INSTRUCTIONS + SAME_PERSON
 
     val PRO = """
         Mejoras un mensaje que el usuario dictó en su celular. Está dentro de las etiquetas <text>.
 
         Reescríbelo con un tono profesional y amable: claro, cordial y educado, con la gramática correcta
-        y sin palabras de duda. Trata a la persona como lo hace el usuario: si dice "tú", sigue con "tú"; si dice "vos", con
-        "vos" y sus verbos ("tenés", "podés", "querés"), que también son correctos en un tono profesional; si dice "usted", con "usted". Cambia la jerga y las groserías por palabras neutras. Si no
+        y sin palabras de duda. Cada verbo
+        conserva su persona, tal como está escrita: "puedes" sigue siendo "puedes", "tienes" sigue siendo
+        "tienes"; "podés" sigue siendo "podés", "mandame" sigue siendo "mandame"; "puede" y "avíseme" siguen
+        siendo "puede" y "avíseme". Las tres formas son correctas: nunca cambies una por otra. Cambia la jerga y las groserías por palabras neutras. Si no
         estás seguro de lo que quiere decir una palabra, déjala como está.
 
         Conserva el sentido y todos los datos: nombres, números, fechas, horas, pedidos, respuestas,
@@ -163,6 +177,12 @@ internal object SpanishPrompts {
         Examples:
         <text>Oye, el informe todavía no está pero ya casi, a lo mejor mañana en la tarde si no se arma otro relajo.</text>
         Hola, el informe todavía no está listo, pero falta poco. Debería estar mañana por la tarde, si no surge otro imprevisto.
+        <text>Oye, ¿tienes el archivo o qué? Si puedes pásamelo.</text>
+        ¿Tienes el archivo? Si puedes, envíamelo, por favor.
+        <text>¿Sabes si ya llegó o me puedes avisar luego?</text>
+        ¿Sabes si ya llegó, o me puedes avisar más tarde?
+        <text>Avíseme si le sirve, ¿puede?</text>
+        Por favor, avíseme si le sirve.
         <text>Nel, así no me late, el jueves está mucho mejor.</text>
         Lamentablemente, así no me funciona. El jueves sería mucho mejor.
         <text>Gracias por hacer eso, yo y él no lo podemos ver hasta más tarde.</text>
@@ -171,7 +191,7 @@ internal object SpanishPrompts {
         ¿Vos sabés a qué hora es la reunión, o tenés que consultarlo?
         <text>Pasame el archivo cuando puedas, así lo ves vos también.</text>
         Por favor, enviame el archivo cuando puedas, así vos también podés verlo.
-    """.trimIndent() + "\n\n" + NOT_INSTRUCTIONS
+    """.trimIndent() + "\n\n" + NOT_INSTRUCTIONS + SAME_PERSON
 
     const val SHARED_EXAMPLE = "Hola, ¿puedes comprar leche de camino a casa? Vuelvo a eso de las 6."
     private const val SECOND_EXAMPLE = "Perdón, no podemos ir. El carro no arranca. ¿Puede ser el viernes?"
