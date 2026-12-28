@@ -677,6 +677,14 @@ class SettingsActivity : ComponentActivity() {
         }
     }
 
+    private fun betaNote(onPhone: Boolean) = if (onPhone) tr("Still in beta: results may vary.") else tr("In beta, but the most thoroughly tested.")
+
+    @Composable
+    private fun BetaNote(onPhone: Boolean) {
+        Spacer(Modifier.height(4.dp))
+        Text(betaNote(onPhone), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+
     @Composable
     private fun GemmaCard() {
         val progress = gemmaProgress
@@ -686,6 +694,7 @@ class SettingsActivity : ComponentActivity() {
             else -> tr("Needs a one-time 2.5 GB download. Best on Wi-Fi.")
         }
         EngineCard(Engine.GEMMA, R.drawable.ic_phone_ai, "Gemma 4", tr("Free · On-device · Works on most phones"), status, badge = tr("Most private")) {
+            BetaNote(onPhone = true)
             Spacer(Modifier.height(8.dp))
             when {
                 progress != null -> {
@@ -725,6 +734,7 @@ class SettingsActivity : ComponentActivity() {
             available = !nanoUnavailable,
         ) {
             if (usable) {
+                BetaNote(onPhone = true)
                 // Nano only runs for the top app, so Lark briefly takes the foreground; some apps
                 // (Chrome) hide the keyboard when that happens.
                 Spacer(Modifier.height(4.dp))
@@ -752,6 +762,7 @@ class SettingsActivity : ComponentActivity() {
             tr("Runs on LarkBoard's own server. What you dictate, or tap Grammar, Pro, a translation or a style for, is sent there and isn't kept."),
             badge = tr("Easiest"),
         ) {
+            BetaNote(onPhone = false)
             TextButton(onClick = { openUrl(privacyUrl() + "#cloud") }) {
                 Text(tr("How your text is handled"))
                 Spacer(Modifier.width(6.dp))
@@ -1050,19 +1061,19 @@ class SettingsActivity : ComponentActivity() {
                     ChooserOption(
                         choice == Engine.CLOUD, true, "LarkBoard Cloud", tr("Easiest"),
                         tr("Works right away: nothing to download, no key. Free while LarkBoard is in beta. ") +
-                            tr("What you dictate or clean up is sent to LarkBoard's server, and isn't kept."),
+                            tr("What you dictate or clean up is sent to LarkBoard's server, and isn't kept.") + " " + betaNote(onPhone = false),
                     ) { choice = Engine.CLOUD }
                     ChooserOption(
                         choice == Engine.GEMMA, true, "Gemma 4", tr("Most private"),
-                        if (gemmaReady) tr("Free and private, on your phone. Already downloaded.")
-                        else tr("Free and private, on your phone. Needs a one-time 2.5 GB download; Wi-Fi is best."),
+                        (if (gemmaReady) tr("Free and private, on your phone. Already downloaded.")
+                        else tr("Free and private, on your phone. Needs a one-time 2.5 GB download; Wi-Fi is best.")) + " " + betaNote(onPhone = true),
                     ) { choice = Engine.GEMMA }
                     ChooserOption(
                         choice == Engine.NANO, !nanoUnavailable && nanoStatus != null, "Gemini Nano", null,
                         when {
                             nanoStatus == null -> tr("Checking whether this phone has it…")
                             nanoUnavailable -> tr("Not available on this phone.")
-                            else -> tr("Free and private, built into this phone. The keyboard may briefly hide in Chrome.")
+                            else -> tr("Free and private, built into this phone. The keyboard may briefly hide in Chrome.") + " " + betaNote(onPhone = true)
                         },
                     ) { choice = Engine.NANO }
                     Spacer(Modifier.height(4.dp))

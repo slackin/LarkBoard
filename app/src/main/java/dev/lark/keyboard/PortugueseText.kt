@@ -85,6 +85,8 @@ internal object PortugueseText {
         "Downloading (Android handles this)…" to "Baixando (o Android cuida disso)…",
         "Not available on this phone." to "Não disponível neste celular.",
         "Free · On-device · Recent Pixels and Galaxy S25" to "Grátis · No celular · Pixels recentes e Galaxy S25",
+        "Still in beta: results may vary." to "Ainda em beta: os resultados podem variar.",
+        "In beta, but the most thoroughly tested." to "Em beta, mas o mais testado.",
         "The keyboard may briefly hide in some apps, like Chrome." to "O teclado pode sumir por um instante em alguns apps, como o Chrome.",
         "Download" to "Baixar",
         "Free while in beta · Cloud · Nothing to download" to "Grátis durante o beta · Nuvem · Nada para baixar",
