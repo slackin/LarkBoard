@@ -24,6 +24,9 @@ Después de dictar, aparecen tres botones sobre las teclas:
 • Original vuelve a lo que escuchó el reconocedor de voz.
 Funcionan aunque edites el texto, y respetan si hablas de tú, de vos o de usted. Y solo por diversión, el botón ⋯ lo dice como Abuelita, Telenovela, Ranchero, Porteño, Quijote, Pirata y más.
 
+TRADUCE
+Activa Traducción y LarkBoard pasa lo que dices o escribes al inglés, al portugués o al español. ¿Te escriben en inglés? Responde hablando en español.
+
 HABLA CON NATURALIDAD
 Haz una pausa para pensar. Corrígete ("nos vemos a las 3, no, a las 4") y LarkBoard se queda con la corrección. Sigue escuchando hasta que tocas para detener.
 
@@ -52,5 +55,9 @@ El reconocimiento de voz y la IA pueden equivocarse: lee siempre el texto antes 
 **What's new** (500 max):
 
 ```
-¡LarkBoard ahora habla español! Dictado, limpieza, Gramática, Pro, tecla Ñ, sugerencias, autocorrección y menús en español de Latinoamérica, y también en portugués de Brasil. Sigue el idioma de tu teléfono; puedes cambiarlo en Apariencia e idioma.
+¡Llegó la traducción! Habla o escribe en tu idioma, toca ⋯ y envíalo en inglés, portugués o español. Actívala en la app LarkBoard, en Dictado.
+
+También:
+• Gramática y Pro respetan mucho mejor si usas tú, vos o usted.
+• Puedes desactivar por completo los estilos divertidos.
 ```

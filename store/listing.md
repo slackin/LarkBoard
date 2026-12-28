@@ -41,6 +41,9 @@ After you dictate, three buttons appear above the keys:
 • Original puts back exactly what the speech recognizer heard.
 They keep working even after you edit the text. And just for fun, the ⋯ button turns it into Pirate, Shakespeare, Australian, Pig Latin and more: pick your favorites from 19 styles.
 
+TRANSLATE
+Switch on Translation, and LarkBoard turns what you say or type into English, Spanish or Portuguese. Someone writes in Spanish? Answer by talking in English.
+
 TALK NATURALLY
 Pause to think. Correct yourself ("let's meet at 3, no, 4") and LarkBoard keeps the correction. It keeps listening until you tap stop.
 
@@ -72,7 +75,11 @@ Help: https://halcyon.tel/larkboard/support/
 ## What's new (500 max)
 
 ```
-LarkBoard now speaks Spanish and Portuguese! Dictation, cleanup, suggestions, autocorrect and menus in Latin American Spanish and Brazilian Portuguese. It follows your phone's language; change it under Appearance and language.
+Translation is here! Talk or type in your language, tap ⋯, and send it in English, Spanish or Portuguese. Switch it on in the LarkBoard app under Dictation.
+
+Also new:
+• Fun styles can be switched off entirely.
+• In Spanish, Grammar and Pro keep your tú, vos or usted far more often.
 ```
 
 ## Data safety form
