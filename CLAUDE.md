@@ -45,7 +45,7 @@ prompt. If the AI step fails, the raw transcript is inserted and the error is sh
   its model is downloaded, so nothing goes to the cloud without a choice. Nano is greyed out where it
   doesn't run.
   - **LarkBoard Cloud** (`CloudRefiner.kt`): our hosted engine, free during the beta (may become a
-    paid "LarkBoard Pro" later). Gemma 4 E4B (`gemma4:e4b-32k`, a tag made with num_ctx 32768; kept loaded
+    paid "LarkBoard Pro" later). Gemma 4 E4B (`gemma4:e4b-32k`, a tag made with num_ctx 8192 despite its name; Blue AI has two slots (`OLLAMA_NUM_PARALLEL=2`, `70-parallel.conf`) but the gateway sends it one at a time, as two at once only share its speed; kept loaded
     forever with `LARK_KEEP_ALIVE=-1`, sent on every request; chosen 2026-12-24 over Qwen 3 8B for better
     results, and it's faster too: ~0.3 s a sentence. Blue AI is LarkBoard's alone except for Honcho's small embedder;
     the portal and home dashboard use qwen3.8:27b-32k on 10.42.1.40) on Ollama on Blue AI (blueai.house.pugbot.net,
