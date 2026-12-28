@@ -60,5 +60,5 @@ El reconocimiento de voz y la IA pueden equivocarse: lee siempre el texto antes 
 También:
 • Gramática y Pro respetan mucho mejor si usas tú, vos o usted.
 • Puedes desactivar por completo los estilos divertidos.
-• Más ligero.
+• La app ocupa mucho menos espacio.
 ```

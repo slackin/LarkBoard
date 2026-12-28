@@ -80,7 +80,7 @@ Translation is here! Talk or type in your language, tap ⋯, and send it in Engl
 Also new:
 • Fun styles can be switched off entirely.
 • In Spanish, Grammar and Pro keep your tú, vos or usted far more often.
-• Smaller.
+• The app is much smaller.
 ```
 
 ## Data safety form
