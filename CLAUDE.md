@@ -55,7 +55,8 @@ prompt. If the AI step fails, the raw transcript is inserted and the error is sh
     home router 10.42.1.1 as OpenRC service `larkboard-cloud`, 127.0.0.1:8795, behind Apache with a
     mod_md certificate) builds the prompt from the app's own prompts (exported by the
     `CloudPromptExport` unit test, examples turned into chat turns), fixes model and temperature 0,
-    and caps size, rate per IP (15/min, 500/day) and concurrency (2). It never logs text. Deploy with
+    and caps size, rate per IP (15/min, 500/day) and concurrency: 2 at once, the rest in a strict first-come line (`Line`: 6 s and 20 long at most,
+    then 503; set in conf.d). It never logs text; `server/timings.py` sums up its log (`wait`, `ahead`, `ms`), `server/test_line.py` tests the line. Deploy with
     `server/deploy.sh`, which also re-exports the prompts; re-run it whenever `CleanupPrompt` changes.
     The model and Ollama host are settings on the router, `/etc/conf.d/larkboard-cloud` (`LARK_MODEL`,
     `LARK_OLLAMA`; deploy.sh installs it only once), then `rc-service larkboard-cloud restart`: phones

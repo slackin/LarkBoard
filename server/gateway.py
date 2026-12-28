@@ -15,6 +15,7 @@ lets the home network and WireGuard reach); see feedback.py.
 Privacy: the dictated text is never logged or stored. The log has one line per request: time, style,
 sizes, duration and result. Standard library only.
 """
+import collections
 import json
 import os
 import re
@@ -41,8 +42,11 @@ MAX_TEXT = 4000          # characters of dictation per request
 MAX_VOCAB_WORDS = 300
 MAX_VOCAB_CHARS = 4000
 MAX_BODY = 64 * 1024
-CONCURRENT = 2           # requests at Ollama at once; the rest wait up to QUEUE_WAIT
-QUEUE_WAIT = 25.0
+# Requests at Ollama at once. The rest wait in line, first come first served, for at most QUEUE_WAIT seconds;
+# with QUEUE_MAX already waiting, one more is turned away at once. The app then puts the words in as heard.
+CONCURRENT = int(os.environ.get("LARK_CONCURRENT") or 2)
+QUEUE_WAIT = float(os.environ.get("LARK_QUEUE_WAIT") or 6)
+QUEUE_MAX = int(os.environ.get("LARK_QUEUE_MAX") or 20)
 OLLAMA_TIMEOUT = 60.0
 PER_MINUTE = 15          # per client address (token bucket)
 PER_DAY = 500
@@ -107,15 +111,51 @@ class Limiter:
             return True
 
 
+class Line:
+    """The places at Ollama, and the line for them: strictly first come, first served."""
+
+    def __init__(self, places, longest):
+        self.lock = threading.Lock()
+        self.free = places
+        self.longest = longest
+        self.waiting = collections.deque()  # an Event for each request in line, set when it gets a place
+
+    def enter(self, wait):
+        """(whether it got a place, how many were ahead in line). Leave when done, if it did."""
+        with self.lock:
+            ahead = len(self.waiting)
+            if self.free > 0 and not ahead:
+                self.free -= 1
+                return True, 0
+            if wait <= 0 or ahead >= self.longest:
+                return False, ahead
+            turn = threading.Event()
+            self.waiting.append(turn)
+        if turn.wait(wait):
+            return True, ahead
+        with self.lock:
+            if turn.is_set():  # its turn came just as it gave up
+                return True, ahead
+            self.waiting.remove(turn)
+            return False, ahead
+
+    def leave(self):
+        with self.lock:
+            if self.waiting:
+                self.waiting.popleft().set()  # the place goes straight to the next in line
+            else:
+                self.free += 1
+
+
 limiter = Limiter()
 warm_limiter = Limiter()
-slots = threading.BoundedSemaphore(CONCURRENT)
+line = Line(CONCURRENT, QUEUE_MAX)
 
 
 def warm(styles):
     """Has the model read these styles' instructions and examples, so a cleanup soon after only has
     the dictation left to read. The app asks when the mic is tapped; no text is involved."""
-    if not slots.acquire(blocking=False):
+    if not line.enter(0)[0]:
         return  # busy with real work
     started = time.time()
     try:
@@ -131,7 +171,7 @@ def warm(styles):
     except (OSError, ValueError) as e:
         log(warm="+".join(styles), result=type(e).__name__)
     finally:
-        slots.release()
+        line.leave()
 
 
 def log(**fields):
@@ -249,8 +289,12 @@ class Handler(BaseHTTPRequestHandler):
         if not limiter.allow(self.client()):
             log(style=style, chars=len(text), result="rate_limited")
             return self.reply(429, {"error": "rate_limited"})
-        if not slots.acquire(timeout=QUEUE_WAIT):
-            log(style=style, chars=len(text), result="busy")
+        joined = time.time()
+        got, ahead = line.enter(QUEUE_WAIT)
+        # In every line below: "wait" is the time in line, "ahead" how many were in line before it, "ms" everything.
+        queued = {"wait": int((time.time() - joined) * 1000), "ahead": ahead}
+        if not got:
+            log(style=style, chars=len(text), **queued, result="busy")
             return self.reply(503, {"error": "busy"})
         try:
             system, turns = STYLES[style]
@@ -272,11 +316,11 @@ class Handler(BaseHTTPRequestHandler):
             with urllib.request.urlopen(r, timeout=OLLAMA_TIMEOUT) as resp:
                 out = json.load(resp)["message"]["content"].strip()
         except (urllib.error.URLError, TimeoutError, OSError, KeyError, ValueError) as e:
-            log(style=style, chars=len(text), ms=int((time.time() - started) * 1000), result="upstream_" + type(e).__name__)
+            log(style=style, chars=len(text), **queued, ms=int((time.time() - started) * 1000), result="upstream_" + type(e).__name__)
             return self.reply(502, {"error": "unavailable"})
         finally:
-            slots.release()
-        log(style=style, chars=len(text), out=len(out), ms=int((time.time() - started) * 1000), result="ok")
+            line.leave()
+        log(style=style, chars=len(text), out=len(out), **queued, ms=int((time.time() - started) * 1000), result="ok")
         if not out:
             return self.reply(502, {"error": "empty"})
         self.reply(200, {"text": out})
@@ -286,7 +330,8 @@ def main():
     host, port = LISTEN.rsplit(":", 1)
     srv = ThreadingHTTPServer((host, int(port)), Handler)
     srv.daemon_threads = True
-    log(listening=LISTEN, model=MODEL, keep_alive=KEEP_ALIVE, styles=len(STYLES))
+    log(listening=LISTEN, model=MODEL, keep_alive=KEEP_ALIVE, styles=len(STYLES),
+        concurrent=CONCURRENT, queue_wait=QUEUE_WAIT, queue_max=QUEUE_MAX)
     srv.serve_forever()
 
 

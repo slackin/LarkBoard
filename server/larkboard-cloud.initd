@@ -1,5 +1,5 @@
 #!/sbin/openrc-run
-# LarkBoard Cloud gateway (server/gateway.py): proxies the app's cleanup requests to Mistral on
+# LarkBoard Cloud gateway (server/gateway.py): proxies the app's cleanup requests to the model on
 # Blue AI. Installed as /etc/init.d/larkboard-cloud by server/deploy.sh.
 
 description="LarkBoard Cloud gateway"
@@ -13,8 +13,8 @@ error_log="/var/log/larkboard-cloud/gateway.log"
 respawn_delay=5
 respawn_period=600
 respawn_max=20
-# The model and Ollama server come from /etc/conf.d/larkboard-cloud (LARK_MODEL, LARK_OLLAMA).
-supervise_daemon_args="--env LARK_MODEL=${LARK_MODEL:-gemma4:e4b-32k} --env LARK_OLLAMA=${LARK_OLLAMA:-http://10.42.1.53:11434} --env LARK_KEEP_ALIVE=${LARK_KEEP_ALIVE:-}"
+# The model and Ollama server come from /etc/conf.d/larkboard-cloud (LARK_MODEL, LARK_OLLAMA), and the queue's size.
+supervise_daemon_args="--env LARK_MODEL=${LARK_MODEL:-gemma4:e4b-32k} --env LARK_OLLAMA=${LARK_OLLAMA:-http://10.42.1.53:11434} --env LARK_KEEP_ALIVE=${LARK_KEEP_ALIVE:-} --env LARK_CONCURRENT=${LARK_CONCURRENT:-} --env LARK_QUEUE_WAIT=${LARK_QUEUE_WAIT:-} --env LARK_QUEUE_MAX=${LARK_QUEUE_MAX:-}"
 
 depend() {
 	need net
