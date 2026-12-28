@@ -15,6 +15,7 @@ import kotlinx.coroutines.launch
  * then: adb logcat -s LarkRefine
  * Optional: --es engine GEMMA|CLAUDE|NANO (default: the engine picked in settings),
  *           --ei repeat N (runs the same text N times on one engine, to see cold vs warm times),
+ *           --es claudeUrl http://10.0.2.2:8098 (a stand-in for Anthropic's API, to test the SDK in a shrunk build),
  *           --ez dry true (only logs which engine would run),
  *           --es style BASIC|GRAMMAR|PRO (default BASIC: what goes in right after dictation).
  */
@@ -39,7 +40,7 @@ class DebugRefineReceiver : BroadcastReceiver() {
                 val refiner = when (engine) {
                     Engine.NANO -> refiners.current().takeIf { prefs.engine == Engine.NANO } ?: refiners.nano
                     Engine.GEMMA -> refiners.gemma
-                    Engine.CLAUDE -> refiners.claude
+                    Engine.CLAUDE -> intent.getStringExtra("claudeUrl")?.let { ClaudeRefiner(prefs, it) } ?: refiners.claude
                     Engine.CLOUD -> refiners.cloud.also { it.refreshConfig() }
                     Engine.OLLAMA -> refiners.ollama
                     Engine.OPENAI -> refiners.openai

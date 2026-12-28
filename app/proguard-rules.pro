@@ -1,7 +1,8 @@
-# The Anthropic SDK serializes with Jackson via reflection.
--keep class com.anthropic.** { *; }
--keep class com.fasterxml.jackson.** { *; }
--dontwarn com.fasterxml.jackson.**
--dontwarn java.lang.invoke.**
--dontwarn org.slf4j.**
--dontwarn kotlin.reflect.jvm.internal.**
+# R8's rules for release builds. The Anthropic SDK, ML Kit, Compose and the others bring their own.
+
+# Stack traces that can be read back with the mapping, which goes to Play inside the bundle.
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile
+
+# LiteRT-LM's native code finds these by name and says nothing about it.
+-keep class com.google.ai.edge.litertlm.** { *; }

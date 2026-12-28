@@ -195,8 +195,11 @@ prompt. If the AI step fails, the raw transcript is inserted and the error is sh
   answers and graphics: `store/`.
 - Play release: `./gradlew bundleRelease` → `app/build/outputs/bundle/release/app-release.aab`, signed
   with the upload key in `~/.android-keys/larkboard/` (`upload.jks` + `keystore.properties`; never in
-  the repo). Without that file release builds are unsigned. Release isn't minified (R8 here can't read
-  Kotlin 2.4 metadata, and the SDKs use reflection).
+  the repo). Without that file release builds are unsigned. Release is shrunk and obfuscated (Google Play
+  requires 25%; `r8.json` in the bundle's metadata has the figures): by R8 9.6 from `settings.gradle.kts`, as AGP 8.13's own can't read
+  Kotlin 2.4 metadata. The Anthropic SDK brings its rules; LiteRT-LM is kept whole in `proguard-rules.pro`. After changing a library,
+  test the shrunk code: `./gradlew assembleRelease -PdevCopy` is LarkBoard Dev made this way, with `DebugRefineReceiver` (`--es engine
+  CLAUDE --es claudeUrl http://10.0.2.2:PORT` tries the SDK against a stand-in server). Gemma on the emulator needs `-memory 8192`.
 - The phone has LarkBoard from Play (Google-signed), so debug builds can't update it, and uninstalling
   it loses the user's data. Test there with `./gradlew assembleDebug -PdevCopy`: "LarkBoard Dev",
   `tel.halcyon.larkboard.dev`, installs next to it (then `adb shell ime enable|set

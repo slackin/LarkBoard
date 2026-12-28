@@ -13,17 +13,18 @@ import kotlinx.coroutines.withContext
 import java.time.Duration
 
 /** Sends dictated text to Claude and returns a cleaned-up version. */
-class ClaudeRefiner(private val prefs: Prefs) : Refiner {
+class ClaudeRefiner(private val prefs: Prefs, /** For tests: a stand-in server, and no key. */ private val testUrl: String? = null) : Refiner {
 
     private var client: AnthropicClient? = null
     private var clientKey: String? = null
 
     private fun client(): AnthropicClient {
-        val key = prefs.apiKey
+        val key = if (testUrl != null) "test" else prefs.apiKey
         if (key.isBlank()) throw RefineException(tr("Add your Anthropic API key in LarkBoard settings."))
         if (client == null || clientKey != key) {
             client = AnthropicOkHttpClient.builder()
                 .apiKey(key)
+                .apply { testUrl?.let { baseUrl(it) } }
                 .timeout(Duration.ofSeconds(30))
                 .maxRetries(1)
                 .build()

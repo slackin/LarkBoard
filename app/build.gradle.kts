@@ -14,8 +14,8 @@ android {
         applicationId = "tel.halcyon.larkboard"
         minSdk = 26
         targetSdk = 36
-        versionCode = 41
-        versionName = "0.23.0"
+        versionCode = 42
+        versionName = "0.23.1"
     }
 
     // Play upload key: kept outside the repo (default ~/.android-keys/larkboard/keystore.properties,
@@ -45,15 +45,29 @@ android {
         }
         release {
             signingConfig = uploadKey
-            // Not shrunk: this AGP's R8 can't read Kotlin 2.4 metadata, and the Anthropic SDK (Jackson's
-            // Kotlin module) and LiteRT-LM rely on reflection. Release then runs the same code as the
-            // tested debug builds; most of the size is native libraries anyway.
-            isMinifyEnabled = false
+            if (project.hasProperty("devCopy")) {
+                applicationIdSuffix = ".dev"
+                versionNameSuffix = "-dev-release"
+                signingConfig = signingConfigs["debug"]
+            }
+            // Shrunk and renamed by R8 (settings.gradle.kts), which Google Play asks for. What must keep its name is in
+            // proguard-rules.pro; the libraries bring rules of their own. Test the shrunk code itself, not only debug
+            // builds: `./gradlew assembleRelease -PdevCopy` is LarkBoard Dev made this way, with the debug receiver.
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
 
-    if (project.hasProperty("devCopy")) sourceSets["debug"].res.srcDir("src/devCopy/res")
+    if (project.hasProperty("devCopy")) {
+        sourceSets["debug"].res.srcDir("src/devCopy/res")
+        sourceSets["release"].apply {
+            res.srcDir("src/devCopy/res")
+            java.srcDir("src/debug/java")
+            kotlin.srcDir("src/debug/java")
+            manifest.srcFile("src/debug/AndroidManifest.xml")
+        }
+    }
 
     buildFeatures {
         compose = true

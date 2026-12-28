@@ -57,5 +57,5 @@ O reconhecimento de voz e a IA podem errar: leia sempre o texto antes de enviar.
 ```
 Chegou a tradução! Fale ou digite no seu idioma, toque em ⋯ e envie em inglês, espanhol ou português. Ative no app LarkBoard, em Ditado.
 
-Também: agora dá para desativar todos os estilos divertidos de uma vez.
+Também: agora dá para desativar todos os estilos divertidos de uma vez, e o app ficou mais leve.
 ```
