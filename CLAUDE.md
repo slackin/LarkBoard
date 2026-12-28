@@ -17,7 +17,9 @@ becomes what Grammar and Pro start from. A "⋯" button opens a row of fun style
 with (Redneck, Victorian, Pirate, Shakespeare, Gen Z, Australian, Pig Latin, Klingon) and eleven more, picked on
 their own page in settings (`Prefs.funStyles`, `FunStylesPage`). Every version is a `CleanupPrompt` style (`Style`
 in `Refiner.kt`; a fun style is one entry there with its voice and example, then `server/deploy.sh`). Pig Latin
-is made by rule on the phone (`PigLatin.kt`, `Style.byRule`): models get it wrong. Number self-corrections ("at 3 no 4" → "at 4") are fixed by rule before the basic
+is made by rule on the phone (`PigLatin.kt`, `Style.byRule`): models get it wrong. Fun styles can be switched off altogether (`Prefs.funOn`). Translation (`Prefs.translate`, off by default) puts buttons
+for LarkBoard's other two languages before them (`Style.translations`): `TO_ENGLISH`, `TO_SPANISH`, `TO_PORTUGUESE`, one prompt each
+whatever the keyboard's language, made from the basic cleanup, or from Grammar or Pro while that is showing. Number self-corrections ("at 3 no 4" → "at 4") are fixed by rule before the basic
 cleanup (`SpokenFixes.kt`): Gemma turns them into "3 or 4" even with that exact example in its
 prompt. If the AI step fails, the raw transcript is inserted and the error is shown in the strip.
 

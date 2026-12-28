@@ -67,7 +67,20 @@ class Prefs(context: Context) {
             ?: CleanupLevel.BASIC
         set(value) = prefs.edit().putString(KEY_LEVEL, value.name).apply()
 
-    /** The fun styles the keyboard's "⋯" offers, picked for each language: they don't all have the same. */
+    /** Whether the keyboard has fun styles at all. */
+    var funOn: Boolean
+        get() = prefs.getBoolean(KEY_FUN_ON, true)
+        set(value) = prefs.edit().putBoolean(KEY_FUN_ON, value).apply()
+
+    /** Buttons under "⋯" that translate into LarkBoard's other languages. */
+    var translate: Boolean
+        get() = prefs.getBoolean(KEY_TRANSLATE, false)
+        set(value) = prefs.edit().putBoolean(KEY_TRANSLATE, value).apply()
+
+    /** What the keyboard's "⋯" offers. */
+    val moreStyles: Set<Style> get() = (if (translate) Style.translations.toSet() else emptySet()) + if (funOn) funStyles else emptySet()
+
+    /** The fun styles the keyboard's "⋯" offers while [funOn], picked for each language: they don't all have the same. */
     var funStyles: Set<Style>
         get() = prefs.getString(funKey, null)?.let { saved -> saved.split(',').let { names -> Style.dialects.filter { it.name in names } } }?.toSet()
             ?: Style.dialects.filter { it.standard }.toSet()
@@ -134,6 +147,8 @@ class Prefs(context: Context) {
         private const val KEY_LANGUAGE = "language"
         private val funKey get() = KEY_FUN + Lang.pack?.let { "_${it.code}" }.orEmpty()
         private const val KEY_FUN = "fun_styles"
+        private const val KEY_FUN_ON = "fun_on"
+        private const val KEY_TRANSLATE = "translate"
         private const val KEY_SUGGEST = "suggestions"
         private const val KEY_SPLIT = "split_wide"
         private const val KEY_QUIET = "quiet_background"

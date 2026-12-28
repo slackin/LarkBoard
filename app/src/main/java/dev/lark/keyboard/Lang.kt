@@ -50,8 +50,8 @@ abstract class LanguagePack(
     /** What the speech recognizer is asked to listen for. */
     val speech: String,
 ) {
-    /** What Cloud calls this language's instructions: "PT_BASIC". */
-    fun cloudName(style: Style) = "${code.uppercase()}_${style.name}"
+    /** What Cloud calls this language's instructions: "PT_BASIC". Translations have the same in every language. */
+    fun cloudName(style: Style) = if (style.isTranslation) style.name else "${code.uppercase()}_${style.name}"
 
     /** The app's own texts, by their English (see [tr]). */
     abstract val texts: Map<String, String>

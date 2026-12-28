@@ -136,6 +136,7 @@ class SettingsActivity : ComponentActivity() {
     private var theme by mutableStateOf(ThemeMode.SYSTEM)
     /** The fun styles the keyboard offers, picked on their own page. */
     private var funStyles by mutableStateOf<Set<Style>>(emptySet())
+    private var funOn by mutableStateOf(true)
     /** The Send feedback dialog. */
     private var feedbackOpen by mutableStateOf(false)
     /** First run: the engine chooser is open until the user picks one. */
@@ -159,6 +160,7 @@ class SettingsActivity : ComponentActivity() {
         engine = prefs.engine
         refineEnabled = prefs.refineEnabled
         funStyles = prefs.funStyles
+        funOn = prefs.funOn
         theme = prefs.theme
         choosingEngine = !prefs.engineChosen
         setContent {
@@ -280,10 +282,14 @@ class SettingsActivity : ComponentActivity() {
                     Page.DICTATION -> {
                         item { CleanupCard() }
                         if (refineEnabled) item {
-                            Group(
-                                { LinkRow(R.drawable.ic_phone_ai, tr("AI engine"), engineProblem() ?: engine.plain, alert = needsUser()) { page = Page.ENGINE } },
-                                { LinkRow(R.drawable.ic_emoji, tr("Fun styles"), stylesSummary()) { page = Page.STYLES } },
-                            )
+                            Group({ LinkRow(R.drawable.ic_phone_ai, tr("AI engine"), engineProblem() ?: engine.plain, alert = needsUser()) { page = Page.ENGINE } })
+                        }
+                        if (refineEnabled) item {
+                            Group(*listOfNotNull<@Composable () -> Unit>(
+                                { TranslateRow() },
+                                { SwitchRow(tr("Fun styles"), tr("Voices like a pirate's, under ⋯ on the keyboard."), funOn) { funOn = it; prefs.funOn = it } },
+                                if (funOn) { { LinkRow(R.drawable.ic_emoji, tr("Choose fun styles"), stylesSummary()) { page = Page.STYLES } } } else null,
+                            ).toTypedArray())
                         }
                         item { Group({ QuietBackgroundRow() }) }
                     }
@@ -384,7 +390,7 @@ class SettingsActivity : ComponentActivity() {
         else -> tr("{0} words", words.size)
     }
 
-    private fun stylesSummary() = if (funStyles.isEmpty()) tr("None; the ⋯ button is hidden") else tr("{0} of {1} on", funStyles.size, Style.dialects.size)
+    private fun stylesSummary() = if (funStyles.isEmpty()) tr("None") else tr("{0} of {1} on", funStyles.size, Style.dialects.size)
 
     // Building blocks.
 
@@ -563,6 +569,13 @@ class SettingsActivity : ComponentActivity() {
     }
 
     @Composable
+    private fun TranslateRow() {
+        // Inside a sentence, only English writes languages with a capital.
+        val (one, other) = Style.translations.map { if (Lang.pack == null) it.label else it.label.lowercase() }
+        SwitchRow(tr("Translation"), tr("Buttons for {0} and {1}, under ⋯ on the keyboard.", one, other), prefs.translate) { prefs.translate = it }
+    }
+
+    @Composable
     private fun QuietBackgroundRow() {
         // Before Android 13 the phone's speech service uses the microphone itself; we can't filter that.
         val works = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU
@@ -736,7 +749,7 @@ class SettingsActivity : ComponentActivity() {
     private fun CloudCard() {
         EngineCard(
             Engine.CLOUD, R.drawable.ic_cloud, "LarkBoard Cloud", tr("Free while in beta · Cloud · Nothing to download"),
-            tr("Runs on LarkBoard's own server. What you dictate, or tap Grammar, Pro or a style for, is sent there and isn't kept."),
+            tr("Runs on LarkBoard's own server. What you dictate, or tap Grammar, Pro, a translation or a style for, is sent there and isn't kept."),
             badge = tr("Easiest"),
         ) {
             TextButton(onClick = { openUrl(privacyUrl() + "#cloud") }) {
