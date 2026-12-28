@@ -56,7 +56,8 @@ prompt. If the AI step fails, the raw transcript is inserted and the error is sh
     mod_md certificate) builds the prompt from the app's own prompts (exported by the
     `CloudPromptExport` unit test, examples turned into chat turns), fixes model and temperature 0,
     and caps size, rate per IP (15/min, 500/day) and concurrency. Blue AI gets one at a time (all Ollama does there); while it's busy or down the next goes to Fireplace
-    (10.42.1.40, a Windows PC with the same model: `LARK_OLLAMA_SPARE`), and the rest wait in a strict first-come line (`Line`: 6 s and
+    (10.42.1.40, a Windows PC with the same model: `LARK_OLLAMA_SPARE`, 2 at once; it has `OLLAMA_NUM_PARALLEL=4` and its
+    copy of the tag has num_ctx 8192, as 4 x 32K spills out of its graphics memory and halves the speed), and the rest wait in a strict first-come line (`Line`: 6 s and
     20 long at most, then 503; set in conf.d). `watch` checks both servers every 5 s; one without the model loaded isn't used. It never logs text; `server/timings.py` sums up its log (`wait`, `ahead`, `ms`), `server/test_line.py` tests the line. Deploy with
     `server/deploy.sh`, which also re-exports the prompts; re-run it whenever `CleanupPrompt` changes.
     The model and Ollama host are settings on the router, `/etc/conf.d/larkboard-cloud` (`LARK_MODEL`,
