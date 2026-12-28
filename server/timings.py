@@ -26,6 +26,8 @@ def sums(name, some):
     waits = [int(f["wait"]) for _, f in some if "wait" in f]
     print(f"{name}: {len(some)} cleanups, results {dict(collections.Counter(f['result'] for _, f in some))}")
     print(f"  took:   {spread(int(f['ms']) for f in ok)}")
+    hosts = collections.Counter(f["host"] for f in ok if "host" in f)
+    if hosts: print("  by:     " + ", ".join(f"{n} on the {h} server" for h, n in hosts.most_common()))
     if waits: print(f"  waited: {spread(waits)}; {sum('ahead' in f and int(f['ahead']) > 0 for _, f in some)} found others in line, at most {max(int(f.get('ahead', 0)) for _, f in some)} ahead")
 sums(f"{rows[0][0]} to {rows[-1][0]}", rows)
 for day in sorted({t[:10] for t, _ in rows})[-14:]: sums(day, [r for r in rows if r[0].startswith(day)])

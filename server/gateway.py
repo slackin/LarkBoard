@@ -16,6 +16,7 @@ Privacy: the dictated text is never logged or stored. The log has one line per r
 sizes, duration and result. Standard library only.
 """
 import collections
+import http.client
 import json
 import os
 import re
@@ -32,6 +33,8 @@ sys.path.insert(0, HERE)
 import feedback  # noqa: E402  (in-app feedback queue and its review page)
 LISTEN = os.environ.get("LARK_LISTEN", "127.0.0.1:8795")
 OLLAMA = os.environ.get("LARK_OLLAMA", "http://10.42.1.53:11434")
+# A second server with the same model, asked only while the main one is busy or down. Empty: none.
+SPARE = os.environ.get("LARK_OLLAMA_SPARE", "").strip()
 MODEL = os.environ.get("LARK_MODEL", "gemma4:e4b-32k")
 # How long Ollama keeps the model loaded after each request: "-1" (forever), "30m", or unset for the
 # server's default. Sent with every request, since each one resets the model's timer.
@@ -44,10 +47,15 @@ MAX_VOCAB_CHARS = 4000
 MAX_BODY = 64 * 1024
 # Requests at Ollama at once. The rest wait in line, first come first served, for at most QUEUE_WAIT seconds;
 # with QUEUE_MAX already waiting, one more is turned away at once. The app then puts the words in as heard.
-CONCURRENT = int(os.environ.get("LARK_CONCURRENT") or 2)
+# One each: Ollama works on one at a time (unless OLLAMA_NUM_PARALLEL says otherwise there), so a second would only wait
+# inside it instead of going to the spare.
+CONCURRENT = int(os.environ.get("LARK_CONCURRENT") or 1)
+SPARE_CONCURRENT = int(os.environ.get("LARK_SPARE_CONCURRENT") or 1)
 QUEUE_WAIT = float(os.environ.get("LARK_QUEUE_WAIT") or 6)
 QUEUE_MAX = int(os.environ.get("LARK_QUEUE_MAX") or 20)
-OLLAMA_TIMEOUT = 60.0
+OLLAMA_TIMEOUT = float(os.environ.get("LARK_OLLAMA_TIMEOUT") or 20)  # then the other server gets it
+CONNECT_TIMEOUT = 1.5
+WATCH_EVERY = float(os.environ.get("LARK_WATCH_EVERY") or 5)
 PER_MINUTE = 15          # per client address (token bucket)
 PER_DAY = 500
 
@@ -111,51 +119,119 @@ class Limiter:
             return True
 
 
+class Host:
+    """An Ollama server: the main one, or the spare that helps out when the main one is busy or down."""
+
+    def __init__(self, name, url, places):
+        self.name, self.url, self.free = name, url.rstrip("/"), places
+        self.ready = True  # answers, with the model loaded; kept up to date by watch()
+
+    def call(self, path, body=None, timeout=5.0):
+        """A dead machine is given up on in CONNECT_TIMEOUT, however long the answer itself may take."""
+        u = urllib.parse.urlsplit(self.url)
+        c = http.client.HTTPConnection(u.hostname, u.port or 80, timeout=CONNECT_TIMEOUT)
+        try:
+            c.connect()
+            c.sock.settimeout(timeout)
+            c.request("POST" if body else "GET", path, json.dumps(body).encode() if body else None, {"Content-Type": "application/json"})
+            r = c.getresponse()
+            data = r.read()
+            if r.status != 200:
+                raise OSError(f"HTTP {r.status}")
+            return json.loads(data)
+        except http.client.HTTPException as e:
+            raise OSError(type(e).__name__)
+        finally:
+            c.close()
+
+
 class Line:
-    """The places at Ollama, and the line for them: strictly first come, first served."""
+    """The places at the Ollama servers, and the line for them: strictly first come, first served. A request gets the
+    main server when that has a place, else the spare."""
 
-    def __init__(self, places, longest):
+    def __init__(self, hosts, longest):
         self.lock = threading.Lock()
-        self.free = places
+        self.hosts = hosts
         self.longest = longest
-        self.waiting = collections.deque()  # an Event for each request in line, set when it gets a place
+        self.waiting = collections.deque()  # [Event, hosts it won't take, the host it got]
 
-    def enter(self, wait):
-        """(whether it got a place, how many were ahead in line). Leave when done, if it did."""
-        with self.lock:
-            ahead = len(self.waiting)
-            if self.free > 0 and not ahead:
-                self.free -= 1
-                return True, 0
-            if wait <= 0 or ahead >= self.longest:
-                return False, ahead
-            turn = threading.Event()
-            self.waiting.append(turn)
-        if turn.wait(wait):
-            return True, ahead
-        with self.lock:
-            if turn.is_set():  # its turn came just as it gave up
-                return True, ahead
-            self.waiting.remove(turn)
-            return False, ahead
+    def _fit(self, but):
+        """The servers for one that won't take those in [but]: the ready ones. If none is, the main one is worth a try."""
+        return [h for h in self.hosts if h.ready and h not in but] or [h for h in self.hosts[:1] if h not in but]
 
-    def leave(self):
+    def _pick(self, but):
+        return next((h for h in self._fit(but) if h.free > 0), None)
+
+    def _serve(self):
+        """Gives free places to those in line, in order."""
+        for w in list(self.waiting):
+            h = self._pick(w[1])
+            if h:
+                h.free -= 1
+                w[2] = h
+                self.waiting.remove(w)
+                w[0].set()
+
+    def enter(self, wait, but=(), first=False):
+        """(the host it got or None, how many were ahead in line). Leave that host when done. [first]: to the front of the
+        line, for one whose server just failed it."""
         with self.lock:
-            if self.waiting:
-                self.waiting.popleft().set()  # the place goes straight to the next in line
-            else:
-                self.free += 1
+            ahead = 0 if first else len(self.waiting)
+            if not ahead:
+                h = self._pick(but)
+                if h:
+                    h.free -= 1
+                    return h, 0
+            if wait <= 0 or ahead >= self.longest or not self._fit(but):
+                return None, ahead
+            w = [threading.Event(), but, None]
+            self.waiting.appendleft(w) if first else self.waiting.append(w)
+        if not w[0].wait(wait):
+            with self.lock:
+                if not w[2]:  # else its turn came just as it gave up
+                    self.waiting.remove(w)
+        return w[2], ahead
+
+    def leave(self, host):
+        with self.lock:
+            host.free += 1
+            self._serve()
+
+    def mark(self, host, ready):
+        with self.lock:
+            changed, host.ready = host.ready != ready, ready
+            self._serve()
+        if changed:
+            log(host=host.name, ready=ready)
+
+
+def watch(host):
+    """Keeps [Host.ready] true to life, so nobody has to find out for themselves that a server is down. One that is up
+    without the model (just restarted) is told to load it, and isn't used until it has."""
+    while True:
+        try:
+            loaded = any(m.get("name") == MODEL for m in host.call("/api/ps").get("models") or [])
+            line.mark(host, loaded)
+            if not loaded:
+                host.call("/api/generate", {"model": MODEL, "keep_alive": -1 if KEEP_ALIVE is None else KEEP_ALIVE}, timeout=180)
+                continue
+        except (OSError, ValueError):
+            line.mark(host, False)
+        time.sleep(WATCH_EVERY)
 
 
 limiter = Limiter()
 warm_limiter = Limiter()
-line = Line(CONCURRENT, QUEUE_MAX)
+HOSTS = [Host("main", OLLAMA, CONCURRENT)] + ([Host("spare", SPARE, SPARE_CONCURRENT)] if SPARE else [])
+line = Line(HOSTS, QUEUE_MAX)
 
 
 def warm(styles):
     """Has the model read these styles' instructions and examples, so a cleanup soon after only has
     the dictation left to read. The app asks when the mic is tapped; no text is involved."""
-    if not line.enter(0)[0]:
+    # Only the main server: the spare is for cleanups.
+    host, _ = line.enter(0, but=HOSTS[1:])
+    if not host:
         return  # busy with real work
     started = time.time()
     try:
@@ -165,13 +241,12 @@ def warm(styles):
                     "messages": [{"role": "system", "content": system}] + turns + [{"role": "user", "content": "<text>\n"}]}
             if KEEP_ALIVE is not None:
                 body["keep_alive"] = KEEP_ALIVE
-            r = urllib.request.Request(OLLAMA + "/api/chat", json.dumps(body).encode(), {"Content-Type": "application/json"})
-            urllib.request.urlopen(r, timeout=OLLAMA_TIMEOUT).read()
+            host.call("/api/chat", body, OLLAMA_TIMEOUT)
         log(warm="+".join(styles), ms=int((time.time() - started) * 1000), result="ok")
     except (OSError, ValueError) as e:
         log(warm="+".join(styles), result=type(e).__name__)
     finally:
-        line.leave()
+        line.leave(host)
 
 
 def log(**fields):
@@ -290,37 +365,42 @@ class Handler(BaseHTTPRequestHandler):
             log(style=style, chars=len(text), result="rate_limited")
             return self.reply(429, {"error": "rate_limited"})
         joined = time.time()
-        got, ahead = line.enter(QUEUE_WAIT)
+        host, ahead = line.enter(QUEUE_WAIT)
         # In every line below: "wait" is the time in line, "ahead" how many were in line before it, "ms" everything.
         queued = {"wait": int((time.time() - joined) * 1000), "ahead": ahead}
-        if not got:
+        if not host:
             log(style=style, chars=len(text), **queued, result="busy")
             return self.reply(503, {"error": "busy"})
-        try:
-            system, turns = STYLES[style]
-            body = {
-                "model": MODEL,
-                "stream": False,
-                # Reasoning models would think for many seconds first; a keyboard can't wait for that.
-                # Ollama ignores this for models that don't think.
-                "think": False,
-                "messages": [{"role": "system", "content": system}] + turns +
-                            [{"role": "user", "content": wrap(text, vocabulary)}],
-                # Output is about as long as the input (dialects up to half again): ~4 characters a token.
-                "options": {"temperature": 0, "num_predict": min(1600, int(len(text) / 4 * 2) + 64)},
-            }
-            if KEEP_ALIVE is not None:
-                body["keep_alive"] = KEEP_ALIVE
-            r = urllib.request.Request(OLLAMA + "/api/chat", json.dumps(body).encode(),
-                                       {"Content-Type": "application/json"})
-            with urllib.request.urlopen(r, timeout=OLLAMA_TIMEOUT) as resp:
-                out = json.load(resp)["message"]["content"].strip()
-        except (urllib.error.URLError, TimeoutError, OSError, KeyError, ValueError) as e:
-            log(style=style, chars=len(text), **queued, ms=int((time.time() - started) * 1000), result="upstream_" + type(e).__name__)
+        system, turns = STYLES[style]
+        body = {
+            "model": MODEL,
+            "stream": False,
+            # Reasoning models would think for many seconds first; a keyboard can't wait for that.
+            # Ollama ignores this for models that don't think.
+            "think": False,
+            "messages": [{"role": "system", "content": system}] + turns +
+                        [{"role": "user", "content": wrap(text, vocabulary)}],
+            # Output is about as long as the input (dialects up to half again): ~4 characters a token.
+            "options": {"temperature": 0, "num_predict": min(1600, int(len(text) / 4 * 2) + 64)},
+        }
+        if KEEP_ALIVE is not None:
+            body["keep_alive"] = KEEP_ALIVE
+        out, failed = None, []
+        while host:
+            try:
+                out = host.call("/api/chat", body, OLLAMA_TIMEOUT)["message"]["content"].strip()
+                break
+            except (OSError, KeyError, ValueError, TypeError) as e:
+                failed.append(host)
+                line.mark(host, False)
+                log(style=style, chars=len(text), host=host.name, **queued, ms=int((time.time() - started) * 1000), result="upstream_" + type(e).__name__)
+            finally:
+                line.leave(host)
+            # The other server gets it, if there is one that hasn't failed it too.
+            host = line.enter(QUEUE_WAIT, but=failed, first=True)[0] if len(failed) < len(HOSTS) else None
+        if out is None:
             return self.reply(502, {"error": "unavailable"})
-        finally:
-            line.leave()
-        log(style=style, chars=len(text), out=len(out), **queued, ms=int((time.time() - started) * 1000), result="ok")
+        log(style=style, chars=len(text), out=len(out), host=host.name, **queued, ms=int((time.time() - started) * 1000), result="ok")
         if not out:
             return self.reply(502, {"error": "empty"})
         self.reply(200, {"text": out})
@@ -330,7 +410,9 @@ def main():
     host, port = LISTEN.rsplit(":", 1)
     srv = ThreadingHTTPServer((host, int(port)), Handler)
     srv.daemon_threads = True
-    log(listening=LISTEN, model=MODEL, keep_alive=KEEP_ALIVE, styles=len(STYLES),
+    for h in HOSTS:
+        threading.Thread(target=watch, args=(h,), daemon=True).start()
+    log(listening=LISTEN, model=MODEL, spare=SPARE or None, keep_alive=KEEP_ALIVE, styles=len(STYLES),
         concurrent=CONCURRENT, queue_wait=QUEUE_WAIT, queue_max=QUEUE_MAX)
     srv.serve_forever()
 

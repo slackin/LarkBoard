@@ -7,11 +7,14 @@
 
 LARK_MODEL="gemma4:e4b-32k"
 LARK_OLLAMA="http://10.42.1.53:11434"
+# Fireplace, a PC with the same model: asked while Blue AI is busy or down. Empty for none.
+LARK_OLLAMA_SPARE="http://10.42.1.40:11434"
 # Keep the model loaded: -1 is forever (sent with every request), or e.g. 30m; empty for Ollama's default.
 LARK_KEEP_ALIVE="-1"
 
-# The line for the model: how many cleanups run at once, how long the rest wait (seconds) and how many may.
-# Unset, they are 2, 6 and 20. `server/timings.py` shows how it's going.
-#LARK_CONCURRENT="2"
+# The line for the model: how many cleanups each server gets at once, how long the rest wait (seconds) and how many may.
+# Unset, they are 1 (and 1 for the spare), 6 and 20. `server/timings.py` shows how it's going.
+#LARK_CONCURRENT="1"
+#LARK_SPARE_CONCURRENT="1"
 #LARK_QUEUE_WAIT="6"
 #LARK_QUEUE_MAX="20"
