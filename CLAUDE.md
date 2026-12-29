@@ -148,6 +148,10 @@ prompt. If the AI step fails, the raw transcript is inserted and the error is sh
   The last ones used and the skin tone are kept on the phone (`EmojiMemory`), not from incognito fields.
 - Holding a key (`Key.alternates`, `ALTERNATES`): the sign in its corner, then accents, in a row above the key that can
   reach over the strip (so the root doesn't clip its children). Holding the globe opens the keyboard picker.
+- Holding the space bar and sliding moves the cursor (`KeyboardView.Slider`, `LarkImeService.CursorSlider`, `CursorSlide.kt`): sideways by
+  whole characters with `setSelection`, up and down with arrow keys (only the app knows its lines), never past the ends (an arrow key there
+  leaves the field). The keys go blank and `CursorLens` in the strip shows the text at the cursor enlarged, except in password fields. Held
+  without sliding, it types a space.
 - Wide and low screens (`wide` ≥ 600 dp, `low` < 480 dp high, set in `onCreateInputView`, which Android calls again on
   every rotation or unfolding): split keys (`Prefs.splitWide`, on by default, `Row.left`), number pads kept narrow,
   shorter keys sideways, and never Android's full-screen text box. Emulate a Fold with `adb shell wm size 1856x2160`

@@ -26,6 +26,7 @@ import androidx.annotation.DrawableRes
  *   swiping a word: its whole path is reported on lifting, and no key types. A tap that slid a
  *   little is still a tap.
  * - Holding a key with [Key.alternates] shows them in a row above it; slide to one and lift.
+ * - Holding a key with a [Key.slider] and sliding moves something else (the space bar: the cursor), while the keys go blank.
  * - With [split] set, wide keyboards put half of each row at each edge, in reach of the thumbs. The
  *   space between belongs to the nearest key too.
  */
@@ -55,8 +56,18 @@ class KeyboardView(context: Context, private val palette: KeyboardPalette, rowDp
         val hint: String? = null,
         /** Holding the key does this instead of pressing it. */
         val onHold: (() -> Unit)? = null,
+        /** Holding the key and sliding goes here; held without sliding, it's pressed as usual. */
+        val slider: Slider? = null,
         val onPress: () -> Unit,
     )
+
+    interface Slider {
+        /** The key is held; false if there's nothing to slide now. */
+        fun start(): Boolean
+        /** Moved by so many steps, right and down being positive; one of them is 0. */
+        fun move(right: Int, down: Int)
+        fun end()
+    }
 
     /** A row of keys; [indentStart]/[indentEnd] are empty space, in key widths, that still belongs to the nearest key. */
     class Row(
@@ -142,6 +153,14 @@ class KeyboardView(context: Context, private val palette: KeyboardPalette, rowDp
         /** The first alternate is the rightmost. */
         var fromRight = false
         val alternates = key.alternates.take(MAX_ALTERNATES)
+        /** Sliding with [Key.slider]: whether it has moved yet, the finger's latest place, and what's left over from the last step. */
+        var sliding = false
+        var slid = false
+        var x = 0f
+        var y = 0f
+        var time = 0L
+        var restX = 0f
+        var restY = 0f
     }
     private class Path {
         val x = ArrayList<Float>()
@@ -166,6 +185,14 @@ class KeyboardView(context: Context, private val palette: KeyboardPalette, rowDp
         val touch = holding ?: return@Runnable
         holding = null
         if (touch.typed || touch.gliding) return@Runnable
+        val slider = touch.key.slider
+        if (slider != null) {
+            if (!slider.start()) return@Runnable
+            touch.sliding = true
+            performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            invalidate()
+            return@Runnable
+        }
         performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
         if (touch.alternates.isNotEmpty()) openPopup(touch)
         else { touch.typed = true; release(touch.key); touch.key.onHold?.invoke() }
@@ -200,13 +227,15 @@ class KeyboardView(context: Context, private val palette: KeyboardPalette, rowDp
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
                 val i = e.actionIndex
+                // The other hand brushing the keys mustn't type into the text being moved through.
+                if (touches.values.any { it.sliding }) return true
                 // Rollover: a new finger landed before the last one lifted. Type the held keys
                 // now, so the letters come out in the order they were touched; and before finding
                 // the new one, as typing can change the keys (a space turning on capitals).
                 touches.values.filter { !it.typed && !it.key.repeats }.forEach { it.typed = true; finish(it) }
                 val key = keyAt(e.getX(i), e.getY(i)) ?: return true
                 performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                val touch = Touch(key)
+                val touch = Touch(key).apply { x = e.getX(i); y = e.getY(i); time = e.eventTime }
                 if (onGlide != null && key.letter != null) touch.path = Path().apply { add(e.getX(i), e.getY(i), e.eventTime) }
                 touches[e.getPointerId(i)] = touch
                 lit[key] = Long.MAX_VALUE
@@ -218,7 +247,7 @@ class KeyboardView(context: Context, private val palette: KeyboardPalette, rowDp
                     handler.postDelayed(repeater, REPEAT_AFTER_MS)
                 }
                 handler.removeCallbacks(holdUp)
-                holding = touch.takeIf { key.alternates.isNotEmpty() || key.onHold != null }
+                holding = touch.takeIf { key.alternates.isNotEmpty() || key.onHold != null || key.slider != null }
                 if (holding != null) handler.postDelayed(holdUp, HOLD_MS)
                 invalidate()
             }
@@ -233,7 +262,7 @@ class KeyboardView(context: Context, private val palette: KeyboardPalette, rowDp
             }
             MotionEvent.ACTION_CANCEL -> {
                 // The system took the gesture (e.g. a system swipe): type nothing that wasn't already.
-                touches.values.forEach { release(it.key) }
+                touches.values.forEach { release(it.key); if (it.sliding) it.key.slider?.end() }
                 touches.clear()
                 holding = null
                 stopRepeating()
@@ -245,6 +274,8 @@ class KeyboardView(context: Context, private val palette: KeyboardPalette, rowDp
     /** Adds finger [i]'s latest movement to its path, and decides whether it's swiping a word. */
     private fun follow(e: MotionEvent, i: Int) {
         val touch = touches[e.getPointerId(i)] ?: return
+        if (touch.sliding) slide(touch, e.getX(i), e.getY(i), e.eventTime)
+        touch.x = e.getX(i); touch.y = e.getY(i); touch.time = e.eventTime
         if (touch.popup != null) {
             val picked = pickAt(touch, e.getX(i), e.getY(i))
             if (picked != touch.picked) { touch.picked = picked; invalidate() }
@@ -266,8 +297,28 @@ class KeyboardView(context: Context, private val palette: KeyboardPalette, rowDp
         invalidate()
     }
 
+    /** A finger that holds a key with a [Slider] got to ([x], [y]): a step for every so far, more of them the faster it goes. */
+    private fun slide(touch: Touch, x: Float, y: Float, time: Long) {
+        val slider = touch.key.slider ?: return
+        val dx = (x - touch.x) / dp
+        val speed = kotlin.math.abs(dx) / (time - touch.time).coerceAtLeast(1)
+        touch.restX += dx * (1 + (speed * 1.5f).coerceAtMost(2f))
+        touch.restY += (y - touch.y) / dp
+        val right = (touch.restX / SLIDE_X).toInt()
+        val down = (touch.restY / SLIDE_Y).toInt()
+        // One direction at a time: a finger never goes quite straight.
+        if (right != 0) { touch.restX -= right * SLIDE_X; touch.restY = 0f; touch.slid = true; slider.move(right, 0) }
+        else if (down != 0) { touch.restY -= down * SLIDE_Y; touch.restX = 0f; touch.slid = true; slider.move(0, down) }
+    }
+
     /** A finger is done: type its key, or report the word it swiped. */
     private fun finish(touch: Touch) {
+        if (touch.sliding) {
+            touch.sliding = false
+            touch.key.slider?.end()
+            invalidate()
+            if (touch.slid) return
+        }
         if (touch.popup != null) {
             touch.popup = null
             invalidate()
@@ -309,6 +360,7 @@ class KeyboardView(context: Context, private val palette: KeyboardPalette, rowDp
     override fun onDetachedFromWindow() {
         stopRepeating()
         holding = null
+        touches.values.forEach { if (it.sliding) it.key.slider?.end() }
         touches.clear()
         super.onDetachedFromWindow()
     }
@@ -342,6 +394,7 @@ class KeyboardView(context: Context, private val palette: KeyboardPalette, rowDp
     override fun onDraw(canvas: Canvas) {
         val now = SystemClock.uptimeMillis()
         lit.entries.removeAll { it.value < now }
+        val sliding = touches.values.any { it.sliding }
         rows.forEachIndexed { r, row ->
             row.keys.forEachIndexed { k, key ->
                 val cell = cells.getOrNull(r)?.getOrNull(k) ?: return@forEachIndexed
@@ -352,6 +405,7 @@ class KeyboardView(context: Context, private val palette: KeyboardPalette, rowDp
                     fill.color = palette.ripple
                     canvas.drawRoundRect(shape, radius, radius, fill)
                 }
+                if (sliding) return@forEachIndexed // blank keys: a touchpad now
                 if (key.icon != 0) {
                     val icon = icons.getOrPut(key.icon) { context.getDrawable(key.icon)!!.mutate() }
                     icon.setTint(key.foreground)
@@ -423,6 +477,9 @@ class KeyboardView(context: Context, private val palette: KeyboardPalette, rowDp
         private const val GLIDE_FAR = 0.75f
         private const val GLIDE_FAR_TYPING = 1.3f
         private const val TYPING_MS = 250L
+        /** How far a held space bar slides for one step of the cursor, in dp: a character, and a line. */
+        private const val SLIDE_X = 9f
+        private const val SLIDE_Y = 22f
         private const val TRAIL_MS = 600f
         private const val UNREACHABLE = 1000f
     }

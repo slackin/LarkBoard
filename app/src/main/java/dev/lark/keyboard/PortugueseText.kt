@@ -239,6 +239,8 @@ internal object PortugueseText {
         "Stop and insert" to "Parar e inserir",
         "Cancel cleanup" to "Cancelar a limpeza",
         "space" to "espaço",
+        "Space; hold and slide to move the cursor" to "Espaço; segure e deslize para mover o cursor",
+        "Slide to move the cursor" to "Deslize para mover o cursor",
         "Space" to "Espaço",
         "First symbols page" to "Primeira página de símbolos",
         "More symbols" to "Mais símbolos",

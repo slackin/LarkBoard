@@ -109,6 +109,8 @@ class LarkImeService : InputMethodService() {
 
     private lateinit var statusView: TextView
     private lateinit var statusScroll: android.widget.ScrollView
+    /** Shown in the strip while the space bar moves the cursor. */
+    private lateinit var lens: CursorLens
     private var level = 0f
     private lateinit var actionButton: TextView
     private lateinit var secondaryButton: TextView
@@ -426,6 +428,7 @@ class LarkImeService : InputMethodService() {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
         // A selection made leftwards reports its start after its end.
         selStart = minOf(newSelStart, newSelEnd)
+        if (cursorSlider.active) { cursorSlider.arrived(); return } // the rest when it's done
         updateAutoShift()
         // An emptied field (message sent, or cleared): the last insert is gone, and so is its swap.
         if (inserted != null && newSelStart == 0 && newSelEnd == 0 && fieldIsEmpty()) {
@@ -900,6 +903,9 @@ class LarkImeService : InputMethodService() {
             marginEnd = dp(6)
         })
 
+        lens = CursorLens(this, palette).apply { visibility = View.GONE }
+        strip.addView(lens, LinearLayout.LayoutParams(0, dp(40), 1f).apply { marginStart = dp(4); marginEnd = dp(6) })
+
         // After a dictation: Original / Grammar / Pro, in place of the status text.
         versionBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -1273,8 +1279,9 @@ class LarkImeService : InputMethodService() {
                 KeyEvent.META_ALT_ON -> "Alt + …"
                 else -> "Ctrl + Alt + …"
             },
-            weight = weight, small = true, description = tr("Space"),
+            weight = weight, small = true, description = tr("Space; hold and slide to move the cursor"),
             background = if (held != 0) palette.accentContainer else palette.key, foreground = if (held != 0) palette.text else palette.textDim,
+            slider = cursorSlider,
         ) { if (held != 0) sendKey(KeyEvent.KEYCODE_SPACE) else { space(); typedKey() } }
         val start = mutableListOf(
             KeyboardView.Key(label = if (symbols) "ABC" else "?123", weight = 1.5f, small = true,
@@ -1480,7 +1487,7 @@ class LarkImeService : InputMethodService() {
         refreshSuggestions()
     }
 
-    private fun suggesting() = typing && suggestions && suggester != null && state == State.IDLE && !spelling &&
+    private fun suggesting() = typing && !cursorSlider.active && suggestions && suggester != null && state == State.IDLE && !spelling &&
         pendingInsert == null && ::choiceBar.isInitialized && correctsHere()
 
     /** Works out, off the main thread, which words fit at the cursor, and shows them. */
@@ -1692,6 +1699,106 @@ class LarkImeService : InputMethodService() {
             // Changed meanwhile: these were the wrong words.
             if (loading !== Lang.pack) prepareGlide() else updateGlide()
         }
+    }
+
+    /** Holding the space bar: slide sideways to move the cursor by characters, up and down by lines. */
+    private val cursorSlider = CursorSlider()
+
+    private inner class CursorSlider : KeyboardView.Slider {
+        var active = false
+            private set
+        private var around: CursorSlide? = null
+        /** The app was asked for another line: until it says where the cursor went, sideways has nowhere to start from. */
+        private var waitUntil = 0L
+        private var moved = false
+
+        override fun start(): Boolean {
+            val ic = currentInputConnection ?: return false
+            if (spelling || held != 0 || state != State.IDLE) return false
+            if (!terminal && fieldIsEmpty() && ic.getSelectedText(0).isNullOrEmpty()) return false
+            active = true
+            waitUntil = 0
+            moved = false
+            suggestJob?.cancel()
+            suggestedFor = null
+            hideActions()
+            look()
+            statusScroll.visibility = if (around == null || passwordField) View.VISIBLE else View.GONE
+            lens.visibility = if (around == null || passwordField) View.GONE else View.VISIBLE
+            if (lens.visibility == View.GONE) setStatus(tr("Slide to move the cursor"))
+            return true
+        }
+
+        override fun move(right: Int, down: Int) {
+            val ic = currentInputConnection ?: return
+            val now = android.os.SystemClock.uptimeMillis()
+            moved = true
+            if (down != 0) {
+                // At the very start or end an arrow key would leave the field for the next one.
+                val more = terminal || !(if (down < 0) ic.getTextBeforeCursor(1, 0) else ic.getTextAfterCursor(1, 0)).isNullOrEmpty()
+                if (!more) return
+                repeat(kotlin.math.abs(down)) { sendDownUpKeyEvents(if (down < 0) KeyEvent.KEYCODE_DPAD_UP else KeyEvent.KEYCODE_DPAD_DOWN) }
+                around = null
+                waitUntil = now + LINE_MS
+                tick()
+                return
+            }
+            if (now < waitUntil) return
+            if (around == null) look()
+            val text = around
+            if (text != null) {
+                if (!text.move(right)) return
+                ic.setSelection(text.at, text.at)
+                show()
+            } else {
+                val more = terminal || !(if (right < 0) ic.getTextBeforeCursor(1, 0) else ic.getTextAfterCursor(1, 0)).isNullOrEmpty()
+                if (!more) return
+                repeat(kotlin.math.abs(right)) { sendDownUpKeyEvents(if (right < 0) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT) }
+            }
+            tick()
+        }
+
+        /** The app says the cursor moved. */
+        fun arrived() {
+            waitUntil = 0
+            if (around == null) look()
+        }
+
+        override fun end() {
+            if (!active) return
+            active = false
+            around = null
+            lens.visibility = View.GONE
+            statusScroll.visibility = View.VISIBLE
+            // Held but not moved is a slow space: what it does to the word before it still applies.
+            if (moved) { tapped.clear(); swiped = null; lastSpace = 0 }
+            setStatus(idleHint())
+            updateAutoShift()
+            if (pendingInsert != null && !passwordField) showPending()
+            else if (suggesting()) refreshSuggestions()
+            else showSwapAction()
+        }
+
+        /** Reads the text on both sides of the cursor; null in apps that don't say where it is, which get arrow keys. */
+        private fun look() {
+            val ic = currentInputConnection
+            around = if (ic == null || terminal) null else {
+                val before = ic.getTextBeforeCursor(SLIDE_CHARS, 0)?.toString()
+                val after = ic.getTextAfterCursor(SLIDE_CHARS, 0)?.toString()
+                if (before == null || after == null || selStart < before.length) null
+                else CursorSlide(before + ic.getSelectedText(0)?.toString().orEmpty() + after, selStart - before.length, before.length)
+            }
+            show()
+        }
+
+        private fun show() { around?.let { lens.show(it.before, it.after) } }
+
+        private fun tick() {
+            if (Build.VERSION.SDK_INT >= 27) keyboard.performHapticFeedback(android.view.HapticFeedbackConstants.TEXT_HANDLE_MOVE)
+        }
+
+        /** Terminals take keys, and hold no text to look at. */
+        private val terminal get() = currentInputEditorInfo?.inputType == android.text.InputType.TYPE_NULL
     }
 
     /** Swiping works on the letters, in ordinary fields; never in passwords or while spelling a dictionary word. */
@@ -2045,6 +2152,9 @@ class LarkImeService : InputMethodService() {
         private const val NOTICE_MS = 3000L
         /** Most text read from a field at once; longer fields can't have their insert swapped. */
         private const val FIELD_CHARS = 50_000
+        /** How far each way the space bar's slide can take the cursor in one go, and how long to wait for an app to change lines. */
+        private const val SLIDE_CHARS = 5_000
+        private const val LINE_MS = 80L
         /** How long a returning field's connection must stay put before held text goes in. */
         private const val SETTLE_MS = 300L
         /** What ends a word, besides space, and so has autocorrect look at it. */

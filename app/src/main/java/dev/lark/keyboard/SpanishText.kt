@@ -239,6 +239,8 @@ internal object SpanishText {
         "Stop and insert" to "Detener e insertar",
         "Cancel cleanup" to "Cancelar la limpieza",
         "space" to "espacio",
+        "Space; hold and slide to move the cursor" to "Espacio; mantén presionado y desliza para mover el cursor",
+        "Slide to move the cursor" to "Desliza para mover el cursor",
         "Space" to "Espacio",
         "First symbols page" to "Primera página de símbolos",
         "More symbols" to "Más símbolos",
