@@ -56,7 +56,7 @@ QUEUE_MAX = int(os.environ.get("LARK_QUEUE_MAX") or 20)
 OLLAMA_TIMEOUT = float(os.environ.get("LARK_OLLAMA_TIMEOUT") or 20)  # then the other server gets it
 CONNECT_TIMEOUT = 1.5
 WATCH_EVERY = float(os.environ.get("LARK_WATCH_EVERY") or 5)
-PER_MINUTE = 15          # per client address (token bucket)
+PER_MINUTE = 30          # per client address (token bucket)
 PER_DAY = 500
 
 
