@@ -27,11 +27,10 @@ prompt. If the AI step fails, the raw transcript is inserted and the error is sh
 
 - App ID (Play package name, permanent once uploaded): `tel.halcyon.larkboard`. The Kotlin package and
   `namespace` stay `dev.lark.keyboard`, so components are `tel.halcyon.larkboard/dev.lark.keyboard.X`.
-- Kotlin, plain Views (no Compose), minSdk 26, compileSdk 36, AGP 8.13.2, Gradle 8.14.8.
-- Kotlin 2.4 (required: LiteRT-LM ships Kotlin 2.4 metadata).
+- Kotlin, plain Views (no Compose), minSdk 26, compileSdk 36, AGP 9.5.3 (it compiles Kotlin itself), Gradle 9.9.4.
+- Kotlin 2.4 (required: LiteRT-LM ships Kotlin 2.4 metadata), set in the root `build.gradle.kts`.
 - Settings screen: Jetpack Compose + Material 3 with dynamic (wallpaper) colors. Compose BOM is
-  pinned to 2026.06.01, the last release that works with AGP 8.13 / compileSdk 36; newer ones
-  need AGP 9.1+ and compileSdk 37.
+  pinned to 2026.06.01, the last release that works with compileSdk 36; newer ones need 37.
 - Keyboard UI: plain Views styled from `KeyboardPalette` (Material You system colors, light and
   dark; System / Light / Dark is chosen in settings, `Prefs.theme`, and applies to both screens), vector icons in `res/drawable/ic_*.xml`. The keys are one custom view
   (`KeyboardView.kt`) that draws them and handles touch itself: no dead zones (a touch goes to
@@ -195,8 +194,8 @@ prompt. If the AI step fails, the raw transcript is inserted and the error is sh
 - Play release: `./gradlew bundleRelease` → `app/build/outputs/bundle/release/app-release.aab`, signed
   with the upload key in `~/.android-keys/larkboard/` (`upload.jks` + `keystore.properties`; never in
   the repo). Without that file release builds are unsigned. Release is shrunk and obfuscated (Google Play
-  requires 25%; `r8.json` in the bundle's metadata has the figures): by R8 9.6 from `settings.gradle.kts`, as AGP 8.13's own can't read
-  Kotlin 2.4 metadata. The Anthropic SDK brings its rules; LiteRT-LM is kept whole in `proguard-rules.pro`. After changing a library,
+  requires 25%; `r8.json` in the bundle's metadata has the figures): with
+  `android.r8.strictFullModeForKeepRules=false`, as without it WorkManager (from ML Kit) loses a constructor and the app crashes at start. The Anthropic SDK brings its rules; LiteRT-LM is kept whole in `proguard-rules.pro`. After changing a library,
   test the shrunk code: `./gradlew assembleRelease -PdevCopy` is LarkBoard Dev made this way, with `DebugRefineReceiver` (`--es engine
   CLAUDE --es claudeUrl http://10.0.2.2:PORT` tries the SDK against a stand-in server). Gemma on the emulator needs `-memory 8192`.
 - The phone has LarkBoard from Play (Google-signed), so debug builds can't update it, and uninstalling

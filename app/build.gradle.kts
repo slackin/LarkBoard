@@ -2,7 +2,6 @@ import java.util.Properties
 
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
@@ -14,8 +13,8 @@ android {
         applicationId = "tel.halcyon.larkboard"
         minSdk = 26
         targetSdk = 36
-        versionCode = 42
-        versionName = "0.23.1"
+        versionCode = 43
+        versionName = "0.23.2"
     }
 
     // Play upload key: kept outside the repo (default ~/.android-keys/larkboard/keystore.properties,
@@ -50,7 +49,7 @@ android {
                 versionNameSuffix = "-dev-release"
                 signingConfig = signingConfigs["debug"]
             }
-            // Shrunk and renamed by R8 (settings.gradle.kts), which Google Play asks for. What must keep its name is in
+            // Shrunk and renamed by R8, which Google Play asks for. What must keep its name is in
             // proguard-rules.pro; the libraries bring rules of their own. Test the shrunk code itself, not only debug
             // builds: `./gradlew assembleRelease -PdevCopy` is LarkBoard Dev made this way, with the debug receiver.
             isMinifyEnabled = true
@@ -60,11 +59,10 @@ android {
     }
 
     if (project.hasProperty("devCopy")) {
-        sourceSets["debug"].res.srcDir("src/devCopy/res")
+        sourceSets["debug"].res.directories += "src/devCopy/res"
         sourceSets["release"].apply {
-            res.srcDir("src/devCopy/res")
-            java.srcDir("src/debug/java")
-            kotlin.srcDir("src/debug/java")
+            res.directories += "src/devCopy/res"
+            kotlin.directories += "src/debug/java"
             manifest.srcFile("src/debug/AndroidManifest.xml")
         }
     }
