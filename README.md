@@ -3,7 +3,7 @@
 <img src="brand/logo.svg" alt="LarkBoard logo" width="96" align="right">
 
 **A free Android voice keyboard that cleans up what you say.** Tap the mic, talk, tap stop: your words go into the text
-field with punctuation added and the "um"s taken out, but otherwise just as you said them. It works in English, Latin
+field with punctuation added, the "um"s taken out and the grammar fixed (or, on Basic, just as you said them). It works in English, Latin
 American Spanish and Brazilian Portuguese, and translates between them.
 
 **[Get LarkBoard on Google Play](https://play.google.com/store/apps/details?id=tel.halcyon.larkboard)** · Android 8 and
@@ -11,7 +11,7 @@ newer · no ads, no account · in beta
 
 | You say | LarkBoard types |
 |---|---|
-| um yeah so me and jake aint gonna make it uh the the truck broke down can we do thursday at 3 no 4 | Yeah, so me and Jake ain't gonna make it. The truck broke down. Can we do Thursday at 4? |
+| um yeah so me and jake aint gonna make it uh the the truck broke down can we do thursday at 3 no 4 | Yeah, so Jake and I aren't gonna make it. The truck broke down. Can we do Thursday at 4? |
 
 <p>
 <img src="store/screenshots/1-basic.png" alt="A dictated message in LarkBoard, with the Original, Grammar and Pro buttons above the keys" width="240">

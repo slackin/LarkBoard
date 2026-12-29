@@ -32,7 +32,7 @@ Talk, and it types it, cleaned up. Then Grammar, Pro or Pirate in one tap.
 ```
 Say it. Lark types it.
 
-LarkBoard is a keyboard for voice dictation. Tap the mic in any app, talk the way you normally would, and tap stop. Your words go in with punctuation added and the "um"s, stutters and false starts taken out, but otherwise exactly as you said them. Read it over, then send.
+LarkBoard is a keyboard for voice dictation. Tap the mic in any app, talk the way you normally would, and tap stop. Your words go in with punctuation added, the "um"s, stutters and false starts taken out, and grammar mistakes fixed. Prefer your exact wording? Choose Basic in the app. Read it over, then send.
 
 PICK HOW IT SOUNDS
 After you dictate, three buttons appear above the keys:

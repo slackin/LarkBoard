@@ -159,9 +159,11 @@ class LarkImeService : InputMethodService() {
     private var held = 0
 
     /** The pad a number-only field gets in place of the letters. */
-    private enum class Pad { NUMBER, PHONE, DATE, PIN }
+    private enum class Pad { NUMBER, PHONE, DATE, PIN, /** Opened by the user, in a field for any text. */ ASKED }
     /** The user asked for letters in a number field (some forms are mislabeled); until the next field. */
     private var padOff = false
+    /** The user held ?123: the number pad, whatever the field, until ABC or another field. */
+    private var padAsked = false
     private lateinit var palette: KeyboardPalette
 
     /** Swipe typing's word finder; null until its word list has loaded (or with swiping off). */
@@ -387,7 +389,7 @@ class LarkImeService : InputMethodService() {
         moreStyles = prefs.moreStyles
         prepareGlide()
         toolsOn = prefs.toolKeys
-        if (!restarting && !sameField) { typing = false; suggestJob?.cancel(); endSwiped(); tapped.clear(); padOff = false }
+        if (!restarting && !sameField) { typing = false; suggestJob?.cancel(); endSwiped(); tapped.clear(); padOff = false; padAsked = false }
         currentField = field
         if (!restarting && !sameField) {
             forgetInsert()
@@ -461,6 +463,7 @@ class LarkImeService : InputMethodService() {
         tools = false
         held = 0
         padOff = false
+        padAsked = false
         if (::emojiPanel.isInitialized) closeEmoji()
         // The keyboard closing (shade pulled down, app switched, rotation) ends the dictation
         // but keeps what was heard. It's delivered to the field it started in, or held if that's gone.
@@ -1215,13 +1218,14 @@ class LarkImeService : InputMethodService() {
             sub = if (pad == Pad.PHONE) PHONE_LETTERS[n] else null,
             alternates = if (pad == Pad.PHONE && n == 0) listOf("+") else emptyList(), onAlternate = ::commit,
         ) { commit("$n") }
-        fun sign(s: String, weight: Float) = KeyboardView.Key(
+        fun sign(s: String, weight: Float, held: String? = null) = KeyboardView.Key(
             label = s, weight = weight, background = palette.keySpecial, foreground = palette.text,
+            alternates = listOfNotNull(held), onAlternate = ::commit, hint = held,
         ) { commit(s) }
         val delete = KeyboardView.Key(icon = R.drawable.ic_backspace, description = tr("Delete"),
             background = palette.keySpecial, foreground = palette.text, repeats = true, onPress = ::backspace)
         val letters = KeyboardView.Key(label = "ABC", small = true, description = tr("Letters"),
-            background = palette.keySpecial, foreground = palette.text) { padOff = true; symbols = false; renderKeys() }
+            background = palette.keySpecial, foreground = palette.text) { padOff = true; padAsked = false; symbols = false; renderKeys() }
         val enter = enterKey().let { k -> KeyboardView.Key(k.label, k.icon, 1f, k.background, k.foreground, k.small, k.description, onPress = k.onPress) }
         fun row(from: Int, vararg side: KeyboardView.Key) = KeyboardView.Row((from..from + 2).map { digit(it) } + side, compact = true)
         if (pad == Pad.PIN) return listOf(row(1), row(4), row(7), KeyboardView.Row(listOf(delete, digit(0), enter), compact = true))
@@ -1230,6 +1234,9 @@ class LarkImeService : InputMethodService() {
         return when (pad) {
             Pad.PHONE -> listOf(row(1, delete), row(4, sign("+", 0.5f), sign("-", 0.5f)), row(7, sign("*", 0.5f), sign("#", 0.5f)),
                 KeyboardView.Row(listOf(letters, digit(0), space, enter), compact = true))
+            Pad.ASKED -> listOf(row(1, delete), row(4, sign("+", 0.5f, "*"), sign("-", 0.5f, "/")), row(7, sign(",", 0.5f, "$"), sign(".", 0.5f, "=")),
+                KeyboardView.Row(listOf(letters, digit(0), KeyboardView.Key(label = tr("space"), small = true, description = tr("Space; hold and slide to move the cursor"),
+                    background = palette.keySpecial, foreground = palette.textDim, slider = cursorSlider) { space() }, enter), compact = true))
             Pad.DATE -> listOf(row(1, delete), row(4, sign("/", 0.5f), sign("-", 0.5f)), row(7, sign(":", 0.5f), sign(".", 0.5f)),
                 KeyboardView.Row(listOf(letters, digit(0), space, enter), compact = true))
             else -> listOf(row(1, delete), row(4, sign("-", 1f)), row(7, sign(",", 1f)),
@@ -1240,8 +1247,8 @@ class LarkImeService : InputMethodService() {
     /** Lays out the keys for the current mode (letters, symbols or a number pad, shift, enter action). Only redraws. */
     private fun renderKeys() {
         if (!::keyboard.isInitialized) return
-        val pad = padHere()
-        if (pad != null && !padOff) {
+        val pad = if (padAsked) Pad.ASKED else padHere()?.takeIf { !padOff }
+        if (pad != null) {
             keyboard.setRows(padRows(pad))
             updateGlide()
             return
@@ -1285,7 +1292,8 @@ class LarkImeService : InputMethodService() {
         ) { if (held != 0) sendKey(KeyEvent.KEYCODE_SPACE) else { space(); typedKey() } }
         val start = mutableListOf(
             KeyboardView.Key(label = if (symbols) "ABC" else "?123", weight = 1.5f, small = true,
-                background = palette.keySpecial, foreground = palette.text) {
+                description = if (symbols) tr("Letters; hold for the number pad") else tr("Symbols; hold for the number pad"),
+                background = palette.keySpecial, foreground = palette.text, onHold = ::askPad) {
                 // In a number field, back to its pad.
                 if (held != 0) { held = 0; tools = true; symbols = true } // changed their mind about Ctrl
                 else if (padHere() != null) padOff = false
@@ -1306,6 +1314,14 @@ class LarkImeService : InputMethodService() {
         else KeyboardView.Row(start + spaceKey(if (emoji) 3f else 4f) + end)
         keyboard.setRows(rows)
         updateGlide()
+    }
+
+    /** Holding ?123: the field's own number pad if it has one, else a general one. */
+    private fun askPad() {
+        held = 0
+        symbols = false; moreSymbols = false; tools = false
+        if (padHere() != null) padOff = false else padAsked = true
+        renderKeys()
     }
 
     /** Terminal keys: real key presses, which terminals and editors understand, and shell shortcuts. */

@@ -15,7 +15,7 @@ Fale e ele escreve, sem os "hã". Depois Gramática, Pro ou Vovó com um toque.
 ```
 Você fala. O Lark escreve.
 
-O LarkBoard é um teclado para ditar. Toque no microfone em qualquer app, fale normalmente e toque para parar. Suas palavras entram com pontuação e sem os "hã", os gaguejos e os começos errados, mas do jeito que você disse. Leia e envie.
+O LarkBoard é um teclado para ditar. Toque no microfone em qualquer app, fale normalmente e toque para parar. Suas palavras entram com pontuação e sem os "hã", os gaguejos e os começos errados, e com a gramática corrigida. Prefere do jeito que você disse? Escolha Básico no app. Leia e envie.
 
 ESCOLHA COMO SOA
 Depois de ditar, três botões aparecem acima das teclas:

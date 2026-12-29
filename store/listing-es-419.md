@@ -15,7 +15,7 @@ Habla y él escribe, sin los "eh". Luego Gramática, Pro o Abuelita con un toque
 ```
 Tú hablas. Lark escribe.
 
-LarkBoard es un teclado para dictar. Toca el micrófono en cualquier app, habla como siempre y toca para detener. Tus palabras entran con puntuación (también ¿ y ¡) y sin los "eh", los tartamudeos ni los arranques en falso, pero tal como las dijiste. Léelas y envíalas.
+LarkBoard es un teclado para dictar. Toca el micrófono en cualquier app, habla como siempre y toca para detener. Tus palabras entran con puntuación (también ¿ y ¡) y sin los "eh", los tartamudeos ni los arranques en falso, y con la gramática corregida. ¿Las prefieres tal cual? Elige Básico en la app. Léelas y envíalas.
 
 ELIGE CÓMO SUENA
 Después de dictar, aparecen tres botones sobre las teclas:

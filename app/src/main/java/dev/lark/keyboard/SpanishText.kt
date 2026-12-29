@@ -172,6 +172,8 @@ internal object SpanishText {
         "That's too long. Please keep it under 4,000 characters." to "Es demasiado largo. Usa menos de 4000 caracteres.",
         "Couldn't send it right now ({0}). Please try again later." to "No se pudo enviar en este momento ({0}). Inténtalo más tarde.",
         "Letters" to "Letras",
+        "Letters; hold for the number pad" to "Letras; mantén presionado para el teclado numérico",
+        "Symbols; hold for the number pad" to "Símbolos; mantén presionado para el teclado numérico",
         "Search emoji" to "Buscar emoji",
         "Delete" to "Borrar",
         "No speech recognition service on this device." to "Este dispositivo no tiene servicio de reconocimiento de voz.",
