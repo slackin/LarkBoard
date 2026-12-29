@@ -204,7 +204,9 @@ prompt. If the AI step fails, the raw transcript is inserted and the error is sh
   it loses the user's data. Test there with `./gradlew assembleDebug -PdevCopy`: "LarkBoard Dev",
   `tel.halcyon.larkboard.dev`, installs next to it (then `adb shell ime enable|set
   tel.halcyon.larkboard.dev/dev.lark.keyboard.LarkImeService`, and `pm grant ... RECORD_AUDIO`).
-- Publish a build for the phone: `deploy/publish.sh` → https://pugbot.net/larkboard/
+- Users get LarkBoard from Google Play only: no APKs or releases on GitHub, and https://pugbot.net/larkboard/ just points to Play
+  (2026-12-28). `deploy/publish.sh` would put a test download page back there, so don't run it unless asked.
+- Publish a build for the phone (retired): `deploy/publish.sh` → https://pugbot.net/larkboard/
   (static files in `/home/pugbot.net/public_html/larkboard` on 10.10.0.2; keeps the five
   newest APKs plus `larkboard-latest.apk`). Bump `versionCode` so it installs as an update.
 - Debug builds include `DebugRefineReceiver` for testing the cleanup prompt without a mic:

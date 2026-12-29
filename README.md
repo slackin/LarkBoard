@@ -66,7 +66,8 @@ phone. The [privacy policy](https://halcyon.tel/larkboard/privacy/) has the deta
 
 ## Building
 
-Requires JDK 17 and the Android SDK (compileSdk 36).
+Most people should get LarkBoard from [Google Play](https://play.google.com/store/apps/details?id=tel.halcyon.larkboard), which keeps it up to date; there are no APK
+downloads here. To build it yourself: you need JDK 17 and the Android SDK (compileSdk 36).
 
 ```sh
 ./gradlew assembleDebug    # → app/build/outputs/apk/debug/app-debug.apk
