@@ -513,7 +513,7 @@ class SettingsActivity : ComponentActivity() {
                 Column(Modifier.weight(1f)) {
                     Text(tr("AI cleanup"), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
                     Text(
-                        if (refineEnabled) tr("Adds punctuation and removes fillers before inserting. Grammar and Pro are one tap away.")
+                        if (refineEnabled) tr("Tidies up what you say before it goes in. Pick how much below; the buttons above the keys switch versions.")
                         else tr("Off: inserts exactly what you said."),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,

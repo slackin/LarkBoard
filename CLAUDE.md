@@ -105,7 +105,7 @@ prompt. If the AI step fails, the raw transcript is inserted and the error is sh
 - On mic tap, `Refiner.prepare` has Cloud (`/v1/warm`) and the user's Ollama read the instructions of the
   styles to come (no user text), so the cached prompt is ready by the time they stop.
 - What a dictation goes in as (`Prefs.cleanupLevel`, in the AI cleanup card): Basic, Advanced (= the Grammar
-  style) or Professional (= Pro). Every level runs Basic first, then the style on its result
+  style; the default since 0.24.0) or Professional (= Pro). Every level runs Basic first, then the style on its result
   (`furtherCleaned`), exactly as tapping the button would; if that step fails, Basic goes in.
 - `SpokenFixes` also removes "um"/"uh" before the AI and a comma-ed "you know" after it: some models leave them in.
 - Quiet background voices (`VoiceGate.kt`, `Prefs.quietBackground`, on by default, Android 13+): records

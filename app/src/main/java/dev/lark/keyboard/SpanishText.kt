@@ -55,7 +55,7 @@ internal object SpanishText {
         "Tap here, then tap the mic on the keyboard" to "Toca aquí y luego el micrófono del teclado",
         "Try: “um so can we meet at 3, no, 4 tomorrow”" to "Di: “eh, ¿nos podemos ver a las 3, no, a las 4 mañana?”",
         "AI cleanup" to "Limpieza con IA",
-        "Adds punctuation and removes fillers before inserting. Grammar and Pro are one tap away." to "Pone la puntuación y quita los “eh” antes de insertar. Gramática y Pro están a un toque.",
+        "Tidies up what you say before it goes in. Pick how much below; the buttons above the keys switch versions." to "Ordena lo que dices antes de insertarlo. Elige cuánto aquí abajo; los botones sobre las teclas cambian de versión.",
         "Off: inserts exactly what you said." to "Desactivada: inserta exactamente lo que dijiste.",
         "What goes in when you stop talking" to "Qué se inserta cuando dejas de hablar",
         "Choose what the keyboard shows under ⋯, after you dictate or type. Here's how each one says “{0}”" to "Elige lo que el teclado muestra en ⋯ después de dictar o escribir. Así dice cada uno “{0}”",

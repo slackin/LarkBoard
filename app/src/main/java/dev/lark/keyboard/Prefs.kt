@@ -61,10 +61,10 @@ class Prefs(context: Context) {
         get() = prefs.getString(KEY_OPENAI_MODEL, "") ?: ""
         set(value) = prefs.edit().putString(KEY_OPENAI_MODEL, value).apply()
 
-    /** How far a dictation is cleaned up before it goes in. */
+    /** How far a dictation is cleaned up before it goes in. ADVANCED until the user picks (BASIC before 0.24). */
     var cleanupLevel: CleanupLevel
         get() = prefs.getString(KEY_LEVEL, null)?.let { runCatching { CleanupLevel.valueOf(it) }.getOrNull() }
-            ?: CleanupLevel.BASIC
+            ?: CleanupLevel.ADVANCED
         set(value) = prefs.edit().putString(KEY_LEVEL, value.name).apply()
 
     /** Whether the keyboard has fun styles at all. */

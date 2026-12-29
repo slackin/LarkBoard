@@ -55,7 +55,7 @@ internal object PortugueseText {
         "Tap here, then tap the mic on the keyboard" to "Toque aqui e depois no microfone do teclado",
         "Try: “um so can we meet at 3, no, 4 tomorrow”" to "Diga: “hã, a gente pode se encontrar às 3, não, às 4 amanhã?”",
         "AI cleanup" to "Limpeza com IA",
-        "Adds punctuation and removes fillers before inserting. Grammar and Pro are one tap away." to "Põe a pontuação e tira os “hã” antes de inserir. Gramática e Pro ficam a um toque.",
+        "Tidies up what you say before it goes in. Pick how much below; the buttons above the keys switch versions." to "Arruma o que você diz antes de inserir. Escolha quanto aqui embaixo; os botões acima das teclas trocam de versão.",
         "Off: inserts exactly what you said." to "Desligada: insere exatamente o que você disse.",
         "What goes in when you stop talking" to "O que entra quando você para de falar",
         "Choose what the keyboard shows under ⋯, after you dictate or type. Here's how each one says “{0}”" to "Escolha o que o teclado mostra em ⋯ depois que você dita ou digita. Veja como cada um diz “{0}”",

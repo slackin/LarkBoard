@@ -13,8 +13,8 @@ android {
         applicationId = "tel.halcyon.larkboard"
         minSdk = 26
         targetSdk = 36
-        versionCode = 43
-        versionName = "0.23.2"
+        versionCode = 44
+        versionName = "0.24.0"
     }
 
     // Play upload key: kept outside the repo (default ~/.android-keys/larkboard/keystore.properties,
