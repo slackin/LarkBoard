@@ -165,7 +165,6 @@ prompt. If the AI step fails, the raw transcript is inserted and the error is sh
   - Words: `tools/make_wordlist_other.py pt|es`, then `tools/make_nextwords.py --pt|--es`; emoji: `tools/make_emoji.py --pt|--es`.
   - Cloud: asks for styles named `PT_BASIC`, `ES_BASIC`. The unit test `CloudPromptExport` writes them to `server/prompts-XX.json`,
     and `server/deploy.sh` adds them to the English ones: commit the file and deploy whenever a prompt changes.
-  - The test branches `pt-BR` and `es-419` (apps of their own, GitHub pre-releases) came before this; new work goes on `main`.
 - Personal dictionary (`Dictionary.kt`): words spelled the user's way plus the mishearings
   seen for each. Added by selecting text in any field and tapping "Add to dictionary" on the
   keyboard (the keys then type into the word, not the field), or in settings. Used three ways:
