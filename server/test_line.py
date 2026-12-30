@@ -6,7 +6,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 dir = tempfile.mkdtemp()
-for f in ("gateway.py", "feedback.py"): shutil.copy(os.path.join(HERE, f), dir)
+for f in ("gateway.py", "feedback.py", "stats.py", "stats.html"): shutil.copy(os.path.join(HERE, f), dir)
 json.dump({"BASIC": "Clean up.\nExamples:\n<text>a</text>\nA.\n\nGo."}, open(os.path.join(dir, "prompts.json"), "w"))
 
 class Fake:
@@ -33,7 +33,7 @@ class Fake:
 
 main, spare = Fake(), Fake()
 with socket.socket() as s: s.bind(("127.0.0.1", 0)); port = s.getsockname()[1]
-env = dict(os.environ, LARK_LISTEN=f"127.0.0.1:{port}", LARK_OLLAMA=f"http://127.0.0.1:{main.port}", LARK_OLLAMA_SPARE=f"http://127.0.0.1:{spare.port}",
+env = dict(os.environ, LARK_STATS_DB=os.path.join(dir, "stats.sqlite"), LARK_FEEDBACK_DB=os.path.join(dir, "feedback.sqlite"), LARK_LOG_DIR=dir, LARK_LISTEN=f"127.0.0.1:{port}", LARK_OLLAMA=f"http://127.0.0.1:{main.port}", LARK_OLLAMA_SPARE=f"http://127.0.0.1:{spare.port}",
            LARK_QUEUE_WAIT="1.8", LARK_QUEUE_MAX="8", LARK_CONCURRENT="", LARK_OLLAMA_TIMEOUT="1.5", LARK_WATCH_EVERY="0.3")
 gateway = subprocess.Popen([sys.executable, os.path.join(dir, "gateway.py")], env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, cwd=dir)
 count = 0

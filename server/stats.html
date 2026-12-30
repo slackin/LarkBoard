@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LarkBoard usage and health</title>
+<style>
+:root{color-scheme:light;--page:#f7f9ff;--card:#fff;--ink:#191919;--ink2:#5b6278;--grid:#e7e9f0;--axis:#c2c5cf;--line:#dde3f4;--s1:#257de0;--s2:#f47230;--wash:#e9f1fc;
+  --good:#0aac23;--warn:#fbb315;--bad:#dc3c3d;--none:#d5d8e0;--h0:#eef2f9;--h1:#cce3fd;--h2:#9dc8f7;--h3:#519ced;--h4:#2370cd;--h5:#0f4a96}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--page:#10131f;--card:#191919;--ink:#efefef;--ink2:#a5a8b3;--grid:#303030;--axis:#474747;--line:#2d3040;--s1:#338ced;--s2:#e76624;--wash:#1d2836;
+  --none:#3a3d46;--h0:#24262c;--h1:#0e3d7e;--h2:#1757ac;--h3:#2370cd;--h4:#519ced;--h5:#9dc8f7}}
+*{box-sizing:border-box} body{margin:0;background:var(--page);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:1120px;margin:0 auto;padding:20px 16px 60px} h1{font-size:28px;margin:0} h2{font-size:16px;margin:0 0 2px} a{color:var(--s1)}
+.tabs{display:flex;gap:18px;margin-bottom:18px;font-weight:600} .tabs a{color:var(--ink2);text-decoration:none;padding:4px 0} .tabs a[aria-current]{color:var(--ink);border-bottom:2px solid var(--s1)}
+.sub{color:var(--ink2);font-size:13px;margin:0 0 12px} .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;min-width:0}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(12,minmax(0,1fr));margin-top:14px} .c12{grid-column:span 12}.c8{grid-column:span 8}.c6{grid-column:span 6}.c4{grid-column:span 4}
+@media (max-width:820px){.c8,.c6,.c4{grid-column:span 12}}
+.now{margin:14px 0 0;padding:14px 16px;display:flex;gap:12px;align-items:flex-start} .now ul{margin:0;padding:0;list-style:none} .now b{font-size:18px}
+.mark{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:800;font-size:15px;line-height:1} .mark.good{background:var(--good)}.mark.warning{background:var(--warn);color:#0b0b0b}.mark.critical{background:var(--bad)}
+.parts{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));margin-top:14px} .part{display:flex;gap:10px;align-items:flex-start} .part .mark{width:20px;height:20px;font-size:12px;margin-top:1px}
+.part b{display:block} .part div span{color:var(--ink2);font-size:13px;display:block}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:26px 0 0} .bar .seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--card)}
+.seg button{font:inherit;font-weight:600;color:var(--ink2);background:none;border:0;padding:8px 14px;cursor:pointer} .seg button[aria-pressed=true]{background:var(--wash);color:var(--ink)} .seg button+button{border-left:1px solid var(--line)}
+.bar .sub{margin:0 0 0 auto}
+.tiles{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));margin-top:14px} .tile .l{color:var(--ink2);font-size:13px} .tile .v{font-size:30px;font-weight:650;line-height:1.2} .tile .d{font-size:13px;color:var(--ink2)}
+svg{display:block;width:100%;overflow:visible} svg text{fill:var(--ink2);font-size:12px;font-variant-numeric:tabular-nums}
+.legend{display:flex;gap:16px;font-size:13px;color:var(--ink2);margin:0 0 8px} .legend i{display:inline-block;margin-right:6px;vertical-align:middle} .legend .box{width:10px;height:10px;border-radius:3px} .legend .ln{width:16px;height:2px}
+.rank{display:grid;grid-template-columns:minmax(90px,auto) 1fr auto;gap:8px 12px;align-items:center;margin:0} .rank .t{height:14px} .rank .t i{display:block;height:100%;min-width:2px;border-radius:0 4px 4px 0;background:var(--s1)} .rank .n{font-variant-numeric:tabular-nums;text-align:right} .rank .n small{color:var(--ink2);margin-left:6px}
+.rank>div{outline-offset:3px}
+.up{display:flex;gap:2px;height:28px;margin:6px 0 4px} .up i{flex:1;border-radius:3px;background:var(--none)} .up .up1{background:var(--good)} .up .part1{background:var(--warn)} .up .down1{background:var(--bad)}
+.uprow{margin-bottom:14px} .uprow div:first-child{display:flex;justify-content:space-between} .ends{display:flex;justify-content:space-between;color:var(--ink2);font-size:12px}
+.heat{display:grid;grid-template-columns:36px repeat(24,minmax(0,1fr));gap:2px;font-size:12px;color:var(--ink2);align-items:center} .heat i{aspect-ratio:1;max-height:26px;width:100%;border-radius:3px}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums} th{color:var(--ink2);font-weight:600;text-align:left} th,td{padding:6px 12px 6px 0;border-bottom:1px solid var(--grid);white-space:nowrap} .scroll{overflow-x:auto;max-height:340px}
+details{margin-top:12px} summary{cursor:pointer;color:var(--ink2);font-size:13px} .empty{color:var(--ink2);margin:8px 0}
+#tip{position:fixed;z-index:9;pointer-events:none;background:var(--card);border:1px solid var(--axis);border-radius:8px;padding:8px 10px;font-size:13px;box-shadow:0 4px 16px rgba(0,0,0,.18);max-width:260px} #tip[hidden]{display:none} #tip .k{color:var(--ink2)} #tip .r{display:flex;gap:8px;align-items:center} #tip .r i{width:12px;height:2px;flex:none}
+#data.busy{opacity:.55} :focus-visible{outline:2px solid var(--s1);outline-offset:2px}
+</style></head><body><main>
+<nav class="tabs"><a href="/admin/stats/" aria-current="page">Usage and health</a><a href="/admin/" id="fb">Feedback</a></nav>
+<h1>LarkBoard Cloud</h1>
+<div id="data">
+<section class="card now" id="now" aria-live="polite"></section>
+<section class="parts" id="parts" aria-label="Health now"></section>
+<div class="bar"><div class="seg" role="group" aria-label="Time range">
+<button data-r="24h">24 hours</button><button data-r="7d">7 days</button><button data-r="30d">30 days</button><button data-r="all">All time</button></div><p class="sub" id="fresh"></p></div>
+<section class="tiles" id="tiles"></section>
+<div class="grid">
+<section class="card c12"><h2>Requests</h2><p class="sub" id="reqsub"></p><div class="legend"><span><i class="box" style="background:var(--s1)"></i>Worked</span><span><i class="box" style="background:var(--s2)"></i>Failed or turned away</span></div><div id="req"></div></section>
+<section class="card c12"><h2>Response time</h2><p class="sub">From a request reaching the server to its answer, in milliseconds. Gaps are times without requests.</p><div class="legend"><span><i class="ln" style="background:var(--s1)"></i>Typical (half are faster)</span><span><i class="ln" style="background:var(--s2)"></i>Slow (95% are faster)</span></div><div id="ms"></div></section>
+<section class="card c6"><h2>What people use</h2><p class="sub">Requests by button. Basic runs once for every dictation.</p><div id="styles"></div></section>
+<section class="card c6"><h2>Languages</h2><p class="sub">The keyboard's language. Translations aren't counted here.</p><div id="langs"></div>
+<h2 style="margin-top:22px">AI server</h2><p class="sub">Which one did the work.</p><div id="hosts"></div></section>
+<section class="card c6" id="heatcard"><h2>Busy times</h2><p class="sub">Requests by weekday and hour, router time.</p><div id="heat"></div></section>
+<section class="card c6"><h2>App versions</h2><p class="sub">Requests by LarkBoard version, recorded since December 29, 2026.</p><div id="apps"></div></section>
+<section class="card c12"><h2>Uptime</h2><p class="sub" id="upsub"></p><div id="up"></div></section>
+<section class="card c12"><h2>Recent problems</h2><p class="sub">The last 15, whatever the range above.</p><div id="problems" class="scroll"></div></section>
+</div></div>
+<div id="tip" hidden></div>
+</main><script>
+"use strict";
+const $=id=>document.getElementById(id),tip=$("tip"),NS="http://www.w3.org/2000/svg";
+let range="7d";try{range=localStorage.getItem("range")||range}catch(e){}
+function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+function sv(tag,at,text){const e=document.createElementNS(NS,tag);for(const k in at)e.setAttribute(k,at[k]);if(text!=null)e.textContent=text;return e}
+const num=n=>n==null?"–":n<10000?n.toLocaleString("en-US"):Intl.NumberFormat("en-US",{notation:"compact",maximumFractionDigits:1}).format(n);
+const time=ms=>ms==null?"–":ms<1000?ms+" ms":(ms/1000).toFixed(1)+" s";
+const share=(a,b)=>{if(!b)return "–";const p=100*a/b;return (p===100||p===0?p:p>99.9?99.9:p<0.1?"<0.1":p.toFixed(1))+"%"};
+const fmt=(t,o)=>new Date(t*1000).toLocaleString("en-US",o);
+const ago=t=>{if(!t)return "never";const s=Date.now()/1000-t;return s<90?"just now":s<5400?Math.round(s/60)+" min ago":s<129600?Math.round(s/3600)+" hours ago":Math.round(s/86400)+" days ago"};
+const STYLE={BASIC:"Basic",GRAMMAR:"Grammar",PRO:"Pro",TO_ENGLISH:"To English",TO_SPANISH:"To Spanish",TO_PORTUGUESE:"To Portuguese",GEN_Z:"Gen Z",SAGE:"Wise Sage",CORPORATE:"Buzzwords",DRAMATIC:"Drama Queen",VALLEY_GIRL:"Valley Girl"};
+const styleName=s=>STYLE[s]||s[0]+s.slice(1).toLowerCase().replace(/_/g," ");
+const RESULT={busy:"Turned away: too busy",rate_limited:"Turned away: over the limit",unavailable:"Failed: no server answered",empty:"Failed: empty answer"};
+const result=r=>RESULT[r]||(r.startsWith("upstream_")?"One server failed ("+r.slice(9)+"); the other was asked":r);
+
+// ---- Tooltip: values first, everything as text ----
+function show(e,head,rows){tip.replaceChildren(el("div","k",head));for(const [v,k,c] of rows){const r=el("div","r");if(c){const i=el("i");i.style.background=c;r.append(i)}r.append(el("b",null,v),el("span","k",k||""));tip.append(r)}tip.hidden=false;
+  const b=e.type==="focus"?e.target.getBoundingClientRect():{left:e.clientX,top:e.clientY,width:0};const w=tip.offsetWidth,h=tip.offsetHeight;let x=b.left+b.width/2+12,y=b.top-h-10;if(x+w>innerWidth-8)x=Math.max(8,b.left-w-12);if(y<8)y=b.top+18;tip.style.left=x+"px";tip.style.top=y+"px"}
+const hide=()=>{tip.hidden=true};
+function hover(node,head,rows){node.tabIndex=0;node.setAttribute("aria-label",head+": "+rows.map(r=>r[0]+" "+(r[1]||"")).join(", "));node.addEventListener("pointermove",e=>show(e,head,rows));node.addEventListener("focus",e=>show(e,head,rows));node.addEventListener("pointerleave",hide);node.addEventListener("blur",hide)}
+
+// ---- Charts over time ----
+function ticks(max){if(max<=0)return [0,1];const raw=max/4,p=Math.pow(10,Math.floor(Math.log10(raw)));let s=[1,2,5,10].map(m=>m*p).find(s=>s>=raw);s=Math.max(1,s);const out=[];for(let v=0;v<max+s*.999;v+=s)out.push(v);return out}
+function when(t,step){return step<86400?fmt(t,{weekday:"short",month:"short",day:"numeric",hour:"numeric"}):(step>86400?"Week from ":"")+fmt(t,{weekday:step>86400?undefined:"short",month:"short",day:"numeric",year:step>86400?"numeric":undefined})}
+function axisLabel(t,step,r){return r==="24h"?fmt(t,{hour:"numeric"}):fmt(t,{month:"short",day:"numeric"})}
+function frame(box,data,max,unit){const W=Math.max(300,box.clientWidth),H=220,L=44,R=8,T=10,B=24;const svg=sv("svg",{viewBox:`0 0 ${W} ${H}`,height:H,role:"group"});const ys=ticks(max),top=ys[ys.length-1],y=v=>T+(H-T-B)*(1-v/top),slot=(W-L-R)/data.series.length,x=i=>L+slot*(i+.5);
+  for(const v of ys){svg.append(sv("line",{x1:L,x2:W-R,y1:y(v),y2:y(v),stroke:v?"var(--grid)":"var(--axis)"}));svg.append(sv("text",{x:L-8,y:y(v)+4,"text-anchor":"end"},num(v)))}
+  // As many dates as fit; on days, where a day begins.
+  const n=data.series.length;let marks=data.series.map((p,i)=>i);if(data.range==="7d")marks=marks.filter(i=>new Date(data.series[i].t*1000).getHours()===0||i===0);const every=Math.ceil(marks.length*62/(W-L-R));marks.filter((_,k)=>k%every===0).forEach(i=>{const s=data.range==="7d";svg.append(sv("text",{x:s?x(i)-slot/2:x(i),y:H-6,"text-anchor":s?"start":"middle"},axisLabel(data.series[i].t,data.step,data.range)))});
+  box.replaceChildren(svg);return {svg,x,y,slot,W,H,T,B,L,R}}
+function column(x,y0,y1,w,round){const r=round?Math.min(4,w/2,y0-y1):0;return `M${x-w/2},${y0}V${y1+r}Q${x-w/2},${y1} ${x-w/2+r},${y1}H${x+w/2-r}Q${x+w/2},${y1} ${x+w/2},${y1+r}V${y0}Z`}
+function requests(data){const f=frame($("req"),data,Math.max(...data.series.map(p=>p.n))),w=Math.max(1,Math.min(24,f.slot-2));
+  data.series.forEach((p,i)=>{const g=sv("g",{}),ok=p.n-p.failed,yo=f.y(ok);if(ok)g.append(sv("path",{d:column(f.x(i),f.y(0),yo,w,!p.failed),fill:"var(--s1)"}));if(p.failed){const b=ok?yo-2:yo;g.append(sv("path",{d:column(f.x(i),b,Math.min(b-2,f.y(p.n)),w,true),fill:"var(--s2)"}))}
+    g.append(sv("rect",{x:f.x(i)-f.slot/2,y:f.T,width:f.slot,height:f.H-f.T-f.B,fill:"transparent"}));hover(g,when(p.t,data.step),[[num(ok),"worked","var(--s1)"],[num(p.failed),"failed or turned away","var(--s2)"],[num(p.dictations),"dictations"]]);if(!p.n)g.tabIndex=-1;
+    g.addEventListener("pointerenter",()=>g.style.opacity=.75);g.addEventListener("pointerleave",()=>g.style.opacity=1);f.svg.append(g)});
+  $("req").append(table(["When","Requests","Dictations","Failed","Typical","Slow"],data.series.filter(p=>p.n).reverse().map(p=>[when(p.t,data.step),num(p.n),num(p.dictations),num(p.failed),time(p.p50),time(p.p95)]),"Show as a table"))}
+function times(data){const box=$("ms"),has=data.series.filter(p=>p.p50!=null);if(!has.length)return box.replaceChildren(el("p","empty","No requests in this time."));const f=frame(box,data,Math.max(...has.map(p=>p.p95)));
+  for(const [k,c] of [["p95","var(--s2)"],["p50","var(--s1)"]]){let d="",pen=false;data.series.forEach((p,i)=>{if(p[k]==null){pen=false;return}d+=(pen?"L":"M")+f.x(i)+","+f.y(p[k]);pen=true});f.svg.append(sv("path",{d,fill:"none",stroke:c,"stroke-width":2,"stroke-linejoin":"round","stroke-linecap":"round"}));
+    data.series.forEach((p,i)=>{if(p[k]!=null&&(data.series.length<=30||((data.series[i-1]||{})[k]==null&&(data.series[i+1]||{})[k]==null)))f.svg.append(sv("circle",{cx:f.x(i),cy:f.y(p[k]),r:4,fill:c,stroke:"var(--card)","stroke-width":2}))})}
+  const hair=sv("line",{y1:f.T,y2:f.H-f.B,stroke:"var(--axis)",visibility:"hidden"});f.svg.append(hair);const hit=sv("rect",{x:f.L,y:f.T,width:f.W-f.L-f.R,height:f.H-f.T-f.B,fill:"transparent"});f.svg.append(hit);
+  hit.addEventListener("pointermove",e=>{const b=f.svg.getBoundingClientRect(),px=(e.clientX-b.left)*f.W/b.width;let best=-1;data.series.forEach((p,i)=>{if(p.p50!=null&&(best<0||Math.abs(f.x(i)-px)<Math.abs(f.x(best)-px)))best=i});const p=data.series[best];hair.setAttribute("x1",f.x(best));hair.setAttribute("x2",f.x(best));hair.setAttribute("visibility","visible");show(e,when(p.t,data.step),[[time(p.p50),"typical","var(--s1)"],[time(p.p95),"slow","var(--s2)"],[num(p.n),"requests"]])});
+  hit.addEventListener("pointerleave",()=>{hide();hair.setAttribute("visibility","hidden")})}
+
+// ---- Lists ----
+function ranked(box,counts,name,none){let rows=Object.entries(counts).sort((a,b)=>b[1]-a[1]);const all=rows.reduce((s,r)=>s+r[1],0);if(!all)return box.replaceChildren(el("p","empty",none||"Nothing in this time."));
+  const rest=rows.slice(10);rows=rows.slice(0,10).map(r=>[name(r[0]),r[1]]);if(rest.length)rows.push([rest.length+" others",rest.reduce((s,r)=>s+r[1],0)]);const most=Math.max(...rows.map(r=>r[1])),g=el("div","rank");
+  for(const [k,n] of rows){const t=el("div","t"),i=el("i");i.style.width=100*n/most+"%";t.append(i);hover(t,k,[[num(n),"requests"],[share(n,all),"of all"]]);const v=el("div","n",num(n));v.append(el("small",null,share(n,all)));g.append(el("div",null,k),t,v)}box.replaceChildren(g)}
+function table(head,rows,title){const t=el("table"),h=el("tr");head.forEach(x=>h.append(el("th",null,x)));t.append(h);rows.forEach(r=>{const tr=el("tr");r.forEach(x=>tr.append(el("td",null,x)));t.append(tr)});if(!title)return t;const d=el("details"),s=el("div","scroll");s.append(t);d.append(el("summary",null,title),s);return d}
+const DAYS=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"],hour=h=>(h%12||12)+(h<12?" AM":" PM");
+function heat(data){$("heatcard").hidden=!data.heat;if(!data.heat)return;const g=el("div","heat"),most=Math.max(1,...data.heat.flat());data.heat.forEach((row,d)=>{g.append(el("span",null,DAYS[d]));row.forEach((n,h)=>{const i=el("i");i.style.background=`var(--h${n?Math.max(1,Math.ceil(5*n/most)):0})`;hover(i,DAYS[d]+" "+hour(h),[[num(n),"requests"]]);i.tabIndex=n?0:-1;g.append(i)})});g.append(el("span"));for(let h=0;h<24;h++)g.append(el("span",null,h%6===0?(h%12||12)+(h<12?"a":"p"):""));$("heat").replaceChildren(g)}
+function uptime(data){const u=data.uptime,box=$("up");box.replaceChildren();const label={up:"Up",part:"Down part of the time",down:"Down"};$("upsub").textContent="Checked every minute since December 29, 2026"+(data.range==="all"?"; the last 30 days":"")+". Green is up, yellow partly down, red down, gray not checked.";
+  for(const h of data.status.hosts){const s=u.hosts[h.id];if(!s)continue;const r=el("div","uprow"),top=el("div");top.append(el("b",null,h.name),el("span",null,s.share==null?"No checks yet":share(Math.round(s.share*1e6),1e6)+" up"));const b=el("div","up");s.slices.forEach((x,i)=>{const c=el("i",x?x+"1":"");hover(c,fmt(u.start+i*u.slice,{weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}),[[x?label[x]:"Not checked",""]]);c.tabIndex=x&&x!=="up"?0:-1;b.append(c)});const e=el("div","ends");e.append(el("span",null,fmt(u.start,{month:"short",day:"numeric",hour:"numeric"})),el("span",null,"Now"));r.append(top,b,e);box.append(r)}}
+
+// ---- Now ----
+const SIGN={good:"✓",warning:"!",critical:"×"};
+function mark(k){const m=el("span","mark "+k,SIGN[k]);m.setAttribute("aria-hidden","true");return m}
+function now(s){const worst=s.issues.length?s.issues[0][0]:"good",ul=el("ul");if(!s.issues.length){const li=el("li");li.append(el("b",null,"Everything is working"));ul.append(li)}else s.issues.forEach(([k,t],i)=>{const li=el("li");li.append(el(i?"span":"b",null,t));ul.append(li)});
+  ul.append(el("li","sub",`Last cleanup ${ago(s.last_ok)}. In the last hour: ${num(s.hour.n)} requests, ${num(s.hour.failed)} failed.`));$("now").replaceChildren(mark(worst),ul);
+  const parts=[];for(const h of s.hosts)parts.push([h.ready?"good":h.id==="main"?"critical":"warning",h.name,h.ready?["Up"+(h.since?", came up "+ago(h.since):""),`${h.busy} of ${h.places} busy · answers in ${h.ping==null?"–":h.ping+" ms"}`,h.model||""]:["Down, went down "+ago(h.since),h.id==="main"?"The main AI server":"The backup AI server"]]);
+  parts.push([s.public===false?"critical":"good","Public address",[s.public==null?"Being checked":s.public?"Phones can reach it":"Doesn't answer",s.cert_days==null?"":`Certificate good for ${s.cert_days} days`]]);
+  parts.push([s.waiting>5?"warning":"good","Line",[s.waiting?`${s.waiting} waiting`:"Nobody waiting",`Service started ${ago(s.started)}`]]);
+  parts.push([s.disk_free/s.disk_total<.05?"warning":"good","Router disk",[(s.disk_free/1e9).toFixed(0)+" GB free of "+(s.disk_total/1e9).toFixed(0)+" GB"]]);
+  $("parts").replaceChildren(...parts.map(([k,n,lines])=>{const c=el("div","card part"),d=el("div");d.append(el("b",null,n));lines.filter(Boolean).forEach(l=>d.append(el("span",null,l)));c.append(mark(k),d);return c}));
+  $("fb").textContent="Feedback"+(s.feedback?` (${s.feedback} new)`:"");
+  $("problems").replaceChildren(s.problems.length?table(["When","What happened","Button","Server"],s.problems.map(p=>[fmt(p.t,{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}),result(p.result),p.style?styleName(p.style.replace(/^(PT|ES)_/,"")):"–",p.host||"–"])):el("p","empty","None. Every request on record worked."))}
+function tiles(data){const t=data.total,b=data.before,avg=data.range==="all"?"average of the days":"";const change=(a,b,less)=>{if(b==null||!b||a==null)return "";const p=Math.round(100*(a-b)/b);return p?(p>0?"▲ ":"▼ ")+Math.abs(p)+"% vs the time before":"same as the time before"};
+  const rows=[["Dictations",num(t.dictations),b&&change(t.dictations,b.dictations)],["Requests",num(t.n),b&&change(t.n,b.n)],["Worked",share(t.ok,t.n),t.n-t.ok?num(t.n-t.ok)+" failed or turned away":"none failed"],["Typical response",time(t.p50),avg||b&&change(t.p50,b.p50)],["Slow response",time(t.p95),avg||"95% are faster"],["Words cleaned up",num(Math.round(t.chars/5.5)),"estimated from "+num(t.chars)+" characters"]];
+  $("tiles").replaceChildren(...rows.map(([l,v,d])=>{const c=el("div","card tile");c.append(el("div","l",l),el("div","v",v),el("div","d",d||""));return c}))}
+
+let last=null;
+function draw(){const d=last;if(!d)return;now(d.status);tiles(d);$("reqsub").textContent={"24h":"Each hour. ","7d":"Every 3 hours. ","30d":"Each day. "}[d.range]||(d.step>86400?"Each week. ":"Each day. ");$("reqsub").textContent+="A dictation takes two on Advanced or Professional.";
+  requests(d);times(d);ranked($("styles"),d.total.styles,styleName);ranked($("langs"),d.total.langs,k=>({en:"English",es:"Spanish",pt:"Portuguese"}[k]||k));ranked($("hosts"),d.total.hosts,k=>({main:"Blue AI",spare:"Fireplace"}[k]||k));ranked($("apps"),d.total.apps,k=>k,"No versions recorded yet. New requests will show here.");heat(d);uptime(d);
+  document.querySelectorAll("[data-r]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.r===d.range))}
+let asked=0;
+async function load(quiet){const mine=++asked;if(!quiet)$("data").classList.add("busy");try{const r=await fetch("/admin/stats.json?range="+range,{cache:"no-store"});if(!r.ok)throw 0;const d=await r.json();if(mine!==asked)return;last=d;
+    // A quiet refresh mustn't take away what's being read or tabbed through.
+    const open=[...document.querySelectorAll("details")].map(x=>x.open);hide();draw();document.querySelectorAll("details").forEach((x,i)=>x.open=!!open[i]);$("fresh").textContent="Updated "+new Date().toLocaleTimeString("en-US")}
+  catch(e){if(mine===asked)$("fresh").textContent="Can't reach the server. Trying again."}finally{if(mine===asked)$("data").classList.remove("busy")}}
+document.querySelectorAll("[data-r]").forEach(b=>b.addEventListener("click",()=>{range=b.dataset.r;try{localStorage.setItem("range",range)}catch(e){}load()}));
+let w=innerWidth;addEventListener("resize",()=>{if(innerWidth!==w){w=innerWidth;draw()}});
+setInterval(()=>{if(!document.hidden&&!document.querySelector("#data :focus-visible"))load(true)},30000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)load(true)});load();
+</script></body></html>

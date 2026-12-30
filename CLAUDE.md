@@ -96,6 +96,9 @@ prompt. If the AI step fails, the raw transcript is inserted and the error is sh
   (home network and WireGuard only, Apache `Require ip`), and emails each new one to larkboard@halcyon.tel (`announce`,
   through 10.10.0.4 over WireGuard; that mailbox forwards to Justin's). Reply-To is the reporter, if they gave an email. Approve files a public GitHub issue without the
   email: via the API if /etc/larkboard-cloud/github-token holds a token, else GitHub's prefilled form.
+- Usage and health: https://larkboard.slack.pugbot.net/admin/stats/ (home network and WireGuard, like the feedback page; `server/stats.py`,
+  `server/stats.html`, data at `/admin/stats.json?range=24h|7d|30d|all`). SQLite on the router (stats.sqlite): a row per request (never text
+  or addresses) and a health check a minute, both for 31 days as the privacy policy promises, then only each day's totals.
 - Bottom padding (`LarkImeService.padForNavBar`): with gesture navigation Android draws its own hide and
   switch-keyboard buttons over the bottom of the keyboard's window, in a 48dp strip reported as
   `captionBar()`; `navigationBars()` is only the thin bar (15dp on Samsung, 24dp on Pixel). Pad by the

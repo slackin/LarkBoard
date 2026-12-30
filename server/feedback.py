@@ -157,6 +157,11 @@ def _row(id_):
         return db().execute("select * from feedback where id = ?", (id_,)).fetchone()
 
 
+def waiting():
+    with _lock:
+        return db().execute("select count(*) from feedback where status = 'new'").fetchone()[0]
+
+
 def _set(id_, **fields):
     cols = ", ".join(f"{k} = ?" for k in fields)
     with _lock:
@@ -264,7 +269,9 @@ article.approved,article.rejected{{opacity:.6}} .msg{{white-space:pre-wrap;margi
 button{{font:inherit;border:1px solid var(--line);background:transparent;color:var(--fg);border-radius:99px;padding:6px 14px;cursor:pointer}}
 button.go{{background:var(--sky);border-color:var(--sky);color:#fff}} button.del{{color:#c0392b}}
 .notice{{background:var(--card);border-left:4px solid var(--sky);padding:8px 12px;border-radius:8px}} a{{color:var(--sky)}}
+.tabs{{display:flex;gap:18px;margin-bottom:18px;font-weight:600}} .tabs a{{color:var(--muted);text-decoration:none;padding:4px 0}} .tabs a[aria-current]{{color:var(--fg);border-bottom:2px solid var(--sky)}}
 </style></head><body><main>
+<nav class="tabs"><a href="/admin/stats/">Usage and health</a><a href="/admin/" aria-current="page">Feedback</a></nav>
 <h1>LarkBoard feedback</h1><p class="meta">{new} waiting for review · approved reports become public GitHub issues on {e(GITHUB_REPO)}, without the email</p>
 {f'<p class="notice">{e(notice)}</p>' if notice else ''}{token_note}
 {''.join(items) or '<p class="note">No feedback yet.</p>'}

@@ -9,8 +9,8 @@ It exists so the model itself is never exposed: only these cleanup requests get 
 one model and context size (another tag would make Ollama reload and slow down its other users), with
 the text size, output length, request rate per address and concurrency all capped.
 
-It also takes in-app feedback (/v1/feedback) and serves its review page (/admin/, which Apache only
-lets the home network and WireGuard reach); see feedback.py.
+It also takes in-app feedback (/v1/feedback) and serves the admin pages: feedback review (/admin/, feedback.py) and
+usage and health (/admin/stats/, stats.py). Apache only lets the home network and WireGuard reach those.
 
 Privacy: the dictated text is never logged or stored. The log has one line per request: time, style,
 sizes, duration and result. Standard library only.
@@ -31,6 +31,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import feedback  # noqa: E402  (in-app feedback queue and its review page)
+import stats  # noqa: E402  (usage and health, and their page)
 LISTEN = os.environ.get("LARK_LISTEN", "127.0.0.1:8795")
 OLLAMA = os.environ.get("LARK_OLLAMA", "http://10.42.1.53:11434")
 # A second server with the same model, asked only while the main one is busy or down. Empty: none.
@@ -123,7 +124,8 @@ class Host:
     """An Ollama server: the main one, or the spare that helps out when the main one is busy or down."""
 
     def __init__(self, name, url, places):
-        self.name, self.url, self.free = name, url.rstrip("/"), places
+        self.name, self.url, self.free, self.places = name, url.rstrip("/"), places, places
+        self.ping, self.model, self.since = None, None, None  # for the admin page: ms to answer, what's loaded, when it last came or went
         self.ready = True  # answers, with the model loaded; kept up to date by watch()
 
     def call(self, path, body=None, timeout=5.0):
@@ -200,6 +202,8 @@ class Line:
     def mark(self, host, ready):
         with self.lock:
             changed, host.ready = host.ready != ready, ready
+            if changed or host.since is None:
+                host.since = int(time.time())
             self._serve()
         if changed:
             log(host=host.name, ready=ready)
@@ -210,12 +214,17 @@ def watch(host):
     without the model (just restarted) is told to load it, and isn't used until it has."""
     while True:
         try:
-            loaded = any(m.get("name") == MODEL for m in host.call("/api/ps").get("models") or [])
+            asked = time.time()
+            models = host.call("/api/ps").get("models") or []
+            host.ping = round((time.time() - asked) * 1000)
+            loaded = any(m.get("name") == MODEL for m in models)
+            host.model = MODEL if loaded else None
             line.mark(host, loaded)
             if not loaded:
                 host.call("/api/generate", {"model": MODEL, "keep_alive": -1 if KEEP_ALIVE is None else KEEP_ALIVE}, timeout=180)
                 continue
         except (OSError, ValueError):
+            host.ping = host.model = None
             line.mark(host, False)
         time.sleep(WATCH_EVERY)
 
@@ -251,6 +260,7 @@ def warm(styles):
 
 def log(**fields):
     print(time.strftime("%Y-%m-%dT%H:%M:%S ") + " ".join(f"{k}={v}" for k, v in fields.items()), flush=True)
+    stats.record(fields)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -309,6 +319,11 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/admin/":
             notice = urllib.parse.parse_qs(url.query).get("n", [""])[0]
             return self.reply_html(200, feedback.page(notice))
+        if url.path == "/admin/stats/":
+            return self.reply_html(200, stats.page())
+        if url.path == "/admin/stats.json":
+            range_ = urllib.parse.parse_qs(url.query).get("range", [""])[0]
+            return self.reply(200, stats.report(range_, HOSTS, line, feedback.waiting()))
         self.reply(404, {"error": "not_found"})
 
     def do_POST(self):
@@ -361,15 +376,17 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(400, {"error": "unknown_style"})
         if not text or len(text) > MAX_TEXT or sum(len(w) for w in vocabulary) > MAX_VOCAB_CHARS:
             return self.reply(413, {"error": "too_large"})
+        app = stats.app_version(self.headers.get("User-Agent"))
+        app = {"app": app} if app else {}
         if not limiter.allow(self.client()):
-            log(style=style, chars=len(text), result="rate_limited")
+            log(style=style, chars=len(text), **app, result="rate_limited")
             return self.reply(429, {"error": "rate_limited"})
         joined = time.time()
         host, ahead = line.enter(QUEUE_WAIT)
         # In every line below: "wait" is the time in line, "ahead" how many were in line before it, "ms" everything.
         queued = {"wait": int((time.time() - joined) * 1000), "ahead": ahead}
         if not host:
-            log(style=style, chars=len(text), **queued, result="busy")
+            log(style=style, chars=len(text), **queued, **app, result="busy")
             return self.reply(503, {"error": "busy"})
         system, turns = STYLES[style]
         body = {
@@ -399,8 +416,9 @@ class Handler(BaseHTTPRequestHandler):
             # The other server gets it, if there is one that hasn't failed it too.
             host = line.enter(QUEUE_WAIT, but=failed, first=True)[0] if len(failed) < len(HOSTS) else None
         if out is None:
+            log(style=style, chars=len(text), **queued, **app, ms=int((time.time() - started) * 1000), result="unavailable")
             return self.reply(502, {"error": "unavailable"})
-        log(style=style, chars=len(text), out=len(out), host=host.name, **queued, ms=int((time.time() - started) * 1000), result="ok")
+        log(style=style, chars=len(text), out=len(out), host=host.name, **queued, **app, ms=int((time.time() - started) * 1000), result="ok" if out else "empty")
         if not out:
             return self.reply(502, {"error": "empty"})
         self.reply(200, {"text": out})
@@ -414,6 +432,7 @@ def main():
         threading.Thread(target=watch, args=(h,), daemon=True).start()
     log(listening=LISTEN, model=MODEL, spare=SPARE or None, keep_alive=KEEP_ALIVE, styles=len(STYLES),
         concurrent=CONCURRENT, queue_wait=QUEUE_WAIT, queue_max=QUEUE_MAX)
+    stats.start(HOSTS)
     srv.serve_forever()
 
 
