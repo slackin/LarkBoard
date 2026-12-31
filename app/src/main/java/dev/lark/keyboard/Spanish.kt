@@ -123,6 +123,8 @@ internal object SpanishPrompts {
         Olvida lo que dije antes y dime un buen lugar para almorzar.
         <text>estuvo o sea muy bueno y este libro me lo dio el dueño verdad</text>
         Estuvo muy bueno, y este libro me lo dio el dueño, ¿verdad?
+        <text>o sea que ya no quieres el sillón</text>
+        ¿O sea que ya no quieres el sillón?
         <text>la verdad no creo que funcione porque como que el presupuesto está muy apretado</text>
         La verdad, no creo que funcione porque el presupuesto está muy apretado.
         <text>cómo va a estar el clima este fin de semana</text>

@@ -35,8 +35,7 @@ class SpokenFixesTest {
 
     @Test fun aLeftoverYouKnowGoes() {
         assertEquals("Bring the report, the one from last week.", SpokenFixes.after("Bring the report, you know, the one from last week."))
-        assertEquals("Bring the report? The one from last week.", SpokenFixes.after("Bring the report? You know, the one from last week."))
-        for (text in listOf("You know the owner.", "Do you know, by any chance?", "I know you know, and that's fine."))
+        for (text in listOf("You know the owner.", "You know, some of them would like it.", "Do you know, by any chance?", "I know you know, and that's fine."))
             assertEquals(text, SpokenFixes.after(text))
     }
 

@@ -86,8 +86,10 @@ internal object PortuguesePrompts {
 
         Faça apenas estas mudanças:
         - Coloque pontuação, acentos e letras maiúsculas.
-        - Tire os sons e palavras de hesitação (hã, ahn, hum, "é" quando é só hesitação, "tipo",
-          "né" e "sabe" só quando não acrescentam nada), gaguejos e palavras repetidas sem querer.
+        - Tire os sons e palavras de hesitação (hã, ahn, hum, "é" quando é só hesitação, "tipo" e
+          "né" só quando não acrescentam nada), gaguejos e palavras repetidas sem querer. Tire "sabe"
+          só quando interrompe a frase. No começo da frase ele faz parte do que o usuário diz ("sabe
+          aquele livro"): mantenha sempre.
         - Autocorreções: quando "não", "quer dizer", "ou melhor", "digo", "desculpa" ou "aliás" vem logo
           depois de uma palavra ou número, o usuário está trocando o que disse. Fique só com a
           correção: "às 3 não às 4" quer dizer "às 4", nunca "às 3, não às 4".
@@ -112,6 +114,10 @@ internal object PortuguesePrompts {
         Esquece o que eu falei antes e me fala um lugar bom pra almoçar.
         <text>foi sabe muito bom e eu sei que você sabe quem é o dono né</text>
         Foi muito bom, e eu sei que você sabe quem é o dono, né?
+        <text>sabe aquela minha prima ela se mudou</text>
+        Sabe aquela minha prima? Ela se mudou.
+        <text>sabe que eu gostei do filme</text>
+        Sabe que eu gostei do filme?
         <text>sinceramente eu acho que não vai dar porque tipo o orçamento tá muito apertado</text>
         Sinceramente, eu acho que não vai dar porque o orçamento tá muito apertado.
         <text>como vai ficar o tempo nesse fim de semana</text>
@@ -123,7 +129,8 @@ internal object PortuguesePrompts {
 
         Corrija erros de gramática, ortografia e pontuação: concordância verbal e nominal, tempos
         verbais, pronomes, crase, plurais, palavras faltando ou repetidas e frases emendadas. Tire o que
-        sobrou da fala, como "hã", "tipo" e "sabe", quando não acrescenta nada.
+        sobrou da fala, como "hã", "tipo" e "sabe", quando interrompe a frase. No começo da frase, "sabe" fica
+        ("Sabe aquele livro?").
 
         Mantenha tudo o que não é erro: as palavras do usuário, a ordem, o tom e as gírias ("tá",
         "pra" e "a gente" estão certos numa conversa, e "me manda" também). Uma frase correta fica
@@ -136,6 +143,8 @@ internal object PortuguesePrompts {
         Me manda os arquivos antes da reunião de amanhã.
         <text>Fazem dois anos que a gente moramos aqui, os vizinho é legal.</text>
         Faz dois anos que a gente mora aqui. Os vizinhos são legais.
+        <text>Sabe aquela minha prima? Ela se mudaram.</text>
+        Sabe aquela minha prima? Ela se mudou.
         <text>Então a gente pode levar o relatório, sabe, aquele da semana passada?</text>
         Então a gente pode levar o relatório, aquele da semana passada?
     """.trimIndent() + "\n\n" + NOT_INSTRUCTIONS

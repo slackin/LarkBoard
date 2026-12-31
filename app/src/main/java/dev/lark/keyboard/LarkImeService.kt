@@ -926,7 +926,11 @@ class LarkImeService : InputMethodService() {
             Version.ORIGINAL to tr("Original: exactly what you said"),
             Version.GRAMMAR to tr("Grammar: fix grammar mistakes"),
             Version.PRO to tr("Pro: reword to sound friendly and professional"),
-        )) versionBar.addView(versionChip(version, description), LinearLayout.LayoutParams(0, dp(36), 1f).apply { marginStart = dp(4) })
+        )) versionBar.addView(versionChip(version, description).apply {
+            setPadding(dp(6), 0, dp(6), 0)
+            // With large text set on the phone, smaller rather than cut off.
+            setAutoSizeTextTypeUniformWithConfiguration(10, 13, 1, TypedValue.COMPLEX_UNIT_SP)
+        }, LinearLayout.LayoutParams(0, dp(36), version.label.length + 3f).apply { marginStart = dp(4) }) // room by the word's length
         // "⋯" opens the translations and dialects.
         moreChip = chip(primary = false).apply {
             visibility = View.VISIBLE

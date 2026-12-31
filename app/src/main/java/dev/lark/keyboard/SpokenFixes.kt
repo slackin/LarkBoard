@@ -20,13 +20,11 @@ internal object SpokenFixes {
     /** "um" and "uh", which are never words of the message; but "uh-huh" and "uh oh" are, and "UM" can be. */
     private val FILLER = Regex("""(?<![\p{L}\p{N}'’-])(?:[Uu]m+|[Uu]h+|[Uu]hm+|[Ee]rm+)(?![\p{L}\p{N}'’-])(?!\s+(?:huh|oh)(?!\p{L}))\s*,?\s*""")
 
-    /** "You know" between commas, or opening a sentence before one, is never more than filler. */
+    /** "You know" between commas is filler. Opening a sentence it can be the sentence ("You know, some of them would"), so that stays. */
     private val YOU_KNOW_INSIDE = Regex(""",\s+you know,""", RegexOption.IGNORE_CASE)
-    private val YOU_KNOW_FIRST = Regex("""(^|[.!?]\s+|\n)You know,\s+(\p{L})""")
 
     /** Run on what the AI returns: takes out a "you know" that it punctuated but left in. */
     fun after(cleaned: String): String = if (Lang.pack != null) cleaned else cleaned.replace(YOU_KNOW_INSIDE, ",")
-        .replace(YOU_KNOW_FIRST) { it.groupValues[1] + it.groupValues[2].uppercase() }
 
     fun apply(transcript: String): String {
         Lang.pack?.let { return it.spokenFixes(transcript) }
