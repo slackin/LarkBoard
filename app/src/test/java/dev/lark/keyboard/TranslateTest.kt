@@ -12,7 +12,9 @@ class TranslateTest {
 
     @Test fun offersTheOtherLanguages() {
         for ((lang, others) in listOf(
-            null to listOf("Spanish", "Portuguese"), Spanish to listOf("Inglés", "Portugués"), Portuguese to listOf("Inglês", "Espanhol"),
+            null to listOf("Spanish", "Portuguese", "French", "Swedish"), Spanish to listOf("Inglés", "Portugués", "Francés", "Sueco"),
+            Portuguese to listOf("Inglês", "Espanhol", "Francês", "Sueco"), French to listOf("Anglais", "Espagnol", "Portugais", "Suédois"),
+            Swedish to listOf("Engelska", "Spanska", "Portugisiska", "Franska"),
         )) {
             Lang.use(lang)
             assertEquals(others, Style.translations.map { it.label })
@@ -25,8 +27,8 @@ class TranslateTest {
             Lang.use(null)
             val system = CleanupPrompt.system(s)
             assertFalse(system, Regex("LANGUAGE|FORMS|EXAMPLES").containsMatchIn(system))
-            assertEquals(1 + 8 + 1, CleanupPrompt.chat(s, "hi").size)
-            for (p in listOf(Spanish, Portuguese)) {
+            assertEquals(1 + 12 + 1, CleanupPrompt.chat(s, "hi").size)
+            for (p in Lang.packs) {
                 Lang.use(p)
                 assertEquals(system, CleanupPrompt.system(s))
                 assertEquals(s.name, p.cloudName(s))

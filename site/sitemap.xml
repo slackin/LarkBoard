@@ -30,28 +30,52 @@
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://halcyon.tel/larkboard/translate/pt/"/>
   </url>
   <url>
-    <loc>https://halcyon.tel/larkboard/privacy/</loc>
+    <loc>https://halcyon.tel/larkboard/terms/</loc>
     <lastmod>2026-12-27</lastmod>
+  </url>
+  <url>
+    <loc>https://halcyon.tel/larkboard/privacy/</loc>
+    <lastmod>2027-01-01</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://halcyon.tel/larkboard/privacy/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://halcyon.tel/larkboard/privacy/es/"/>
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://halcyon.tel/larkboard/privacy/pt/"/>
+    <xhtml:link rel="alternate" hreflang="fr-CA" href="https://halcyon.tel/larkboard/privacy/fr/"/>
+    <xhtml:link rel="alternate" hreflang="sv" href="https://halcyon.tel/larkboard/privacy/sv/"/>
   </url>
   <url>
     <loc>https://halcyon.tel/larkboard/privacy/es/</loc>
-    <lastmod>2026-12-27</lastmod>
+    <lastmod>2027-01-01</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://halcyon.tel/larkboard/privacy/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://halcyon.tel/larkboard/privacy/es/"/>
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://halcyon.tel/larkboard/privacy/pt/"/>
+    <xhtml:link rel="alternate" hreflang="fr-CA" href="https://halcyon.tel/larkboard/privacy/fr/"/>
+    <xhtml:link rel="alternate" hreflang="sv" href="https://halcyon.tel/larkboard/privacy/sv/"/>
   </url>
   <url>
     <loc>https://halcyon.tel/larkboard/privacy/pt/</loc>
-    <lastmod>2026-12-27</lastmod>
+    <lastmod>2027-01-01</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://halcyon.tel/larkboard/privacy/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://halcyon.tel/larkboard/privacy/es/"/>
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://halcyon.tel/larkboard/privacy/pt/"/>
+    <xhtml:link rel="alternate" hreflang="fr-CA" href="https://halcyon.tel/larkboard/privacy/fr/"/>
+    <xhtml:link rel="alternate" hreflang="sv" href="https://halcyon.tel/larkboard/privacy/sv/"/>
   </url>
   <url>
-    <loc>https://halcyon.tel/larkboard/terms/</loc>
-    <lastmod>2026-12-27</lastmod>
+    <loc>https://halcyon.tel/larkboard/privacy/fr/</loc>
+    <lastmod>2027-01-01</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://halcyon.tel/larkboard/privacy/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://halcyon.tel/larkboard/privacy/es/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://halcyon.tel/larkboard/privacy/pt/"/>
+    <xhtml:link rel="alternate" hreflang="fr-CA" href="https://halcyon.tel/larkboard/privacy/fr/"/>
+    <xhtml:link rel="alternate" hreflang="sv" href="https://halcyon.tel/larkboard/privacy/sv/"/>
+  </url>
+  <url>
+    <loc>https://halcyon.tel/larkboard/privacy/sv/</loc>
+    <lastmod>2027-01-01</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://halcyon.tel/larkboard/privacy/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://halcyon.tel/larkboard/privacy/es/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://halcyon.tel/larkboard/privacy/pt/"/>
+    <xhtml:link rel="alternate" hreflang="fr-CA" href="https://halcyon.tel/larkboard/privacy/fr/"/>
+    <xhtml:link rel="alternate" hreflang="sv" href="https://halcyon.tel/larkboard/privacy/sv/"/>
   </url>
 </urlset>

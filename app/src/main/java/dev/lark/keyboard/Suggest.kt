@@ -42,18 +42,26 @@ class NextWords(private val data: ByteArray) {
     /** What comes before the cursor ends with: a finished word, or the start of a sentence. */
     fun context(before: String): Context {
         val found = ArrayList<Int>()
-        for (m in TOKEN.findAll(before)) {
+        for (m in (if (Lang.pack?.elision != null) JOINED_TOKEN else TOKEN).findAll(before)) {
             val c = m.value[0]
             when {
                 c in ".!?\n" -> found += START
                 // What starts a question is counted apart, where the language marks it (make_nextwords.py).
                 c in "¿¡" -> (if (m.value.last() == '¿') ids["¿"] ?: START else START).let { if (found.lastOrNull() != it) found += it }
-                c.isLetter() -> found += ids[m.value.lowercase().replace('’', '\'')] ?: 0
+                c.isLetter() -> found += id(m.value.lowercase().replace('’', '\''))
                 c !in ",;:-–—\"“”" -> found += 0
             }
         }
         if (found.isEmpty()) return Context(0, START)
         return Context(if (found.size > 1) found[found.size - 2] else START, found.last())
+    }
+
+    /** French: "l'école" counts as "école", and "crois-moi" as "moi", unless the whole is common enough to be known ("c'est", "peut-être"). */
+    private fun id(word: String): Int {
+        ids[word]?.let { return it }
+        val elision = Lang.pack?.elision ?: return 0
+        val rest = word.substring(elision.find(word)?.value?.length ?: 0)
+        return ids[rest] ?: ids[rest.substringAfterLast('-')] ?: 0
     }
 
     private fun place(before: Int, last: Int): Int = keys.binarySearch((before shl 16) or last).let { if (it < 0) -1 else places[it] }
@@ -108,6 +116,7 @@ class NextWords(private val data: ByteArray) {
     companion object {
         internal const val START = 1
         private val TOKEN = Regex("""\p{L}+(?:['’]\p{L}+)*|[.!?\n]+|[¿¡]+|[^\s\p{L}.!?¿¡]+""")
+        private val JOINED_TOKEN = Regex("""\p{L}+(?:['’-]\p{L}+)*|[.!?\n]+|[¿¡]+|[^\s\p{L}.!?¿¡]+""")
         /** -ln of a word's own probability, from its frequency (0-255, a factor of 1.15 a step). */
         internal fun aloneCost(freq: Int) = (255 - freq) * 0.1398f - 1.6f
         /** Never offered out of the blue; typing them works like any other word. */
@@ -144,6 +153,10 @@ class Suggester(words: List<GlideLexicon.Word>, private val next: NextWords, pri
      * [correct]: autocorrect will look at this word, so show what it would do.
      */
     fun suggest(typed: String, ahead: String, own: Collection<String>, correct: Boolean, sentenceStart: Boolean, count: Int): List<Suggestion> {
+        // "l'éc": the word after the apostrophe, unless it's the start of a whole one ("aujourd'h").
+        Lang.pack?.elision?.find(typed)?.takeIf { it.value.length < typed.length && !startsAWord(typed.lowercase()) }?.let { start ->
+            return suggest(typed.substring(start.value.length), ahead, own, correct, false, count).map { it.copy(text = start.value + it.text) }
+        }
         val context = next.context(ahead)
         if (typed.isEmpty()) return next.next(context, count).map { Suggestion(it) }
         val likely = { word: String, freq: Int -> next.bonus(context, word, freq) }
@@ -170,6 +183,9 @@ class Suggester(words: List<GlideLexicon.Word>, private val next: NextWords, pri
         fixes.forEach { add(Suggestion(it)) }
         return out
     }
+
+    private fun startsAWord(prefix: String): Boolean =
+        sorted.getOrNull(sorted.binarySearchBy(prefix) { it.lower }.let { if (it < 0) -it - 1 else it })?.lower?.startsWith(prefix) == true
 
     /** Words that start with [prefix], or nearly do, likeliest first. */
     private fun endings(prefix: String, context: NextWords.Context, own: Collection<String>): List<String> {

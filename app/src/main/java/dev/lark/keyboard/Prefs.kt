@@ -77,8 +77,18 @@ class Prefs(context: Context) {
         get() = prefs.getBoolean(KEY_TRANSLATE, false)
         set(value) = prefs.edit().putBoolean(KEY_TRANSLATE, value).apply()
 
+    /** The languages there are buttons for while [translate] is on: all, until the user takes some away. */
+    var translations: Set<Style>
+        get() = prefs.getString(KEY_NO_BUTTON, "").orEmpty().split(',').let { off -> Style.translations.filter { it.name !in off }.toSet() }
+        set(value) {
+            // What's off is kept, over every language LarkBoard works in: the one it's in now isn't offered, but may be later.
+            val now = Style.translations.toSet()
+            val before = prefs.getString(KEY_NO_BUTTON, "").orEmpty().split(',').filter { name -> name.isNotEmpty() && now.none { it.name == name } }
+            prefs.edit().putString(KEY_NO_BUTTON, (before + (now - value).map { it.name }).joinToString(",")).apply()
+        }
+
     /** What the keyboard's "⋯" offers. */
-    val moreStyles: Set<Style> get() = (if (translate) Style.translations.toSet() else emptySet()) + if (funOn) funStyles else emptySet()
+    val moreStyles: Set<Style> get() = (if (translate) translations else emptySet()) + if (funOn) funStyles else emptySet()
 
     /** The fun styles the keyboard's "⋯" offers while [funOn], picked for each language: they don't all have the same. */
     var funStyles: Set<Style>
@@ -149,6 +159,7 @@ class Prefs(context: Context) {
         private const val KEY_FUN = "fun_styles"
         private const val KEY_FUN_ON = "fun_on"
         private const val KEY_TRANSLATE = "translate"
+        private const val KEY_NO_BUTTON = "translate_not_to"
         private const val KEY_SUGGEST = "suggestions"
         private const val KEY_SPLIT = "split_wide"
         private const val KEY_QUIET = "quiet_background"

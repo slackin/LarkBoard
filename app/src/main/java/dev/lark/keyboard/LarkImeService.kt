@@ -1259,22 +1259,25 @@ class LarkImeService : InputMethodService() {
         }
         val rows = mutableListOf<KeyboardView.Row>()
         val showTools = symbols && tools && toolsOn
+        val letters = if (!symbols) LETTER_ROWS else if (moreSymbols) MORE_SYMBOL_ROWS else SYMBOL_ROWS
+        // Shift and delete fill what the top row leaves beside the last one, so that letters are as wide in every row.
+        val side = (letters[0].size - letters[2].size) / 2f
         if (showTools) rows += toolRows()
-        else (if (!symbols) LETTER_ROWS else if (moreSymbols) MORE_SYMBOL_ROWS else SYMBOL_ROWS).forEachIndexed { i, chars ->
+        else letters.forEachIndexed { i, chars ->
             val keys = mutableListOf<KeyboardView.Key>()
             if (i == 2 && !symbols) keys += KeyboardView.Key(
-                icon = shiftIcon(), weight = 1.5f, description = "Shift",
+                icon = shiftIcon(), weight = side, description = "Shift",
                 background = if (shift != Shift.OFF) palette.accentContainer else palette.keySpecial,
                 foreground = palette.text, onPress = ::onShift,
             )
             if (i == 2 && symbols) keys += KeyboardView.Key(
-                label = if (moreSymbols) "?123" else "=\\<", weight = 1.5f, small = true,
+                label = if (moreSymbols) "?123" else "=\\<", weight = side, small = true,
                 description = if (moreSymbols) tr("First symbols page") else tr("More symbols"),
                 background = palette.keySpecial, foreground = palette.text,
             ) { moreSymbols = !moreSymbols; renderKeys() }
             chars.forEach { ch -> keys += charKey(if (shift != Shift.OFF && !symbols) ch.uppercase() else ch) }
             if (i == 2) keys += KeyboardView.Key(
-                icon = R.drawable.ic_backspace, weight = 1.5f, description = tr("Delete"),
+                icon = R.drawable.ic_backspace, weight = side, description = tr("Delete"),
                 background = palette.keySpecial, foreground = palette.text, repeats = true, onPress = ::backspace,
             )
             rows += when {
@@ -1475,13 +1478,14 @@ class LarkImeService : InputMethodService() {
     }
 
     private fun charKey(label: String): KeyboardView.Key {
-        val letter = label.singleOrNull()?.lowercaseChar()?.let(GlideLexicon::letter)
+        val letter = label.singleOrNull()?.lowercaseChar()?.let { GlideLexicon.letter(it) }
         val capital = letter != null && label != label.lowercase()
         val more = alternates(label.lowercase()).map { it.toString() }
             .mapNotNull { if (!capital) it else it.uppercase().takeIf { up -> up.length == 1 } }
         return KeyboardView.Key(
             label = label, background = palette.key, foreground = palette.text, letter = letter,
-            alternates = more, hint = if (letter != null) more.firstOrNull() else null, onAlternate = ::typeChar,
+            alternates = more, hint = if (letter != null && letter <= 'z') more.firstOrNull() else null, // no room beside Å or É
+            onAlternate = ::typeChar,
         ) { typeChar(label) }
     }
 
@@ -1692,7 +1696,7 @@ class LarkImeService : InputMethodService() {
         if (!wanted) { autocorrect = null; suggester = null }
         updateGlide()
         if (glideOwnWords == null) {
-            glideOwnWords = GlideLexicon(dictionary.words().asSequence().map { GlideLexicon.Word(it, OWN_WORD_FREQ) }, Lang.pack?.extraKey == 'ñ')
+            glideOwnWords = GlideLexicon(dictionary.words().asSequence().map { GlideLexicon.Word(it, OWN_WORD_FREQ) }, Lang.pack?.extraKeys.orEmpty(), Lang.pack?.extrasAreLetters != true)
             ownWords = dictionary.words()
         }
         val needWords = wanted && suggester == null
@@ -1703,7 +1707,7 @@ class LarkImeService : InputMethodService() {
             withContext(Dispatchers.Default) {
                 runCatching {
                     val words = assets.open(Lang.words).bufferedReader().useLines { GlideLexicon.parse(it).toList() }
-                    val decoder = if (swiping) GlideDecoder(GlideLexicon(words.asSequence(), Lang.pack?.extraKey == 'ñ')).also { it.warmUp() } else null
+                    val decoder = if (swiping) GlideDecoder(GlideLexicon(words.asSequence(), Lang.pack?.extraKeys.orEmpty(), Lang.pack?.extrasAreLetters != true)).also { it.warmUp() } else null
                     if (!needWords) return@runCatching Triple(decoder, null, null)
                     val auto = Autocorrect(words, Lang.pack).also { a -> WARM_UP.forEach { a.fix(it) } }
                     val finder = Suggester(words, NextWords(assets.open(Lang.nextWords).use { it.readBytes() }), auto)
@@ -2209,11 +2213,7 @@ class LarkImeService : InputMethodService() {
         )
         private fun alternates(label: String) = Lang.pack?.alternates?.get(label) ?: ALTERNATES[label].orEmpty()
 
-        private val LETTER_ROWS get() = listOf(
-            "qwertyuiop".map { it.toString() },
-            "asdfghjkl".map { it.toString() } + listOfNotNull(Lang.pack?.extraKey?.toString()),
-            "zxcvbnm".map { it.toString() },
-        )
+        private val LETTER_ROWS get() = (Lang.pack?.rows ?: LanguagePack.QWERTY).map { row -> row.map { it.toString() } }
         private val SYMBOL_ROWS = listOf(
             "1234567890".map { it.toString() },
             listOf("@", "#", "$", "&", "-", "+", "(", ")", "/", "*"),

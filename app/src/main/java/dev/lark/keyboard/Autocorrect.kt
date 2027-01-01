@@ -38,13 +38,18 @@ class Autocorrect(words: List<GlideLexicon.Word>, /** Null for English. */ priva
      * the words a typo could be, but doesn't make a typo of anything. [ahead] is the text before it.
      */
     fun fix(typed: String, own: Collection<String> = emptyList(), sentenceStart: Boolean = false, likely: ((String, Int) -> Float)? = null, ahead: String = ""): List<String> {
-        if (typed.isEmpty() || typed.length > MAX_LENGTH || typed.any { !(it in 'a'..'z' || it in 'A'..'Z' || it == '\'' || it.lowercaseChar() == pack?.extraKey) }) return emptyList()
+        if (typed.isEmpty() || typed.length > MAX_LENGTH || typed.any { !(it in 'a'..'z' || it in 'A'..'Z' || it == '\'' || (pack != null && it.lowercaseChar() in pack.extraKeys)) }) return emptyList()
         if (own.any { it.equals(typed, ignoreCase = true) }) return emptyList()
         // Capitals inside a word, or starting one mid-sentence, were put there on purpose.
         if (typed.drop(1).any { it.isUpperCase() } || (typed[0].isUpperCase() && !sentenceStart)) return emptyList()
         val lower = typed.lowercase()
         fun cased(s: String) = if (typed[0].isUpperCase()) s.replaceFirstChar { it.uppercase() } else s
 
+        pack?.elision?.find(typed)?.let { start ->
+            // "l'ecole": what's after the apostrophe is the word, unless the whole is one ("aujourd'hui", "c'est").
+            if (lower in known) return emptyList()
+            return fix(typed.substring(start.value.length), own, likely = null).map { start.value + it }
+        }
         if (pack != null) {
             if (lower in pack.casual || pack.laugh.matches(lower)) return emptyList()
             (pack.accentAfter(ahead, lower) ?: pack.classics[lower])?.let { return listOf(cased(it)) }
@@ -64,9 +69,10 @@ class Autocorrect(words: List<GlideLexicon.Word>, /** Null for English. */ priva
         }
         val letters = (if (pack != null) LanguagePack.plain(lower) else lower).filter { it != '\'' }
         if (letters.length < 3) return emptyList()
+        if (pack?.compounds == true && isCompound(lower)) return emptyList()
 
         val allowed = when (letters.length) { 3 -> 5.5f; 4 -> 7.5f; in 5..7 -> 11f; else -> 14f }
-        val guesses = guess(letters, own, allowed, UNKNOWN, likely)
+        val guesses = guess(letters, own, allowed, UNKNOWN, likely, lower.filter { it in pack?.extraKeys.orEmpty() })
         // Two words about as likely as each other: a guess would be wrong half the time.
         if (guesses.size > 1 && letters.length <= 4 && guesses[1].second - guesses[0].second < 0.7f) return emptyList()
         return guesses.take(OFFERED).map { cased(it.first) }
@@ -86,13 +92,15 @@ class Autocorrect(words: List<GlideLexicon.Word>, /** Null for English. */ priva
     }
 
     /** The words [letters] could be a slip for, with how unlikely each is (slip, rarity, and what comes before), likeliest first. */
-    private fun guess(letters: String, own: Collection<String>, allowed: Float, unknown: Float, likely: ((String, Int) -> Float)?): List<Pair<String, Float>> {
+    private fun guess(letters: String, own: Collection<String>, allowed: Float, unknown: Float, likely: ((String, Int) -> Float)?,
+        /** The language's own letters that were typed: on purpose, as each has a key. */ extras: String = ""): List<Pair<String, Float>> {
         val row = Array(3) { FloatArray(MAX_LENGTH + 3) }
         val best = ArrayList<Pair<String, Float>>()
         fun consider(word: String, wordLetters: String, rarity: Float) {
             val worst = if (best.size < GUESSES) unknown else best.last().second
             if (rarity >= worst) return
-            val slip = slip(letters, wordLetters, min(allowed, worst - rarity), row)
+            val lost = if (extras.isEmpty()) 0f else 5f * extras.count { it !in word.lowercase() }
+            val slip = lost + slip(letters, wordLetters, min(allowed, worst - rarity), row)
             if (slip > allowed || slip + rarity >= worst || best.any { it.first.equals(word, ignoreCase = true) }) return
             best += word to slip + rarity
             best.sortBy { it.second }
@@ -107,6 +115,12 @@ class Autocorrect(words: List<GlideLexicon.Word>, /** Null for English. */ priva
         }
         if (likely == null) return best
         return best.map { (word, cost) -> word to cost - CONTEXT_SAYS * likely(word, known[word.lowercase()]?.firstOrNull()?.freq ?: OWN_FREQ) }.sortedBy { it.second }
+    }
+
+    /** "Lastbilschaufför": two words that are common enough, joined as they are or with an S. */
+    private fun isCompound(lower: String): Boolean = (3..lower.length - 3).any { i ->
+        fun word(s: String) = s.length >= 3 && known[s]?.any { it.freq >= COMPOUND_FREQ } == true
+        word(lower.substring(i)) && (word(lower.substring(0, i)) || lower[i - 1] == 's' && word(lower.substring(0, i - 1)))
     }
 
     /** How unlikely it is to type [t] for [w]: the cheapest way there in slips, or over [limit]. */
@@ -161,6 +175,7 @@ class Autocorrect(words: List<GlideLexicon.Word>, /** Null for English. */ priva
         private const val UNKNOWN = 28.5f
         private const val OWN_RARITY = 15f
         private const val PROPER_FREQ = 95
+        private const val COMPOUND_FREQ = 75
         private const val VOWELS = "aeiou"
 
         /** Whether two letters' keys touch. */

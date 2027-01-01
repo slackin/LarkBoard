@@ -13,7 +13,7 @@ class LangTest {
     @After fun back() { Lang.choose(LanguageChoice.PHONE, Locale.US) }
 
     @Test fun followsThePhone() {
-        for ((tag, pack) in listOf("en-US" to null, "en-GB" to null, "fr-FR" to null, "pt-BR" to Portuguese, "pt-PT" to Portuguese, "es-MX" to Spanish, "es-419" to Spanish, "es-ES" to Spanish)) {
+        for ((tag, pack) in listOf("en-US" to null, "en-GB" to null, "de-DE" to null, "fr-CA" to French, "fr-FR" to French, "sv-SE" to Swedish, "pt-BR" to Portuguese, "pt-PT" to Portuguese, "es-MX" to Spanish, "es-419" to Spanish, "es-ES" to Spanish)) {
             Lang.choose(LanguageChoice.PHONE, Locale.forLanguageTag(tag))
             assertSame(tag, pack, Lang.pack)
         }

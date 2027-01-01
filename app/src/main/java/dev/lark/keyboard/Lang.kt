@@ -2,13 +2,16 @@ package dev.lark.keyboard
 
 /** What the user can choose in settings: their phone's language where LarkBoard has it, or one of ours. */
 enum class LanguageChoice(/** In itself, so whoever needs it can read it. */ private val own: String) {
-    PHONE("Auto"), ENGLISH("English"), PORTUGUESE("Português"), SPANISH("Español");
+    PHONE("Auto"), ENGLISH("English"), SPANISH("Español"), PORTUGUESE("Português"), FRENCH("Français (Canada)"), SWEDISH("Svenska");
 
     val label: String get() = if (this == PHONE) tr(own) else own
 }
 
 /** The language LarkBoard works in, for everything at once: speech, cleanup, keys, words and its own texts. */
 object Lang {
+    /** Every language but English. */
+    val packs: List<LanguagePack> get() = listOf(Spanish, Portuguese, French, Swedish)
+
     /** Null for English, which the shared code holds itself. */
     @Volatile var pack: LanguagePack? = null
         private set
@@ -19,10 +22,12 @@ object Lang {
     fun choose(choice: LanguageChoice, phone: java.util.Locale): Boolean {
         foreignPhone = phone.language != "en"
         val wanted = when (choice) {
-            LanguageChoice.PHONE -> when (phone.language) { "pt" -> Portuguese; "es" -> Spanish; else -> null }
+            LanguageChoice.PHONE -> packs.find { it.code == phone.language }
             LanguageChoice.ENGLISH -> null
             LanguageChoice.PORTUGUESE -> Portuguese
             LanguageChoice.SPANISH -> Spanish
+            LanguageChoice.FRENCH -> French
+            LanguageChoice.SWEDISH -> Swedish
         }
         return (wanted !== pack).also { pack = wanted }
     }
@@ -97,8 +102,16 @@ abstract class LanguagePack(
     /** The accented form [lower] can only be after the text [ahead], if there is one: "que" after "¿". */
     open fun accentAfter(ahead: String, lower: String): String? = null
 
-    /** Letters after Z that have a key of their own, at the end of the home row. */
-    open val extraKey: Char? = null
+    /** The letter keys, row by row. */
+    open val rows: List<String> = QWERTY
+    /** Letters beyond A to Z that have a key of their own, in the order swiping counts them ([GlideLexicon.letter]). */
+    val extraKeys: String by lazy { rows.joinToString("").filter { it !in 'a'..'z' } }
+    /** Those are letters in their own right, so a word with one can't be swiped, or meant, over the plain letter. */
+    open val extrasAreLetters: Boolean = false
+    /** Words are freely joined into new ones ("lastbil" + "chaufför"): one made of two known words isn't a typo. */
+    open val compounds: Boolean = false
+    /** What can be joined to the front of a word with an apostrophe, which is then looked at without it: "l'" in "l'école". */
+    open val elision: Regex? = null
     /** What holding a key offers, where it isn't the same as in English. */
     abstract val alternates: Map<String, String>
 
@@ -109,11 +122,13 @@ abstract class LanguagePack(
     abstract val sample: String
 
     companion object {
+        val QWERTY = listOf("qwertyuiop", "asdfghjkl", "zxcvbnm")
+
         /** "voce" for "você": without its accents, in small letters. */
         fun plain(word: String): String {
             val lower = word.lowercase()
             return if (lower.all { it.code < 128 }) lower
-            else java.text.Normalizer.normalize(lower, java.text.Normalizer.Form.NFD).filterNot { Character.getType(it) == Character.NON_SPACING_MARK.toInt() }
+            else java.text.Normalizer.normalize(lower.replace("œ", "oe").replace("æ", "ae"), java.text.Normalizer.Form.NFD).filterNot { Character.getType(it) == Character.NON_SPACING_MARK.toInt() }
         }
     }
 }

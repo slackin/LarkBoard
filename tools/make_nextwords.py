@@ -15,12 +15,12 @@ u16 word before last (0: only the last word counts), u16 last word, u8 cost of a
 n times u16 word, commonest first, then n times u8 cost. Costs are -ln(probability) x 10.
 
 Usage: tools/make_nextwords.py eng_sentences.tsv self-dialogs.json woz-dialogs.json
-       tools/make_nextwords.py --pt por_sentences.tsv    (next_pt.bin, from words_pt.txt and phrases_extra_pt.txt; --es likewise)
+       tools/make_nextwords.py --pt por_sentences.tsv    (next_pt.bin, from words_pt.txt and phrases_extra_pt.txt; --es, --fr and --sv likewise)
 """
 import json, math, os, re, struct, sys
 from collections import Counter, defaultdict
 
-CODE = sys.argv.pop(1)[2:] if sys.argv[1:2] in (["--pt"], ["--es"]) else "en"
+CODE = sys.argv.pop(1)[2:] if sys.argv[1:2] in (["--pt"], ["--es"], ["--fr"], ["--sv"]) else "en"
 PHRASES = "phrases_extra.txt" if CODE == "en" else f"phrases_extra_{CODE}.txt"
 HERE = os.path.dirname(os.path.abspath(__file__))
 ASSETS = os.path.join(HERE, "..", "app", "src", "main", "assets")
@@ -34,6 +34,10 @@ KEEP_CAPITALS = set("i i'm i'll i've i'd monday tuesday wednesday thursday frida
                     "august september october november december christmas thanksgiving easter halloween god english internet tv ok mom dad".split())
 if CODE == "pt": KEEP_CAPITALS = set("deus natal páscoa carnaval brasil português internet tv ok whatsapp".split())
 if CODE == "es": KEEP_CAPITALS = set("dios navidad pascua español méxico internet tv ok whatsapp".split())
+if CODE == "fr": KEEP_CAPITALS = set("dieu noël pâques québec montréal canada internet tv ok whatsapp".split())
+if CODE == "sv": KEEP_CAPITALS = set("gud sverige stockholm internet tv ok whatsapp".split())
+# French: "l'école" counts as "école", unless it's in the word list whole, as "c'est" is (NextWords.context does the same).
+ELISION = re.compile(r"^(?:[cdjlmnst]|qu|jusqu|lorsqu|puisqu|quoiqu)'(?=\w)") if CODE == "fr" else None
 # Spain's "you all", and a verb that is harmless there and vulgar in Latin America.
 SKIP = re.compile(r"\b(?:vosotr[oa]s|vuestr[oa]s?|os|\w+(?:áis|éis)|sois|vais|cog(?:er|e|es|en|í|ió|ido|iendo|emos))\b", re.I) if CODE == "es" else None
 
@@ -45,8 +49,15 @@ for line in open(os.path.join(ASSETS, f"words_{CODE}.txt"), encoding="utf-8"):
 
 display[ASK], freq[ASK] = ASK, 255
 
-L = "A-Za-zÀ-ÖØ-öø-ÿ"
-TOKEN = re.compile(rf"[{L}]+(?:'[{L}]+)*|[.!?]+|[¿¡]+|[^\s{L}.!?¿¡]+")
+L = "A-Za-zÀ-ÖØ-öø-ÿœŒ"
+TOKEN = re.compile(rf"[{L}]+(?:[{chr(39)}{'-' if ELISION else ''}][{L}]+)*|[.!?]+|[¿¡]+|[^\s{L}.!?¿¡]+")
+
+def plain(w):
+    """French: a word the list doesn't have whole counts as what's after its apostrophe, or else as its last part."""
+    if ELISION and w not in display:
+        w = ELISION.sub("", w)
+        if w not in display: w = w.split("-")[-1]
+    return w
 
 def tokens(text):
     """Lowercase words; START after a sentence's end; None for names, numbers and other unknowns."""
@@ -60,6 +71,7 @@ def tokens(text):
             first = True
         elif t[0].isalpha():
             low = t.lower()
+            low = plain(low)
             # Names mid-sentence would only teach the sentences' favorite characters.
             known = low in display and (first or t[0].islower() or low in KEEP_CAPITALS)
             out.append(low if known else None); first = False
@@ -89,6 +101,9 @@ for ts in lines:
     seen.add(ts); kept.append(ts)
     pairs.update((a, b) for a, b in zip(ts, ts[1:]) if a and b and b not in (START, ASK))
 phrases = [tuple(l.split()) for l in open(os.path.join(HERE, PHRASES), encoding="utf-8") if l.strip() and not l.startswith("#")]
+phrases = [tuple(map(plain, p)) for p in phrases]
+unknown = {w for p in phrases for w in p if w not in display}
+if unknown: sys.exit(f"{PHRASES} has words that words_{CODE}.txt doesn't: {' '.join(sorted(unknown))}")
 for p in phrases:
     for a, b in zip(p, p[1:]): pairs[a, b] += PHRASE_WEIGHT
 context = Counter()

@@ -13,7 +13,7 @@ class TranslationTest {
         val used = Regex("""(?<!\w)tr\("((?:[^"\\]|\\.)*)"""")
         val texts = File("src/main/java/dev/lark/keyboard").listFiles()!!.flatMap { f -> used.findAll(f.readText()).map { it.groupValues[1] } }
             .plus(Engine.entries.map { it.english }.filter { "(" in it }).toSet() - "English text {0}"
-        for (p in listOf(Portuguese, Spanish)) {
+        for (p in Lang.packs) {
             assertEquals(p.code, emptySet<String>(), texts.filter { it !in p.texts }.toSet())
             for ((english, own) in p.texts) for (n in 0..2) assertEquals(english, "{$n}" in english, "{$n}" in own)
         }

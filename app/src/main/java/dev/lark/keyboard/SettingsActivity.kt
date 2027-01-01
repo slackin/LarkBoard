@@ -33,6 +33,9 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.FilterChip
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -568,11 +571,21 @@ class SettingsActivity : ComponentActivity() {
         }
     }
 
+    @OptIn(ExperimentalLayoutApi::class)
     @Composable
     private fun TranslateRow() {
-        // Inside a sentence, only English writes languages with a capital.
-        val (one, other) = Style.translations.map { if (Lang.pack == null) it.label else it.label.lowercase() }
-        SwitchRow(tr("Translation"), tr("Buttons for {0} and {1}, under ⋯ on the keyboard.", one, other), prefs.translate) { prefs.translate = it }
+        var on by remember { mutableStateOf(prefs.translate) }
+        var picked by remember { mutableStateOf(prefs.translations) }
+        Column {
+            SwitchRow(tr("Translation"), tr("Buttons under ⋯ on the keyboard that put what you said or typed in another language."), on) { on = it; prefs.translate = it }
+            if (on) FlowRow(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Style.translations.forEach { s ->
+                    FilterChip(selected = s in picked, label = { Text(s.label) },
+                        leadingIcon = if (s in picked) { { Icon(painterResource(R.drawable.ic_check), null, Modifier.size(18.dp)) } } else null,
+                        onClick = { picked = if (s in picked) picked - s else picked + s; prefs.translations = picked })
+                }
+            }
+        }
     }
 
     @Composable

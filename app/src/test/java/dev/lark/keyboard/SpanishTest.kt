@@ -60,7 +60,7 @@ class SpanishTest {
         listOf("qwertyuiop" to 0.5f, "asdfghjklñ" to 0.5f, "zxcvbnm" to 2f).forEachIndexed { r, (keys, first) ->
             keys.forEachIndexed { i, c -> val k = GlideLexicon.letter(c)!! - 'a'; x[k] = first + i; y[k] = (r + 0.5f) * 1.3f }
         }
-        val decoder = GlideDecoder(GlideLexicon(words.asSequence(), enye = true))
+        val decoder = GlideDecoder(GlideLexicon(words.asSequence(), Spanish.extraKeys))
         fun swipe(keys: String): List<String> {
             val at = keys.map { GlideLexicon.letter(it)!! - 'a' }
             val px = ArrayList<Float>(); val py = ArrayList<Float>()

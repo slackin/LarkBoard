@@ -112,7 +112,7 @@ def _pct(values, p):
 def _split(style):
     """("Grammar", "es"): what was asked for, and in which language. A translation says only what it's into."""
     lang = None
-    if style.startswith(("PT_", "ES_")):
+    if style.startswith(("PT_", "ES_", "FR_", "SV_")):
         lang, style = style[:2].lower(), style[3:]
     elif not style.startswith("TO_"):
         lang = "en"

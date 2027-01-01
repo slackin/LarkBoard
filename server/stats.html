@@ -63,7 +63,7 @@ const time=ms=>ms==null?"–":ms<1000?ms+" ms":(ms/1000).toFixed(1)+" s";
 const share=(a,b)=>{if(!b)return "–";const p=100*a/b;return (p===100||p===0?p:p>99.9?99.9:p<0.1?"<0.1":p.toFixed(1))+"%"};
 const fmt=(t,o)=>new Date(t*1000).toLocaleString("en-US",o);
 const ago=t=>{if(!t)return "never";const s=Date.now()/1000-t;return s<90?"just now":s<5400?Math.round(s/60)+" min ago":s<129600?Math.round(s/3600)+" hours ago":Math.round(s/86400)+" days ago"};
-const STYLE={BASIC:"Basic",GRAMMAR:"Grammar",PRO:"Pro",TO_ENGLISH:"To English",TO_SPANISH:"To Spanish",TO_PORTUGUESE:"To Portuguese",GEN_Z:"Gen Z",SAGE:"Wise Sage",CORPORATE:"Buzzwords",DRAMATIC:"Drama Queen",VALLEY_GIRL:"Valley Girl"};
+const STYLE={BASIC:"Basic",GRAMMAR:"Grammar",PRO:"Pro",TO_ENGLISH:"To English",TO_SPANISH:"To Spanish",TO_PORTUGUESE:"To Portuguese",TO_FRENCH:"To French",TO_SWEDISH:"To Swedish",GEN_Z:"Gen Z",SAGE:"Wise Sage",CORPORATE:"Buzzwords",DRAMATIC:"Drama Queen",VALLEY_GIRL:"Valley Girl"};
 const styleName=s=>STYLE[s]||s[0]+s.slice(1).toLowerCase().replace(/_/g," ");
 const RESULT={busy:"Turned away: too busy",rate_limited:"Turned away: over the limit",unavailable:"Failed: no server answered",empty:"Failed: empty answer"};
 const result=r=>RESULT[r]||(r.startsWith("upstream_")?"One server failed ("+r.slice(9)+"); the other was asked":r);
@@ -117,14 +117,14 @@ function now(s){const worst=s.issues.length?s.issues[0][0]:"good",ul=el("ul");if
   parts.push([s.disk_free/s.disk_total<.05?"warning":"good","Router disk",[(s.disk_free/1e9).toFixed(0)+" GB free of "+(s.disk_total/1e9).toFixed(0)+" GB"]]);
   $("parts").replaceChildren(...parts.map(([k,n,lines])=>{const c=el("div","card part"),d=el("div");d.append(el("b",null,n));lines.filter(Boolean).forEach(l=>d.append(el("span",null,l)));c.append(mark(k),d);return c}));
   $("fb").textContent="Feedback"+(s.feedback?` (${s.feedback} new)`:"");
-  $("problems").replaceChildren(s.problems.length?table(["When","What happened","Button","Server"],s.problems.map(p=>[fmt(p.t,{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}),result(p.result),p.style?styleName(p.style.replace(/^(PT|ES)_/,"")):"–",p.host||"–"])):el("p","empty","None. Every request on record worked."))}
+  $("problems").replaceChildren(s.problems.length?table(["When","What happened","Button","Server"],s.problems.map(p=>[fmt(p.t,{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}),result(p.result),p.style?styleName(p.style.replace(/^(PT|ES|FR|SV)_/,"")):"–",p.host||"–"])):el("p","empty","None. Every request on record worked."))}
 function tiles(data){const t=data.total,b=data.before,avg=data.range==="all"?"average of the days":"";const change=(a,b,less)=>{if(b==null||!b||a==null)return "";const p=Math.round(100*(a-b)/b);return p?(p>0?"▲ ":"▼ ")+Math.abs(p)+"% vs the time before":"same as the time before"};
   const rows=[["Dictations",num(t.dictations),b&&change(t.dictations,b.dictations)],["Requests",num(t.n),b&&change(t.n,b.n)],["Worked",share(t.ok,t.n),t.n-t.ok?num(t.n-t.ok)+" failed or turned away":"none failed"],["Typical response",time(t.p50),avg||b&&change(t.p50,b.p50)],["Slow response",time(t.p95),avg||"95% are faster"],["Words cleaned up",num(Math.round(t.chars/5.5)),"estimated from "+num(t.chars)+" characters"]];
   $("tiles").replaceChildren(...rows.map(([l,v,d])=>{const c=el("div","card tile");c.append(el("div","l",l),el("div","v",v),el("div","d",d||""));return c}))}
 
 let last=null;
 function draw(){const d=last;if(!d)return;now(d.status);tiles(d);$("reqsub").textContent={"24h":"Each hour. ","7d":"Every 3 hours. ","30d":"Each day. "}[d.range]||(d.step>86400?"Each week. ":"Each day. ");$("reqsub").textContent+="A dictation takes two on Advanced or Professional.";
-  requests(d);times(d);ranked($("styles"),d.total.styles,styleName);ranked($("langs"),d.total.langs,k=>({en:"English",es:"Spanish",pt:"Portuguese"}[k]||k));ranked($("hosts"),d.total.hosts,k=>({main:"Blue AI",spare:"Fireplace"}[k]||k));ranked($("apps"),d.total.apps,k=>k,"No versions recorded yet. New requests will show here.");heat(d);uptime(d);
+  requests(d);times(d);ranked($("styles"),d.total.styles,styleName);ranked($("langs"),d.total.langs,k=>({en:"English",es:"Spanish",pt:"Portuguese",fr:"French",sv:"Swedish"}[k]||k));ranked($("hosts"),d.total.hosts,k=>({main:"Blue AI",spare:"Fireplace"}[k]||k));ranked($("apps"),d.total.apps,k=>k,"No versions recorded yet. New requests will show here.");heat(d);uptime(d);
   document.querySelectorAll("[data-r]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.r===d.range))}
 let asked=0;
 async function load(quiet){const mine=++asked;if(!quiet)$("data").classList.add("busy");try{const r=await fetch("/admin/stats.json?range="+range,{cache:"no-store"});if(!r.ok)throw 0;const d=await r.json();if(mine!==asked)return;last=d;

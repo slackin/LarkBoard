@@ -1,0 +1,75 @@
+# Everyday texting phrases, in small letters, to count next to the sentences in make_nextwords.py.
+hur mår du
+hur är det
+hur går det
+det är bra
+det är lugnt
+det går bra
+tack så mycket
+tack för hjälpen
+tack för senast
+tack för maten
+tack själv
+ingen fara
+inga problem
+ha det bra
+ha en bra dag
+ha en trevlig helg
+trevlig helg
+god natt
+god morgon
+god jul
+gott nytt år
+grattis på födelsedagen
+vi ses i morgon
+vi ses imorgon
+vi ses senare
+vi ses på
+vi hörs
+vi hörs senare
+jag är på väg
+jag är på väg hem
+jag är sen
+jag är hemma
+jag är snart där
+jag kommer om
+jag kommer snart
+jag ringer dig
+jag ringer senare
+ring mig när du kan
+hör av dig när
+säg till när du är
+är du hemma
+är du där
+är du ledig i morgon
+vad gör du
+vad ska du göra
+vad vill du ha
+vad säger du
+vad kostar det
+när kommer du
+när slutar du
+var är du
+kan du ringa mig
+kan du skicka
+kan du köpa mjölk
+kan vi ses
+ska vi ses
+ska vi äta
+ska vi ta en fika
+vill du ha
+vill du följa med
+på vägen hem
+i helgen
+nästa vecka
+om en stund
+jag vet inte
+jag tror det
+jag tror inte
+jag älskar dig
+jag saknar dig
+puss och kram
+förlåt att jag
+det låter bra
+det låter jättebra
+det var kul att

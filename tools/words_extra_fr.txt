@@ -1,0 +1,13 @@
+# Everyday words to add to words_fr.txt, or to make commoner there: a frequency (0-255), then the words.
+# A line starting with "!" lists words to treat as offensive.
+165 ok allô merci bonjour salut
+150 c'est j'ai d'accord aujourd'hui qu'est c'était j'avais n'est s'il qu'on l'heure
+140 cellulaire courriel auto char demain tantôt fin semaine icitte pis faque ben ouais ouin
+130 chu tsé pantoute souper dîner déjeuner dépanneur tuque magasiner magasinage jaser blonde chum
+120 texto textos clavarder stationnement stationner barré débarrer niaiseux plate pogner poutine tourtière érable
+175 est-ce peut-être
+165 qu'est-ce
+135 t'aime m'en j'arrive es-tu as-tu peux-tu veux-tu vas-tu dis-moi rendez-vous m'ennuie m'envoyer là-bas avez-vous êtes-vous pouvez-vous voulez-vous
+115 appelle-moi envoie-moi dis-moi donne-moi attends attendez excuse excusez désolé désolée
+110 whatsapp instagram facebook selfie wifi app internet hockey cégep métro tim
+! câlisse crisse tabarnak tabarnac ostie osti esti ciboire criss calisse plotte graine botte fourrer fif tapette

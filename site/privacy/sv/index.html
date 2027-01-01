@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Integritetspolicy · LarkBoard</title>
+<meta name="description" content="Hur LarkBoard hanterar din röst, det du skriver och dina inställningar.">
+<link rel="icon" href="../../assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/larkboard-6.css">
+<link rel="canonical" href="https://halcyon.tel/larkboard/privacy/sv/">
+</head>
+<body>
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="../../"><img src="../../assets/logo.svg" alt="" width="36" height="36">LarkBoard</a>
+    <nav class="site-nav" aria-label="Main">
+      <a href="../../">Hem</a>
+      <a href="../../support/">Hjälp</a>
+      <a href="./" aria-current="page">Integritet</a>
+      <a href="../../terms/">Villkor</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap narrow page">
+  <h1>Integritetspolicy</h1>
+  <p class="toc"><a href="../">English</a> <a href="../es/" lang="es" hreflang="es">Español</a> <a href="../pt/" lang="pt-BR" hreflang="pt-BR">Português</a> <a href="../fr/" lang="fr-CA" hreflang="fr-CA">Français</a></p>
+  <p class="meta">LarkBoard, av Halcyon · Utgiven av Colonial Pool Company · Gäller från den 28 december 2026</p>
+
+  <div class="summary">
+    <b>I korthet</b>
+    <ul>
+      <li>Telefonens taligenkänning gör om din röst till text. LarkBoard spelar aldrig in ljud och skickar det aldrig till oss.</li>
+      <li>Om du väljer motorn <b>LarkBoard Cloud</b> skickas texten du dikterar till vår server för att städas och kommer direkt tillbaka. Vi sparar den inte, loggar den inte, läser den inte och använder den inte för att träna något.</li>
+      <li>Med Gemma eller Gemini Nano görs städningen i telefonen, och texten lämnar den inte.</li>
+      <li>Om du väljer Claude skickas texten du dikterar till Anthropic med din egen API-nyckel. Om du ansluter en egen Ollama-server eller OpenAI-kompatibel server går den bara till den servern.</li>
+      <li>Ingen reklam, inga konton, ingen spårning, och inget säljs.</li>
+    </ul>
+  </div>
+
+  <h2>Vilka vi är</h2>
+  <p>LarkBoard är ett tangentbord för Android som är gjort av Halcyon och ges ut på Google Play av Colonial Pool Company LLC (102 Normandy Cres, Williamsburg, VA 23185, USA). I den här policyn är ”vi” Halcyon och Colonial Pool Company LLC, och ”LarkBoard” eller ”appen” är appen LarkBoard. Frågor? Skriv till <a href="mailto:larkboard@halcyon.tel">larkboard@halcyon.tel</a>.</p>
+
+  <h2>Din röst</h2>
+  <p>LarkBoard använder mikrofonen bara medan du dikterar: från att du trycker på mikrofonknappen tills du trycker på stopp eller tangentbordet stängs. Det lyssnar aldrig i bakgrunden. Du kan när som helst ta bort tillståndet för mikrofonen i telefonens inställningar.</p>
+  <p>Ljudet går till telefonens taligenkänning, som gör om det till text:</p>
+  <ul>
+    <li>På Android 13 och senare använder LarkBoard den taligenkänning som körs i telefonen när det finns en.</li>
+    <li>Annars används telefonens förvalda tjänst för taligenkänning, vald av tillverkaren eller av dig (ofta Googles). Den tjänsten hanterar ljudet enligt sin egen integritetspolicy och kan behandla det på nätet.</li>
+  </ul>
+  <p>LarkBoard spelar inte in och sparar inget ljud, och skickar det aldrig till oss.</p>
+
+  <h2>Texten du dikterar</h2>
+  <p>När du har dikterat städar LarkBoard texten (skiljetecken, utfyllnadsord) och skriver om eller översätter den när du trycker på Grammatik, Pro eller ett språk eller en stil under ⋯. Var det sker beror på vilken motor du väljer:</p>
+  <ul>
+    <li><b>LarkBoard Cloud:</b> på vår egen server, som beskrivs nedan.</li>
+    <li><b>Gemma:</b> i telefonen. Texten lämnar den inte.</li>
+    <li><b>Gemini Nano:</b> i telefonen, genom Androids tjänst AICore. Texten lämnar den inte.</li>
+    <li><b>Claude:</b> texten och orden i din personliga ordlista skickas till Anthropics API över en krypterad anslutning, med API-nyckeln du har angett. Anthropic hanterar dem enligt sin <a href="https://www.anthropic.com/legal/privacy">integritetspolicy</a> och villkoren för ditt konto. De går aldrig via oss.</li>
+    <li><b>Din egen server</b> (Ollama eller en OpenAI-kompatibel server): texten och orden i din ordlista skickas till adressen du har angett, med nyckeln du eventuellt har angett, och ingen annanstans. Den som driver servern hanterar dem enligt sina egna villkor. Om adressen börjar med http:// i stället för https:// är anslutningen inte krypterad; appen varnar när en sådan adress ligger utanför ditt eget nätverk.</li>
+  </ul>
+  <p>Om du stänger av AI-städningen städas eller skickas ingenting: dina ord infogas precis som de hördes.</p>
+
+  <h2 id="cloud">LarkBoard Cloud</h2>
+  <p>LarkBoard Cloud är motorn som fungerar utan hämtning eller nyckel. Vi driver den själva, på våra egna datorer i USA, med en öppen AI-modell (för närvarande Googles Gemma 4, som vi kör själva); inget annat företag får din text. När du använder den:</p>
+  <ul>
+    <li><b>Det som skickas:</b> texten du har dikterat (eller texten du ändrar med Grammatik, Pro, en översättning eller en stil), vilket av dem du valde och orden i din personliga ordlista, så att de stavas på ditt sätt. Det går över en krypterad anslutning (HTTPS). Ljud skickas aldrig. När du trycker på mikrofonen säger appen också åt servern att göra sig redo; det innehåller inget av det du säger.</li>
+    <li><b>Det vi gör med det:</b> modellen städar texten och resultatet skickas tillbaka till din telefon. Det är allt. Texten sparas inte, skrivs inte i någon logg, läses inte av någon och används inte för att träna eller förbättra någon AI-modell. Den finns i minnet bara medan den behandlas, vanligtvis ungefär en sekund.</li>
+    <li><b>Det vår server antecknar:</b> som alla webbservrar loggar den tidpunkten för varje förfrågan, din IP-adress, appens version, typen av förfrågan (till exempel ”Pro”), hur lång texten var och om det fungerade, men aldrig själva texten. Vi använder det bara för att hålla tjänsten igång och stoppa missbruk, och raderar det efter ungefär en månad.</li>
+    <li><b>Att hitta servern:</b> ungefär en gång om dagen läser appen en liten fil på vår webbplats (halcyon.tel) med serverns aktuella adress. Den förfrågan innehåller inget om dig utöver det som alla webbesök gör.</li>
+  </ul>
+  <p>LarkBoard Cloud är gratis så länge LarkBoard är i beta. Det kan senare bli en del av en betalversion; i så fall berättar vi det först i appen, och motorerna i telefonen fortsätter att vara gratis.</p>
+
+  <h2 id="feedback">Feedback du skickar till oss</h2>
+  <p>Om du använder <b>Skicka feedback</b> i appen får vi det du skriver, vilken typ du valde, din e-postadress om du valde att ange en, och de här uppgifterna, som appen visar innan du skickar: appens version, Android-version, telefonmodell och vald motor. Inget du har dikterat eller skrivit någon annanstans följer med. Det går över en krypterad anslutning till vår egen server, där bara vi läser det, och en kopia skickas till vår egen e-post.</p>
+  <ul>
+    <li>Om vi gör något åt ett meddelande kan vi lägga ut det som ett offentligt ärende på <a href="https://github.com/slackin/LarkBoard/issues">LarkBoards sida på GitHub</a>: ditt meddelande och uppgifterna, men aldrig din e-postadress. Skriv inget du inte vill ska bli offentligt.</li>
+    <li>Vi använder din e-postadress bara för att svara dig.</li>
+    <li>Vi behåller meddelanden tills de är hanterade och raderar dem på begäran: skriv till <a href="mailto:larkboard@halcyon.tel">larkboard@halcyon.tel</a>.</li>
+  </ul>
+
+  <h2>Det du skriver</h2>
+  <p>Som alla tangentbord kan LarkBoard se det du skriver i dina appar; därför varnar Android när du slår på ett tangentbord. LarkBoard <b>sparar och loggar inte</b> det du skriver eller sveper, förutom de emojier du använde senast (se nedan). Svepta ord, förslag och rättelser räknas ut helt i telefonen och lär sig inte av det du skriver. Skriven text skickas någonstans bara när du trycker på Grammatik, Pro, ett språk eller en stil för att ändra den: då går texten (det du har markerat, eller texten i fältet) till motorn du har valt, precis som dikterad text. Med Gemma eller Gemini Nano lämnar den inte telefonen ens då.</p>
+  <p>I lösenordsfält är mikrofonen avstängd, och LarkBoard erbjuder aldrig att lägga till ett markerat ord i din ordlista.</p>
+
+  <h2>Det som sparas i telefonen</h2>
+  <ul>
+    <li>Dina inställningar, även din API-nyckel från Anthropic om du använder Claude, och adressen, modellen och nyckeln till din egen server om du ansluter en. De sparas krypterade; en nyckel skickas bara till den tjänst den hör till.</li>
+    <li>Din personliga ordlista: orden du har lagt till och hur de har hörts fel.</li>
+    <li>De emojier du använde senast och hudtonen du har valt. Inte från appars privata lägen (inkognito).</li>
+    <li>Gemma-modellen, om du hämtar den (ungefär 2,5 GB).</li>
+  </ul>
+  <p>Vi sparar inget av detta (med LarkBoard Cloud skickas orden i ordlistan med texten, som beskrivs ovan), och LarkBoard undantar allt från Androids säkerhetskopior i molnet.</p>
+
+  <h2>Andra anslutningar som LarkBoard gör</h2>
+  <ul>
+    <li><b>Att hämta Gemma-modellen:</b> när du trycker på Hämta får telefonen filen från Hugging Face (huggingface.co), som ser enhetens IP-adress precis som vilken webbplats som helst.</li>
+    <li><b>Google ML Kit:</b> LarkBoard använder Googles ML Kit för att kontrollera om Gemini Nano finns och för att använda det. ML Kit skickar enhetsuppgifter (märke, modell, Android-version) och felkoder till Google, för diagnostik och användningsstatistik. Det omfattar inte det du säger eller skriver. Mer finns i <a href="https://developers.google.com/ml-kit/android-data-disclosure">Googles information om ML Kit</a>. Själva Gemini Nano hämtas och körs av Androids tjänst AICore.</li>
+  </ul>
+  <p>LarkBoard har ingen egen analys, reklam, kraschrapportering eller spårning.</p>
+
+  <h2>Delning och försäljning</h2>
+  <p>Vi säljer inte och delar inte dina uppgifter. Text som skickas till LarkBoard Cloud behandlas på våra egna datorer och går inte till någon annan. Övriga uppgifter går bara till tjänsterna som beskrivs ovan, när du använder funktionen som behöver dem.</p>
+
+  <h2 id="delete">Radera dina uppgifter</h2>
+  <p>Allt som LarkBoard sparar finns i din telefon; LarkBoard Cloud sparar inte din text, och dess loggar (utan text) raderas efter ungefär en månad. För att radera det som finns i telefonen avinstallerar du LarkBoard, eller öppnar <b>Inställningar → Appar → LarkBoard → Lagring</b> och trycker på <b>Rensa lagringsutrymme</b>. För att radera enstaka ord tar du bort dem ur ordlistan i appen. För text som har skickats till Anthropic via Claude, se ditt Anthropic-konto och deras integritetspolicy.</p>
+
+  <h2 id="rights">Dina rättigheter, var du än är</h2>
+  <p>LarkBoard finns i flera länder, och vår server står i USA: med LarkBoard Cloud, eller om du skickar feedback, går din text direkt dit från telefonen. Vi använder den för att göra det du har bett om (städa din text, svara på ditt meddelande), och förfrågningsloggarna på grund av vårt berättigade intresse av att tjänsten fungerar och är säker.</p>
+  <p>Du kan fråga oss om vi har något om dig, be om en kopia, få det rättat eller raderat och fråga hur och med vem det används; du kan också invända. Lagen i många länder ger dig de här rättigheterna, och vi respekterar dem för alla. Skriv till <a href="mailto:larkboard@halcyon.tel">larkboard@halcyon.tel</a>, som också är vår kontakt för dataskydd. Eftersom LarkBoard inte har några konton kan vi behöva tidpunkten och IP-adressen för en förfrågan för att hitta den i loggarna. Du kan också klaga hos dataskyddsmyndigheten där du bor.</p>
+
+  <h2>Barn</h2>
+  <p>LarkBoard riktar sig inte till barn under 13 år, och vi samlar inte medvetet in uppgifter om dem.</p>
+
+  <h2>Ändringar</h2>
+  <p>Om vi ändrar den här policyn uppdaterar vi den här och ändrar datumet ovan. Om en ändring påverkar vad som händer med dina uppgifter nämner vi det också i appens versionsinformation.</p>
+
+  <h2>Kontakt</h2>
+  <p>Frågor eller önskemål: <a href="mailto:larkboard@halcyon.tel">larkboard@halcyon.tel</a>.</p>
+
+  <p class="small">Översättning av den <a href="../">engelska versionen</a>. Om något skiljer sig gäller den engelska versionen, om inte lagen där du bor säger något annat.</p>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <span>LarkBoard · <a href="https://halcyon.tel/">Halcyon</a> · Colonial Pool Company</span>
+    <a href="mailto:larkboard@halcyon.tel">larkboard@halcyon.tel</a>
+  </div>
+</footer>
+</body>
+</html>

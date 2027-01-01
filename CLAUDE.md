@@ -1,6 +1,6 @@
 # lark-keyboard
 
-LarkBoard: an Android keyboard (IME) for voice dictation with AI cleanup, in English, Portuguese and Spanish. Made by Halcyon, published
+LarkBoard: an Android keyboard (IME) for voice dictation with AI cleanup, in English, Spanish, Portuguese, Canadian French and Swedish. Made by Halcyon, published
 on Google Play from the Colonial Pool Company developer account (the privacy policy and terms name both).
 
 ## How it works
@@ -18,7 +18,7 @@ with (Redneck, Victorian, Pirate, Shakespeare, Gen Z, Australian, Pig Latin, Kli
 their own page in settings (`Prefs.funStyles`, `FunStylesPage`). Every version is a `CleanupPrompt` style (`Style`
 in `Refiner.kt`; a fun style is one entry there with its voice and example, then `server/deploy.sh`). Pig Latin
 is made by rule on the phone (`PigLatin.kt`, `Style.byRule`): models get it wrong. Fun styles can be switched off altogether (`Prefs.funOn`). Translation (`Prefs.translate`, off by default) puts buttons
-for LarkBoard's other two languages before them (`Style.translations`): `TO_ENGLISH`, `TO_SPANISH`, `TO_PORTUGUESE`, one prompt each
+for LarkBoard's other languages before them, or those the user picks (`Style.translations`, `Prefs.translations`): `TO_ENGLISH`, `TO_SWEDISH`…, one prompt each
 whatever the keyboard's language, made from the basic cleanup, or from Grammar or Pro while that is showing. Number self-corrections ("at 3 no 4" → "at 4") are fixed by rule before the basic
 cleanup (`SpokenFixes.kt`): Gemma turns them into "3 or 4" even with that exact example in its
 prompt. If the AI step fails, the raw transcript is inserted and the error is shown in the strip.
@@ -160,16 +160,22 @@ prompt. If the AI step fails, the raw transcript is inserted and the error is sh
   every rotation or unfolding): split keys (`Prefs.splitWide`, on by default, `Row.left`), number pads kept narrow,
   shorter keys sideways, and never Android's full-screen text box. Emulate a Fold with `adb shell wm size 1856x2160`
   + `wm density 420` (then `reset` both); force-stopping LarkBoard makes Android switch to another keyboard.
-- Languages: English, Brazilian Portuguese and Latin American Spanish. `Lang.pack` is the language: null for English, else a
-  `LanguagePack` (`Lang.kt`): `Portuguese.kt`, `Spanish.kt`, with prompts, fun styles, spoken fixes, autocorrect's exceptions, accents
+- Languages: English, Brazilian Portuguese, Latin American Spanish, Canadian French and Swedish (`Lang.packs`). `Lang.pack` is the language: null for English, else a
+  `LanguagePack` (`Lang.kt`): `Portuguese.kt`, `Spanish.kt`, `French.kt`, `Swedish.kt`, with prompts, fun styles, spoken fixes, autocorrect's exceptions, accents
   and texts. It follows the phone, or `Prefs.language` (settings → Appearance and language), and is chosen again each time the
   keyboard opens (`Lang.choose`, `forgetLanguage`): never keep something from it in a `val`. Tests set it with `Lang.use` and put it back.
-  - The app's own texts: `tr("English text {0}", value)` where they're used, translated in `PortugueseText.kt` and `SpanishText.kt`,
-    found by the English. `TranslationTest` fails for a `tr` without its translations; new texts need `tr` and both.
-  - Spanish: Ñ has a key (`extraKey`; the 27th letter in `Glide.kt`, and its words can be swiped over N too). "¿" and "¡" open a
+  - The app's own texts: `tr("English text {0}", value)` where they're used, translated in `PortugueseText.kt`, `SpanishText.kt`,
+    `FrenchText.kt` and `SwedishText.kt`, found by the English. `TranslationTest` fails for a `tr` without its translations; new texts need `tr` and all four.
+  - Keys: `LanguagePack.rows`; letters beyond Z (`extraKeys`) count as the 27th letter on in `Glide.kt`. Ñ and É words can be swiped over N and E too;
+    Å, Ä and Ö are letters of their own (`extrasAreLetters`).
+  - French: QWERTY as in Canada, with É. No space before "?" and "!". A word after an apostrophe or hyphen is looked up by itself (`elision`) unless the list
+    has the whole ("c'est", "peut-être"): autocorrect, `NextWords.id` and `make_nextwords.py` must agree on that.
+  - Swedish: a word made of two known ones isn't a typo (`compounds`).
+  - Spanish: Ñ has a key. "¿" and "¡" open a
     sentence (`wantsCapital`, `startsSentence`, `NextWords.context`); question words get their accent after "¿" (`accentAfter`).
     Speech is es-US. Keep the user's tú / vos / usted; never vosotros. `coger` and the like count as offensive (`words_extra_es.txt`).
-  - Words: `tools/make_wordlist_other.py pt|es`, then `tools/make_nextwords.py --pt|--es`; emoji: `tools/make_emoji.py --pt|--es`.
+  - Words: `tools/make_wordlist_other.py pt|es|fr|sv`, then `tools/make_nextwords.py --pt|--es|--fr|--sv`; emoji: `tools/make_emoji.py`, likewise. A new language also needs
+    its privacy policy page (`site/privacy/XX/`: the app links to it) and its names in `server/stats.py` and `stats.html`.
   - Cloud: asks for styles named `PT_BASIC`, `ES_BASIC`. The unit test `CloudPromptExport` writes them to `server/prompts-XX.json`,
     and `server/deploy.sh` adds them to the English ones: commit the file and deploy whenever a prompt changes.
 - Personal dictionary (`Dictionary.kt`): words spelled the user's way plus the mishearings

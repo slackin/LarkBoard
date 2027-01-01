@@ -1,0 +1,11 @@
+# Everyday words to add to words_sv.txt, or to make commoner there: a frequency (0-255), then the words.
+# A line starting with "!" lists words to treat as offensive.
+165 hej ok tack
+150 nån nåt nåra sen dom mig dig okej snart
+140 imorgon idag ikväll mobil mobilen jobbet hemma hejdå kram kramar tjena hallå förlåt snälla
+130 grattis
+130 fika helgen plugga plugget jättebra jättegott jättekul superbra kolla grejer grej typ liksom asså
+120 mejl mejla sms ringer hinner skjuts tunnelbanan pendeln bussen tåget lunch middag frukost
+115 mysigt kul trevligt toppen absolut precis självklart ingen fara lugnt
+110 whatsapp instagram facebook swish bankid wifi app appen internet vabba semester
+! fitta kuk hora knulla knullar bög bögjävel cp mongo luder rumpa pattar

@@ -1,0 +1,60 @@
+# Everyday texting phrases, in small letters, to count next to the sentences in make_nextwords.py.
+comment ça va
+ça va bien
+ça va toi
+merci beaucoup
+merci pour tout
+de rien
+bonne journée
+bonne soirée
+bonne nuit
+bonne fête
+bonne fin de semaine
+à demain
+à plus tard
+à tantôt
+à bientôt
+pas de problème
+pas de souci
+je suis en route
+je m'en viens
+j'arrive dans
+je suis en retard
+je vais être en retard
+je vais te rappeler
+je te rappelle plus tard
+appelle-moi quand tu peux
+dis-moi quand tu arrives
+es-tu libre demain
+es-tu là
+est-ce que tu peux
+est-ce que tu veux
+est-ce qu'on peut
+qu'est-ce que tu fais
+qu'est-ce que tu veux
+qu'est-ce qu'on mange
+on se voit demain
+on se voit à
+on se parle plus tard
+je t'aime
+je m'ennuie de toi
+je sais pas
+je pense que oui
+je pense pas
+en fin de semaine
+la semaine prochaine
+à quelle heure
+quelle heure est-il
+vers quelle heure
+peux-tu m'envoyer
+peux-tu prendre du lait
+sur le chemin du retour
+s'il te plaît
+s'il vous plaît
+d'accord merci
+je suis désolé
+je suis désolée
+tout va bien
+bon matin
+joyeux noël
+bonne année

@@ -18,11 +18,15 @@ import kotlin.math.sqrt
  */
 
 /** The words swiping can type, grouped by first and last letter. Build it off the main thread. */
-class GlideLexicon(words: Sequence<Word>, /** Ñ has a key of its own; its words can be swiped over N as well. */ enye: Boolean = false) {
+class GlideLexicon(
+    words: Sequence<Word>,
+    /** Letters beyond Z with a key of their own ([LanguagePack.extraKeys]), */ extras: String = "",
+    /** and whether their words can be swiped over the plain letters too ("mañana" over N). */ plainToo: Boolean = true,
+) {
     /** [freq] is on a 0-255 log scale. [offensive] words aren't put first when something else fits. */
     class Word(val text: String, val freq: Int, val offensive: Boolean = false)
 
-    internal class Entry(val word: Word, /** Letters 0-25 (26 is Ñ) in order, doubled ones once: the path. */ val path: ByteArray, /** Which path letters are doubled. */ val doubled: Int)
+    internal class Entry(val word: Word, /** Letters 0-25 (from 26 on, the language's extra keys) in order, doubled ones once: the path. */ val path: ByteArray, /** Which path letters are doubled. */ val doubled: Int)
 
     private val buckets = arrayOfNulls<ArrayList<Entry>>(KEYS * KEYS)
     var size = 0
@@ -33,10 +37,10 @@ class GlideLexicon(words: Sequence<Word>, /** Ñ has a key of its own; its words
         val seen = HashSet<String>()
         for (w in words) {
             if (!seen.add(w.text)) continue
-            val entry = entry(w) ?: continue
-            add(entry)
-            if (enye && 'ñ' in w.text.lowercase()) entry(w, enye = true)?.let(::add)
-            size++
+            val own = extras.isNotEmpty() && w.text.lowercase().any { it in extras }
+            val entries = listOfNotNull(if (!own || plainToo) entry(w) else null, if (own) entry(w, extras) else null)
+            entries.forEach(::add)
+            if (entries.isNotEmpty()) size++
         }
     }
 
@@ -48,12 +52,13 @@ class GlideLexicon(words: Sequence<Word>, /** Ñ has a key of its own; its words
     internal fun bucket(first: Int, last: Int): List<Entry> = buckets[first * KEYS + last] ?: emptyList()
 
     companion object {
-        /** A to Z, then Ñ. */
-        const val KEYS = 27
-        private const val ENYE = 'a' + 26
+        /** A to Z, then room for the keys a language has besides: Ñ, É, or Å, Ö and Ä. */
+        const val KEYS = 29
+        private const val LAST = 'a' + KEYS - 1
 
-        /** The letter a key stands for, as swiping counts them; null for other signs. */
-        fun letter(c: Char): Char? = if (c == 'ñ') ENYE else c.takeIf { it in 'a'..'z' }
+        /** The letter a key stands for, as swiping counts them, with a language's [extras] after Z; null for other signs. */
+        fun letter(c: Char, extras: String = Lang.pack?.extraKeys.orEmpty()): Char? =
+            if (c in 'a'..'z') c else extras.indexOf(c).let { if (it < 0) null else 'a' + 26 + it }
 
         /** One word a line, "word<TAB>frequency", with "!" after the frequency of offensive ones. */
         fun parse(lines: Sequence<String>): Sequence<Word> = lines.mapNotNull { line ->
@@ -63,13 +68,15 @@ class GlideLexicon(words: Sequence<Word>, /** Ñ has a key of its own; its words
         }
 
         /** Null for words a swipe can't type: other characters in them, or all on one key ("I", "mm"). */
-        internal fun entry(w: Word, enye: Boolean = false): Entry? {
-            val path = ByteArray(w.text.length)
+        internal fun entry(w: Word, extras: String = ""): Entry? {
+            val lower = w.text.lowercase()
+            val letters = fold(if (extras.isEmpty()) lower else String(CharArray(lower.length) { i -> if (lower[i] in extras) letter(lower[i], extras)!! else lower[i] }))
+            val path = ByteArray(letters.length)
             var n = 0
             var doubled = 0
-            for (c in if (enye) fold(w.text.lowercase().replace('ñ', ENYE)) else fold(w.text)) {
-                if (c == '\'' || c == '’') continue // "don't" is swiped d-o-n-t
-                if (c !in 'a'..ENYE) return null
+            for (c in letters) {
+                if (c == '\'' || c == '’' || c == '-') continue // "don't" is swiped d-o-n-t
+                if (c !in 'a'..LAST) return null
                 val k = (c - 'a').toByte()
                 if (n > 0 && path[n - 1] == k) doubled = doubled or (1 shl min(n - 1, 31)) else path[n++] = k
             }
@@ -79,7 +86,7 @@ class GlideLexicon(words: Sequence<Word>, /** Ñ has a key of its own; its words
         private fun fold(s: String): String {
             val lower = s.lowercase()
             return if (lower.all { it.code < 128 }) lower
-            else Normalizer.normalize(lower, Normalizer.Form.NFD).filterNot { Character.getType(it) == Character.NON_SPACING_MARK.toInt() }
+            else Normalizer.normalize(lower.replace("œ", "oe").replace("æ", "ae"), Normalizer.Form.NFD).filterNot { Character.getType(it) == Character.NON_SPACING_MARK.toInt() }
         }
     }
 }

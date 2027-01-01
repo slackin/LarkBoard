@@ -22,7 +22,7 @@ object Spanish : LanguagePack("es", "es-US") {
     override fun accentAfter(ahead: String, lower: String) =
         SpanishWords.ASKING[lower]?.takeIf { SpanishWords.OPENED.containsMatchIn(ahead) }
             ?: SpanishWords.BEING[lower]?.takeIf { SpanishWords.ASKED.containsMatchIn(ahead) }
-    override val extraKey = 'ñ'
+    override val rows = listOf("qwertyuiop", "asdfghjklñ", "zxcvbnm")
     override val alternates get() = SpanishWords.ALTERNATES
     override val warmUp = listOf("tambien", "manana", "grasias", "reunoin", "aqui", "telefno")
     override val warmUpAfter = "yo voy a "

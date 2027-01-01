@@ -15,7 +15,7 @@ class CloudPromptExport {
         write("build/cloud/prompts.json", Style.entries.filter { !it.byRule }.map { it.name to CleanupPrompt.system(it) })
         Lang.use(pack)
         // Other languages' are "PT_BASIC" and so on: phones ask by name (CloudRefiner). In git, so main can deploy them too.
-        for (p in listOf(Portuguese, Spanish))
+        for (p in Lang.packs)
             write("../server/prompts-${p.code}.json", Style.entries.mapNotNull { s -> p.system(s)?.let { p.cloudName(s) to it } })
     }
 
